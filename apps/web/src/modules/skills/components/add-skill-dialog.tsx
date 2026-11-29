@@ -1,5 +1,6 @@
 import {
   Add01Icon,
+  ArrowDown01Icon,
   Cancel01Icon,
   File01Icon,
   Link01Icon,
@@ -19,6 +20,8 @@ import { UI_REDUCED_MOTION, UI_SPRING } from "@/components/ui/display/spring";
 import { Field } from "@/components/ui/form/field";
 import { Input } from "@/components/ui/form/input";
 import { Dialog } from "@/components/ui/overlay/dialog";
+import { DropdownMenu } from "@/components/ui/overlay/dropdown-menu";
+import { DropdownMenuItem } from "@/components/ui/overlay/dropdown-menu-item";
 import { translateError, useT } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
@@ -36,6 +39,7 @@ export function AddSkillDialog() {
   const reducedMotion = useReducedMotion();
   const [source, setSource] = useState("");
   const [selection, setSelection] = useState("");
+  const [picking, setPicking] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState(false);
 
@@ -196,7 +200,7 @@ export function AddSkillDialog() {
                   autoComplete="off"
                   maxLength={500}
                   placeholder="https://github.com/owner/repo"
-                  className="h-10"
+                  className="h-10 rounded-lg"
                   disabled={busy}
                   onChange={(event) => {
                     setSource(event.target.value);
@@ -227,26 +231,49 @@ export function AddSkillDialog() {
               </p>
             )}
             {discover.data?.length ? (
-              <Field label={t("skills.add.choose")}>
-                <select
-                  className="min-h-9 w-full rounded-lg bg-muted px-3 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
-                  value={selection}
-                  disabled={install.isPending}
-                  onChange={(event) => {
-                    setSelection(event.target.value);
-                    install.reset();
-                  }}
+              <div className="flex flex-col gap-1.5">
+                <span className="text-[13px] font-medium">{t("skills.add.choose")}</span>
+                <DropdownMenu
+                  open={picking}
+                  onOpenChange={setPicking}
+                  align="start"
+                  className="max-h-64 w-(--radix-dropdown-menu-trigger-width) overflow-y-auto"
+                  trigger={
+                    <button
+                      type="button"
+                      disabled={install.isPending}
+                      className="flex h-10 w-full items-center gap-2 rounded-lg bg-muted/60 px-3 text-start text-sm outline-none transition-colors duration-200 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/25 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/40"
+                    >
+                      <span className={cn("min-w-0 flex-1 truncate", !selection && "text-muted-foreground")}>
+                        {discover.data.find(({ path }) => path === selection)?.name ?? t("skills.add.pick")}
+                      </span>
+                      <HugeiconsIcon
+                        icon={ArrowDown01Icon}
+                        size={16}
+                        strokeWidth={1.8}
+                        aria-hidden
+                        className={cn(
+                          "shrink-0 text-muted-foreground transition-transform duration-200",
+                          picking && "rotate-180",
+                        )}
+                      />
+                    </button>
+                  }
                 >
-                  <option value="" disabled>
-                    {t("skills.add.choose")}
-                  </option>
                   {discover.data.map(({ name, path }) => (
-                    <option key={path} value={path}>
+                    <DropdownMenuItem
+                      key={path}
+                      checked={path === selection}
+                      onSelect={() => {
+                        setSelection(path);
+                        install.reset();
+                      }}
+                    >
                       {path === "." || path === name ? name : path}
-                    </option>
+                    </DropdownMenuItem>
                   ))}
-                </select>
-              </Field>
+                </DropdownMenu>
+              </div>
             ) : discover.data ? (
               <p role="status" className="text-[13px] text-muted-foreground">
                 {t("skills.add.empty")}
