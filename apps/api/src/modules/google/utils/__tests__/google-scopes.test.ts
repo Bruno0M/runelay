@@ -19,7 +19,7 @@ test("the union of every service is exactly the registered scope list", () => {
 test("each service maps to its registered scopes", () => {
   expect(GOOGLE_BASE_SCOPES).toEqual(["openid", auth("userinfo.email"), auth("userinfo.profile")]);
   expect(GOOGLE_SERVICE_SCOPES).toEqual({
-    calendar: [auth("calendar"), auth("calendar.events")],
+    calendar: [auth("calendar.calendarlist.readonly"), auth("calendar.events")],
     docs: [auth("documents"), auth("drive.file")],
     sheets: [auth("spreadsheets"), auth("drive.file")],
     slides: [auth("presentations"), auth("drive.file")],
@@ -35,13 +35,7 @@ test("each service maps to its registered scopes", () => {
 
 test("never asks for scopes outside the registered list", () => {
   const all = scopesFor(GOOGLE_SERVICES);
-  for (const forbidden of [
-    "gmail.readonly",
-    "gmail.modify",
-    "gmail.compose",
-    "drive",
-    "calendar.calendarlist.readonly",
-  ]) {
+  for (const forbidden of ["gmail.readonly", "gmail.modify", "gmail.compose", "drive", "calendar"]) {
     expect(all).not.toContain(auth(forbidden));
   }
 });
@@ -74,4 +68,13 @@ test("full Drive access covers the drive.file scope the Drive service asks for",
 test("extra scopes are asked for after the service scopes", () => {
   expect(scopesFor(["drive"], [auth("drive")])).toEqual([...GOOGLE_BASE_SCOPES, auth("drive.file"), auth("drive")]);
   expect(missingScopes(["drive"], scopesFor(["drive"]), [auth("drive")])).toEqual([auth("drive")]);
+});
+
+test("full Calendar access granted before still covers the Calendar service", () => {
+  const granted = [...GOOGLE_BASE_SCOPES, auth("calendar"), auth("calendar.events")];
+  expect(missingScopes(["calendar"], granted)).toEqual([]);
+  expect(grantedServices(granted)).toContain("calendar");
+  expect(missingScopes(["calendar"], [...GOOGLE_BASE_SCOPES, auth("calendar.events")])).toEqual([
+    auth("calendar.calendarlist.readonly"),
+  ]);
 });
