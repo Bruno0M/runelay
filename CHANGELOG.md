@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Connections
+
+- Google Calendar asks for `calendar.calendarlist.readonly` instead of the full `calendar` scope, next to `calendar.events`. The tools stay the same: `calendar_list_calendars` only reads the calendar list, and the event tools run on `calendar.events`. Connections that already granted `calendar` keep working without signing in again.
+
 ## v0.6.12
 
 ### CLI

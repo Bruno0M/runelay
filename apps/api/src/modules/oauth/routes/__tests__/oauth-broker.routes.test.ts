@@ -23,7 +23,7 @@ const BROKER: OAuthBroker = {
   clientId: "broker-client.apps.googleusercontent.com",
   scopes: [
     "https://www.googleapis.com/auth/calendar.events",
-    "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
+    "https://www.googleapis.com/auth/calendar",
   ],
 };
 
