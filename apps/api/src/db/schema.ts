@@ -113,4 +113,9 @@ export const MIGRATIONS = [
     created_at TEXT NOT NULL DEFAULT (${SQL_NOW})
   )`,
   "CREATE INDEX IF NOT EXISTS cli_auth_requests_expires ON cli_auth_requests (expires_at)",
+  `CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    updated_at TEXT NOT NULL DEFAULT (${SQL_NOW})
+  )`,
 ];

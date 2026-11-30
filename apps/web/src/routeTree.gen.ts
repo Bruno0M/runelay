@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteImport } from './routes/_app'
+import { Route as LicenseRouteImport } from './routes/license'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AppActivityRouteImport } from './routes/_app/activity'
 import { Route as AppApiKeysRouteImport } from './routes/_app/api-keys'
@@ -27,6 +28,7 @@ import { Route as AppMemoryIndexRouteImport } from './routes/_app/memory/index'
 import { Route as AppMemorySlugRouteImport } from './routes/_app/memory/$slug'
 import { Route as AppSettingsIndexRouteImport } from './routes/_app/settings/index'
 import { Route as AppSettingsAboutRouteImport } from './routes/_app/settings/about'
+import { Route as AppSettingsLicenseRouteImport } from './routes/_app/settings/license'
 import { Route as AppSettingsOrganizationRouteImport } from './routes/_app/settings/organization'
 import { Route as AppSettingsPreferencesRouteImport } from './routes/_app/settings/preferences'
 import { Route as AppSettingsProfileRouteImport } from './routes/_app/settings/profile'
@@ -41,6 +43,11 @@ const IndexRoute = IndexRouteImport.update({
 } as any)
 const AppRoute = AppRouteImport.update({
   id: '/_app',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LicenseRoute = LicenseRouteImport.update({
+  id: '/license',
+  path: '/license',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -123,6 +130,11 @@ const AppSettingsAboutRoute = AppSettingsAboutRouteImport.update({
   path: '/about',
   getParentRoute: () => AppSettingsRoute,
 } as any)
+const AppSettingsLicenseRoute = AppSettingsLicenseRouteImport.update({
+  id: '/license',
+  path: '/license',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
 const AppSettingsOrganizationRoute = AppSettingsOrganizationRouteImport.update({
   id: '/organization',
   path: '/organization',
@@ -156,6 +168,7 @@ const AppSkillsSlugRoute = AppSkillsSlugRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/license': typeof LicenseRoute
   '/login': typeof LoginRoute
   '/activity': typeof AppActivityRoute
   '/api-keys': typeof AppApiKeysRoute
@@ -169,6 +182,7 @@ export interface FileRoutesByFullPath {
   '/connectors/reconnect': typeof AppConnectorsReconnectRoute
   '/memory/$slug': typeof AppMemorySlugRoute
   '/settings/about': typeof AppSettingsAboutRoute
+  '/settings/license': typeof AppSettingsLicenseRoute
   '/settings/organization': typeof AppSettingsOrganizationRoute
   '/settings/preferences': typeof AppSettingsPreferencesRoute
   '/settings/profile': typeof AppSettingsProfileRoute
@@ -181,6 +195,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/license': typeof LicenseRoute
   '/login': typeof LoginRoute
   '/activity': typeof AppActivityRoute
   '/api-keys': typeof AppApiKeysRoute
@@ -193,6 +208,7 @@ export interface FileRoutesByTo {
   '/connectors/reconnect': typeof AppConnectorsReconnectRoute
   '/memory/$slug': typeof AppMemorySlugRoute
   '/settings/about': typeof AppSettingsAboutRoute
+  '/settings/license': typeof AppSettingsLicenseRoute
   '/settings/organization': typeof AppSettingsOrganizationRoute
   '/settings/preferences': typeof AppSettingsPreferencesRoute
   '/settings/profile': typeof AppSettingsProfileRoute
@@ -207,6 +223,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_app': typeof AppRouteWithChildren
+  '/license': typeof LicenseRoute
   '/login': typeof LoginRoute
   '/_app/activity': typeof AppActivityRoute
   '/_app/api-keys': typeof AppApiKeysRoute
@@ -220,6 +237,7 @@ export interface FileRoutesById {
   '/_app/connectors/reconnect': typeof AppConnectorsReconnectRoute
   '/_app/memory/$slug': typeof AppMemorySlugRoute
   '/_app/settings/about': typeof AppSettingsAboutRoute
+  '/_app/settings/license': typeof AppSettingsLicenseRoute
   '/_app/settings/organization': typeof AppSettingsOrganizationRoute
   '/_app/settings/preferences': typeof AppSettingsPreferencesRoute
   '/_app/settings/profile': typeof AppSettingsProfileRoute
@@ -234,6 +252,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/license'
     | '/login'
     | '/activity'
     | '/api-keys'
@@ -247,6 +266,7 @@ export interface FileRouteTypes {
     | '/connectors/reconnect'
     | '/memory/$slug'
     | '/settings/about'
+    | '/settings/license'
     | '/settings/organization'
     | '/settings/preferences'
     | '/settings/profile'
@@ -259,6 +279,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/license'
     | '/login'
     | '/activity'
     | '/api-keys'
@@ -271,6 +292,7 @@ export interface FileRouteTypes {
     | '/connectors/reconnect'
     | '/memory/$slug'
     | '/settings/about'
+    | '/settings/license'
     | '/settings/organization'
     | '/settings/preferences'
     | '/settings/profile'
@@ -284,6 +306,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/_app'
+    | '/license'
     | '/login'
     | '/_app/activity'
     | '/_app/api-keys'
@@ -297,6 +320,7 @@ export interface FileRouteTypes {
     | '/_app/connectors/reconnect'
     | '/_app/memory/$slug'
     | '/_app/settings/about'
+    | '/_app/settings/license'
     | '/_app/settings/organization'
     | '/_app/settings/preferences'
     | '/_app/settings/profile'
@@ -311,6 +335,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AppRoute: typeof AppRouteWithChildren
+  LicenseRoute: typeof LicenseRoute
   LoginRoute: typeof LoginRoute
   CliAuthorizeRoute: typeof CliAuthorizeRoute
   SourcesNameRoute: typeof SourcesNameRoute
@@ -331,6 +356,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/license': {
+      id: '/license'
+      path: '/license'
+      fullPath: '/license'
+      preLoaderRoute: typeof LicenseRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -445,6 +477,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsAboutRouteImport
       parentRoute: typeof AppSettingsRoute
     }
+    '/_app/settings/license': {
+      id: '/_app/settings/license'
+      path: '/license'
+      fullPath: '/settings/license'
+      preLoaderRoute: typeof AppSettingsLicenseRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
     '/_app/settings/organization': {
       id: '/_app/settings/organization'
       path: '/organization'
@@ -492,6 +531,7 @@ declare module '@tanstack/react-router' {
 
 interface AppSettingsRouteChildren {
   AppSettingsAboutRoute: typeof AppSettingsAboutRoute
+  AppSettingsLicenseRoute: typeof AppSettingsLicenseRoute
   AppSettingsOrganizationRoute: typeof AppSettingsOrganizationRoute
   AppSettingsPreferencesRoute: typeof AppSettingsPreferencesRoute
   AppSettingsProfileRoute: typeof AppSettingsProfileRoute
@@ -501,6 +541,7 @@ interface AppSettingsRouteChildren {
 
 const AppSettingsRouteChildren: AppSettingsRouteChildren = {
   AppSettingsAboutRoute: AppSettingsAboutRoute,
+  AppSettingsLicenseRoute: AppSettingsLicenseRoute,
   AppSettingsOrganizationRoute: AppSettingsOrganizationRoute,
   AppSettingsPreferencesRoute: AppSettingsPreferencesRoute,
   AppSettingsProfileRoute: AppSettingsProfileRoute,
@@ -547,6 +588,7 @@ const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRoute: AppRouteWithChildren,
+  LicenseRoute: LicenseRoute,
   LoginRoute: LoginRoute,
   CliAuthorizeRoute: CliAuthorizeRoute,
   SourcesNameRoute: SourcesNameRoute,

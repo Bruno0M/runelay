@@ -1,4 +1,4 @@
-import type { VersionView } from "@runelay/shared";
+import type { LicenseView, VersionView } from "@runelay/shared";
 import { queryOptions } from "@tanstack/react-query";
 import { api } from "@/lib/api-client";
 
@@ -15,6 +15,14 @@ export const versionQuery = queryOptions({
   queryFn: () => api.get<VersionView>("/system/version"),
   staleTime: 10 * 60 * 1000,
 });
+
+export const licenseQuery = queryOptions({
+  queryKey: ["system", "license"],
+  queryFn: () => api.get<LicenseView>("/system/license"),
+  staleTime: Number.POSITIVE_INFINITY,
+});
+
+export const activateLicense = (key: string) => api.post<LicenseView>("/system/license", { key });
 
 export const startUpdate = () => api.post<{ started: true }>("/system/update");
 

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### License
+
+- runelay is now licensed under FSL-1.1-MIT (Functional Source License, converts to MIT two years after each release). v0.6.12 and earlier remain MIT.
+- runelay now needs a license key: one-time, per installation, unlimited users. Without one, the MCP gateway refuses tool calls and the panel shows a full-screen paywall at `/license`. The instance admin activates by pasting the key there, setting `RUNELAY_LICENSE` (Docker), or opening a `runelay://activate?key=…` link in the desktop app.
+
 ### Connections
 
 - Google Calendar asks for `calendar.calendarlist.readonly` instead of the full `calendar` scope, next to `calendar.events`. The tools stay the same: `calendar_list_calendars` only reads the calendar list, and the event tools run on `calendar.events`. Connections that already granted `calendar` keep working without signing in again.
