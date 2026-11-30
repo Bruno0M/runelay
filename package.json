@@ -1,6 +1,6 @@
 {
   "name": "runelay",
-  "version": "0.6.12",
+  "version": "1.0.0",
   "homepage": "https://runelay.com",
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
