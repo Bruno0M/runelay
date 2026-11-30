@@ -24,6 +24,7 @@ export const serverEnvSchema = z.object({
   RUNELAY_SETUP_TOKEN: z.string().min(16).optional(),
   RUNELAY_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(240),
   RUNELAY_DESKTOP: flag,
+  RUNELAY_LICENSE: z.string().optional(),
   RUNELAY_UPDATER_URL: z.url().optional(),
   RUNELAY_UPDATER_TOKEN: z.string().min(16).optional(),
   RUNELAY_OAUTH_BROKER_URL: z

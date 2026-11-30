@@ -44,6 +44,9 @@ const MAX_URL_LENGTH = 2048;
 const MAX_NAME_LENGTH = 60;
 const MAX_ID_LENGTH = 64;
 const MAX_KEY_LENGTH = 512;
+const MAX_LICENSE_LENGTH = 4000;
+const PROTOCOL = "runelay";
+const LICENSE_PAGE_PATH = "/license";
 const CLI_TIMEOUT_MS = 10 * 60 * 1000;
 const SHELL_PATH_TIMEOUT_MS = 5_000;
 const PLAIN_HTTP_HOSTS = new Set(["localhost", "127.0.0.1"]);
@@ -86,6 +89,8 @@ let skillSync = null;
 let skillStatus = null;
 let localPort = PREFERRED_PORT;
 let localOrigin = originFor(PREFERRED_PORT);
+let launched = false;
+let pendingLicense = null;
 
 const SERVER = process.platform === "win32" ? "runelay-server.exe" : "runelay-server";
 
@@ -1356,9 +1361,55 @@ const openLocal = async (hidden) => {
   await completeHandoff();
 };
 
+const protocolUrlIn = (argv) => argv.find((arg) => arg.startsWith(`${PROTOCOL}://`)) ?? null;
+
+const licenseKeyFrom = (url) => {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== `${PROTOCOL}:` || parsed.hostname !== "activate") return null;
+    const key = (parsed.searchParams.get("key") ?? "").replace(/\s+/g, "");
+    return key && key.length <= MAX_LICENSE_LENGTH ? key : null;
+  } catch {
+    return null;
+  }
+};
+
+const openLicense = async (key) => {
+  if (!launched || !activeOrigin) {
+    pendingLicense = key;
+    return;
+  }
+  const page = new URL(LICENSE_PAGE_PATH, activeOrigin);
+  page.hash = new URLSearchParams({ key }).toString();
+  if (window && !window.isDestroyed()) {
+    await window.loadURL(page.href).catch(() => null);
+    return showWindow();
+  }
+  pendingEntry = page.href;
+  await showWindow();
+};
+
+const handleProtocolUrl = (url) => {
+  const key = licenseKeyFrom(url);
+  if (key) return openLicense(key);
+};
+
 if (!app.requestSingleInstanceLock()) app.quit();
 
-app.on("second-instance", () => {
+if (app.isPackaged) app.setAsDefaultProtocolClient(PROTOCOL);
+else app.setAsDefaultProtocolClient(PROTOCOL, process.execPath, [app.getAppPath()]);
+
+pendingLicense = licenseKeyFrom(protocolUrlIn(process.argv));
+
+app.on("open-url", (event, url) => {
+  event.preventDefault();
+  handleProtocolUrl(url);
+});
+
+app.on("second-instance", (_event, argv) => {
+  const key = licenseKeyFrom(protocolUrlIn(argv));
+  if (key && launched) return openLicense(key);
+  if (key) pendingLicense = key;
   if (!window && !chooser && runsInBackground()) return showWindow();
   const target = window ?? (chooser?.isVisible() ? chooser : null);
   if (target?.isMinimized()) target.restore();
@@ -1375,8 +1426,11 @@ app.whenReady().then(async () => {
   scheduleUpdateChecks();
   if (app.isPackaged) refreshAutostart();
   const hidden = Boolean(stored) && openedHidden();
-  if (activeServer().kind === "remote") return openRemote(hidden);
-  return openLocal(hidden);
+  await (activeServer().kind === "remote" ? openRemote(hidden) : openLocal(hidden));
+  launched = true;
+  const key = pendingLicense;
+  pendingLicense = null;
+  if (key) await openLicense(key);
 });
 
 app.on("did-become-active", keepOutOfDock);

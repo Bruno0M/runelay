@@ -7,7 +7,7 @@
     "@types/bun": "latest",
     "typescript": "^7.0.2"
   },
-  "license": "MIT",
+  "license": "FSL-1.1-MIT",
   "private": true,
   "scripts": {
     "dev": "bun --filter @runelay/api --filter @runelay/web dev",

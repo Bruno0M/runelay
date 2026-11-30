@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### License
+
+- runelay is now licensed under FSL-1.1-MIT (Functional Source License, converts to MIT two years after each release). v0.6.12 and earlier remain MIT.
+- runelay now needs a license key: one-time, per installation, unlimited users. Without one, the MCP gateway refuses tool calls and the panel sends you to Settings → License. Activate by pasting the key there, setting `RUNELAY_LICENSE` (Docker), or opening a `runelay://activate?key=…` link in the desktop app.
+
 ## v0.6.12
 
 ### CLI

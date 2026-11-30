@@ -24,6 +24,10 @@ const dateTimeFormat = formatters(
 const shortDateTimeFormat = formatters(
   (locale) => new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "medium" }),
 );
+const numericDayFormat = formatters(
+  (locale) => new Intl.DateTimeFormat(locale, { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" }),
+);
+const brlFormat = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const numberFormat = formatters((locale) => new Intl.NumberFormat(locale));
 const compactFormat = formatters(
   (locale) => new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 1 }),
@@ -44,6 +48,10 @@ const RELATIVE_UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
 export const formatDate = (value: string | null) => (value ? dateFormat().format(new Date(value)) : "–");
 
 export const formatDay = (value: string) => dayFormat().format(new Date(value));
+
+export const formatNumericDay = (value: string) => numericDayFormat().format(new Date(value));
+
+export const formatBrl = (value: number) => brlFormat.format(value);
 
 export const formatDateTime = (value: string) => dateTimeFormat().format(new Date(value));
 

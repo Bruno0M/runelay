@@ -33,6 +33,7 @@ export const layoutMessages = defineMessages(
       profile: "Perfil",
       preferences: "Preferências",
       about: "Sobre",
+      license: "Licença",
     },
     shell: {
       menu: "Menu",
@@ -116,6 +117,7 @@ export const layoutMessages = defineMessages(
       profile: "Profile",
       preferences: "Preferences",
       about: "About",
+      license: "License",
     },
     shell: {
       menu: "Menu",
