@@ -58,7 +58,8 @@ const eventView = (event: CalendarEvent) => ({
 export const calendarTools = [
   defineGoogleTool({
     name: "list_calendars",
-    description: "List the calendars on the user's calendar list with their ids and access role. Scope: calendar.",
+    description:
+      "List the calendars on the user's calendar list with their ids and access role. Scope: calendar.calendarlist.readonly.",
     input: z.object({}),
     run: async (api) => {
       const listed = await api<{ items?: CalendarListEntry[] }>({

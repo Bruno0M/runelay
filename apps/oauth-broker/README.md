@@ -108,7 +108,7 @@ bun run deploy
 1. Create an OAuth client of type **Web application**.
 2. Add the authorized redirect URI `https://auth.runelay.com/google/callback` (or your broker's origin).
 3. Enable these APIs in the same project: Google Calendar, Gmail, Google Drive, Google Docs, Google Sheets, Google Slides, Google Forms and Google Meet REST.
-4. On the OAuth consent screen, add the scopes runelay asks for: `openid`, `userinfo.email`, `userinfo.profile`, `calendar`, `calendar.events`, `gmail.send`, `drive.file`, `documents`, `spreadsheets`, `presentations`, `forms.body` and `meetings.space.created`. Each runelay connector asks only for its own service's scopes.
+4. On the OAuth consent screen, add the scopes runelay asks for: `openid`, `userinfo.email`, `userinfo.profile`, `calendar.calendarlist.readonly`, `calendar.events`, `gmail.send`, `drive.file`, `documents`, `spreadsheets`, `presentations`, `forms.body` and `meetings.space.created`. Each runelay connector asks only for its own service's scopes.
 5. Publish the app to **Production**. While it stays in Testing, Google expires refresh tokens after 7 days and users have to log in again.
 
 ## GitHub setup

@@ -21,10 +21,7 @@ import {
 const BROKER: OAuthBroker = {
   provider: "google",
   clientId: "broker-client.apps.googleusercontent.com",
-  scopes: [
-    "https://www.googleapis.com/auth/calendar.events",
-    "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
-  ],
+  scopes: ["https://www.googleapis.com/auth/calendar.events", "https://www.googleapis.com/auth/calendar"],
 };
 
 const GITHUB_BROKER: OAuthBroker = { provider: "github", clientId: "Ov23-test", scopes: ["repo", "read:user"] };
