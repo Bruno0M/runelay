@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## v1.0.1
+
+### Desktop
+
+- The menu bar icon now shows in remote mode too, not only when "open at login" is on, so closing the window keeps runelay running there.
+- The Dock icon shows while a window is open, or always when "Show in Dock" is checked.
+
+### Web
+
+- Settings → License no longer shows the key field when the license is already active. It still shows when opened from a `runelay://license?key=…` link, so a new key can replace the current one.
+
 ## v1.0.0
 
 ### License
