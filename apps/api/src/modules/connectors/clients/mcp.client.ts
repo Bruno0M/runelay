@@ -2,7 +2,7 @@ import { UnauthorizedError } from "@modelcontextprotocol/sdk/client/auth.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { SSEClientTransport } from "@modelcontextprotocol/sdk/client/sse.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { StreamableHTTPClientTransport, StreamableHTTPError } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { attempt, errorMessage, fail, type McpRemoteConfig, ok, type Result, type StdioConfig } from "@runelay/shared";
 import { CLIENT_INFO } from "@/modules/connectors/constants/connector.constants";
@@ -23,8 +23,54 @@ const unwrapToolResult = (result: CallToolResult): Result<unknown> => {
   }
 };
 
-export const loadConnection = async (client: Client, source: string): Promise<Result<Connection>> =>
+// A 404 means the server dropped our session (restart or idle expiry) and never ran the request.
+const isSessionLost = (error: unknown) => error instanceof StreamableHTTPError && error.code === 404;
+
+export const loadConnection = async (
+  initial: Client,
+  source: string,
+  redial?: () => Promise<Client>,
+): Promise<Result<Connection>> =>
   attempt(async () => {
+    let client = initial;
+    let closed = false;
+    let redialing: Promise<void> | undefined;
+    const inFlight = new Set<Promise<unknown>>();
+    const adopt = async (fresh: Client) => {
+      if (closed) return fresh.close();
+      const stale = client;
+      const staleCalls = [...inFlight];
+      client = fresh;
+      inFlight.clear();
+      // Closing right away would abort parallel calls before they get their own 404 and retry.
+      void Promise.allSettled(staleCalls)
+        .then(() => stale.close())
+        .catch(() => {});
+    };
+    const renew = (stale: Client) => {
+      if (client !== stale) return;
+      redialing ??= redial?.()
+        .then(adopt)
+        .finally(() => {
+          redialing = undefined;
+        });
+      return redialing;
+    };
+    const callUpstream = async (params: { name: string; arguments: Record<string, unknown> }) => {
+      const used = client;
+      const sessionId = used.transport?.sessionId;
+      const request = used.callTool(params);
+      inFlight.add(request);
+      try {
+        return await request;
+      } catch (error) {
+        if (!redial || !sessionId || !isSessionLost(error)) throw error;
+        await renew(used);
+        return client.callTool(params);
+      } finally {
+        inFlight.delete(request);
+      }
+    };
     const tools: Tool[] = [];
     let cursor: string | undefined;
     do {
@@ -37,7 +83,7 @@ export const loadConnection = async (client: Client, source: string): Promise<Re
           inputSchema: tool.inputSchema,
           call: async (args) => {
             const called = await attempt(
-              () => client.callTool({ name: tool.name, arguments: args }) as Promise<CallToolResult>,
+              () => callUpstream({ name: tool.name, arguments: args }) as Promise<CallToolResult>,
               "TOOL_FAILED",
             );
             return called.error ? called : unwrapToolResult(called.data);
@@ -46,7 +92,11 @@ export const loadConnection = async (client: Client, source: string): Promise<Re
       }
       cursor = page.nextCursor;
     } while (cursor);
-    return { tools, close: () => client.close() };
+    const close = () => {
+      closed = true;
+      return client.close();
+    };
+    return { tools, close };
   }, "CONNECTION_FAILED");
 
 export const connectMcpRemote = async (key: SourceKey, config: McpRemoteConfig): Promise<Result<Connection>> => {
@@ -70,7 +120,12 @@ export const connectMcpRemote = async (key: SourceKey, config: McpRemoteConfig):
       return fail("CONNECTION_FAILED", errorMessage(streamableError));
     }
   }
-  return loadConnection(client, key.name);
+  const redial = async () => {
+    const fresh = new Client(CLIENT_INFO);
+    await fresh.connect(new StreamableHTTPClientTransport(url, options));
+    return fresh;
+  };
+  return loadConnection(client, key.name, redial);
 };
 
 export const connectStdio = async ({ name }: SourceKey, config: StdioConfig): Promise<Result<Connection>> => {

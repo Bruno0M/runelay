@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { join } from "node:path";
+import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPError } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { env } from "@/config/env";
-import { connectMcpRemote, connectStdio } from "@/modules/connectors/clients/mcp.client";
+import { connectMcpRemote, connectStdio, loadConnection } from "@/modules/connectors/clients/mcp.client";
 import type { Connection } from "@/modules/connectors/types/connector.types";
 import { startMcpUpstream } from "../../../../../test/gateway-helpers";
 
@@ -71,6 +73,45 @@ describe("connectMcpRemote", () => {
     expect(thrown.error?.message).toContain("no handler for throws");
   });
 
+  test("opens a new session and retries once when the server forgets the old one", async () => {
+    let session = "first";
+    let initializations = 0;
+    const stateful = Bun.serve({
+      port: 0,
+      hostname: "127.0.0.1",
+      fetch: async (request) => {
+        const sent = request.headers.get("mcp-session-id");
+        if (sent && sent !== session) return new Response("Session not found or expired", { status: 404 });
+        const isInitialize = (await request.clone().text()).includes('"method":"initialize"');
+        const response = await fetch(upstream.url("/mcp"), request);
+        if (!isInitialize) return response;
+        initializations += 1;
+        const headers = new Headers(response.headers);
+        headers.set("mcp-session-id", session);
+        return new Response(response.body, { status: response.status, headers });
+      },
+    });
+    try {
+      const connected = await connectMcpRemote(key, {
+        kind: "mcp",
+        url: `http://127.0.0.1:${stateful.port}/mcp`,
+        headers: {},
+      });
+      if (connected.error) throw new Error(connected.error.message);
+      const echo = callOf(connected.data, "echo");
+      session = "second";
+      const results = await Promise.all([echo({ n: 1 }), echo({ n: 2 })]);
+      expect(results).toEqual([
+        { data: { n: 1 }, error: null },
+        { data: { n: 2 }, error: null },
+      ]);
+      expect(initializations).toBe(2);
+      await connected.data.close();
+    } finally {
+      stateful.stop(true);
+    }
+  });
+
   test("returns NEEDS_AUTH when the streamable endpoint asks for OAuth", async () => {
     const result = await remote("/locked");
     expect(result.error?.code).toBe("NEEDS_AUTH");
@@ -85,6 +126,72 @@ describe("connectMcpRemote", () => {
     const result = await remote("/nowhere");
     expect(result.error?.code).toBe("CONNECTION_FAILED");
     expect(result.error?.message).toContain("Streamable HTTP error");
+  });
+});
+
+describe("loadConnection session renewal", () => {
+  const lost = () => new StreamableHTTPError(404, "Session not found or expired");
+  const fakeClient = (callTool: () => Promise<unknown>, sessionId?: string) => {
+    const state = { closed: false };
+    const client = {
+      transport: { sessionId },
+      listTools: async () => ({ tools: [{ name: "run", inputSchema: { type: "object" } }] }),
+      callTool,
+      close: async () => {
+        state.closed = true;
+      },
+    } as unknown as Client;
+    return { client, state };
+  };
+  const answer = async () => ({ content: [{ type: "text", text: "done" }] });
+  const load = async (client: Client, redial: () => Promise<Client>) => {
+    const loaded = await loadConnection(client, "fake", redial);
+    if (loaded.error) throw new Error(loaded.error.message);
+    return loaded.data;
+  };
+
+  test("does not redial on a 404 when no session ID was sent", async () => {
+    let redials = 0;
+    const stateless = fakeClient(() => Promise.reject(lost()));
+    const connected = await load(stateless.client, async () => {
+      redials += 1;
+      return fakeClient(answer).client;
+    });
+    expect((await callOf(connected, "run")({})).error?.code).toBe("TOOL_FAILED");
+    expect(redials).toBe(0);
+  });
+
+  test("closes the stale client only after its pending calls settle", async () => {
+    const late = Promise.withResolvers<never>();
+    let calls = 0;
+    const stale = fakeClient(() => (++calls === 1 ? Promise.reject(lost()) : late.promise), "old");
+    const close = stale.client.close.bind(stale.client);
+    stale.client.close = () => close().then(() => Promise.reject(new Error("close failed")));
+    const connected = await load(stale.client, async () => fakeClient(answer, "new").client);
+    const first = callOf(connected, "run")({});
+    const second = callOf(connected, "run")({});
+    expect((await first).data).toBe("done");
+    expect(stale.state.closed).toBe(false);
+    late.reject(lost());
+    expect((await second).data).toBe("done");
+    await Bun.sleep(0);
+    expect(stale.state.closed).toBe(true);
+  });
+
+  test("closes the new client when the connection is closed during a redial", async () => {
+    const dial = Promise.withResolvers<Client>();
+    const started = Promise.withResolvers<void>();
+    const fresh = fakeClient(() => Promise.reject(new Error("closed")), "new");
+    const connected = await load(fakeClient(() => Promise.reject(lost()), "old").client, () => {
+      started.resolve();
+      return dial.promise;
+    });
+    const call = callOf(connected, "run")({});
+    await started.promise;
+    await connected.close();
+    dial.resolve(fresh.client);
+    expect((await call).error?.code).toBe("TOOL_FAILED");
+    expect(fresh.state.closed).toBe(true);
   });
 });
 

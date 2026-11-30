@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Connectors
+
+- A remote MCP connection recovers on its own when the server drops the session (restart or idle expiry). On a 404, the gateway opens a new session and retries the tool call once, so you no longer have to reconnect from the panel.
+
 ## v1.0.1
 
 ### Desktop
