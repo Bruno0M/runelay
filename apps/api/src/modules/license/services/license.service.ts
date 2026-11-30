@@ -1,5 +1,6 @@
 import { fail, type LicenseSource, type LicenseView, ok, type Result } from "@runelay/shared";
 import { env } from "@/config/env";
+import { countUsers, findInstanceAdminId } from "@/modules/auth/repositories/user.repository";
 import {
   LEGACY_INSTALL_KIND,
   LICENSE_ACTIVATE_FORBIDDEN_MESSAGE,
@@ -11,13 +12,24 @@ import {
   NEW_INSTALL_KIND,
   UPGRADE_OFFER_UNTIL,
 } from "@/modules/license/constants/license.constants";
-import { countUsers, findInstanceAdminId } from "@/modules/auth/repositories/user.repository";
-import { findInstallKind, findStoredLicenseKey, seedInstallKind, storeLicenseKey } from "@/modules/license/repositories/license.repository";
+import {
+  findInstallKind,
+  findStoredLicenseKey,
+  seedInstallKind,
+  storeLicenseKey,
+} from "@/modules/license/repositories/license.repository";
 import type { LicensePayload } from "@/modules/license/types/license.types";
 
 const BASE64URL = /^[A-Za-z0-9_-]+$/;
 
-const UNLICENSED: LicenseView = { licensed: false, email: null, issued: null, source: null, upgradeEligible: false, canActivate: false };
+const UNLICENSED: LicenseView = {
+  licensed: false,
+  email: null,
+  issued: null,
+  source: null,
+  upgradeEligible: false,
+  canActivate: false,
+};
 
 const verified = new Map<string, LicensePayload>();
 
