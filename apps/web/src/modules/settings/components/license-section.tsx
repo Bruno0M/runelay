@@ -71,7 +71,7 @@ export function LicenseSection({ initialKey = "" }: LicenseSectionProps) {
           {t("settings.license.unlock")}
         </Link>
       )}
-      {license?.licensed && license.canActivate && (
+      {license?.licensed && license.canActivate && initialKey && (
         <form onSubmit={submit} className="flex flex-col gap-3">
           <Field label={t("settings.license.keyLabel")} error={error}>
             <Textarea

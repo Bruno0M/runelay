@@ -782,7 +782,6 @@ const registerBridge = () => {
       } catch {
         return { error: ERRORS.startupFailed, openAtLogin: readOpenAtLogin() };
       }
-      syncRemoteTray();
       return { error: null, openAtLogin: readOpenAtLogin() };
     }),
   );
@@ -1008,8 +1007,11 @@ const createWindow = async (url) => {
     window?.show();
     focusApp();
   });
+  window.on("show", applyDock);
+  window.on("hide", applyDock);
   window.on("closed", () => {
     window = null;
+    applyDock();
   });
   if (activeServer().kind !== "remote") return window.loadURL(url);
   window.webContents.on("did-fail-load", promptRemoteFailure);
@@ -1101,9 +1103,11 @@ const skillStatusLabel = () => {
   return skillSync?.watching() ? "Skills: aguardando mudanças" : "Skills: nenhuma pasta encontrada";
 };
 
-// macOS only: while the menu bar icon exists, the app can leave the Dock and
-// the app switcher (Cmd+Tab) and live in the menu bar alone.
-const dockHidden = () => process.platform === "darwin" && Boolean(tray) && readPrefs().hideDock === true;
+const prefersHiddenDock = () => process.platform === "darwin" && Boolean(tray) && readPrefs().hideDock === true;
+
+const windowShown = () => Boolean(window) && !window.isDestroyed() && window.isVisible();
+
+const dockHidden = () => prefersHiddenDock() && !windowShown();
 
 const applyDock = () => {
   if (process.platform !== "darwin" || !app.dock) return;
@@ -1111,14 +1115,10 @@ const applyDock = () => {
   app.dock.show().catch(() => {});
 };
 
-// Without a Dock icon the app is not activated when its window shows, so the
-// window would open behind the app in front.
 const focusApp = () => {
-  if (dockHidden()) app.focus({ steal: true });
+  if (prefersHiddenDock()) app.focus({ steal: true });
 };
 
-// Opening the app again from Finder or Spotlight while it runs puts it back in
-// the Dock; take it out again and keep its window in front.
 const keepOutOfDock = () => {
   if (!dockHidden() || !app.dock.isVisible()) return;
   app.dock.hide();
@@ -1126,15 +1126,9 @@ const keepOutOfDock = () => {
 };
 
 const setDockVisible = (visible) => {
-  const shown = Boolean(window) && !window.isDestroyed() && window.isVisible();
   writePrefs({ hideDock: !visible });
   applyDock();
   refreshTrayMenu();
-  // Leaving the Dock deactivates the app; bring an open window back to the front.
-  if (shown && !visible) {
-    window.show();
-    focusApp();
-  }
 };
 
 const dockMenuItems = () =>
@@ -1143,7 +1137,7 @@ const dockMenuItems = () =>
         {
           label: "Mostrar no Dock",
           type: "checkbox",
-          checked: !dockHidden(),
+          checked: !prefersHiddenDock(),
           click: (item) => setDockVisible(item.checked),
         },
         { type: "separator" },
@@ -1203,15 +1197,6 @@ const startSkillSync = () => {
 const setSkillSync = (enabled) => {
   saveConfig({ ...config, syncSkills: enabled });
   startSkillSync();
-};
-
-const syncRemoteTray = () => {
-  if (isLocalActive()) return;
-  if (readOpenAtLogin()) return createTray();
-  tray?.destroy();
-  tray = null;
-  Menu.setApplicationMenu(buildMenu());
-  applyDock();
 };
 
 const notifyBackground = () => {
@@ -1321,7 +1306,7 @@ const fail = (message) => {
 const openRemote = async (hidden) => {
   home = activeServer().url;
   activeOrigin = new URL(home).origin;
-  syncRemoteTray();
+  createTray();
   startSkillSync();
   if (hidden && tray) return;
   await createWindow(home);
