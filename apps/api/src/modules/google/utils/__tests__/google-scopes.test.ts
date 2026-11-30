@@ -35,13 +35,7 @@ test("each service maps to its registered scopes", () => {
 
 test("never asks for scopes outside the registered list", () => {
   const all = scopesFor(GOOGLE_SERVICES);
-  for (const forbidden of [
-    "gmail.readonly",
-    "gmail.modify",
-    "gmail.compose",
-    "drive",
-    "calendar",
-  ]) {
+  for (const forbidden of ["gmail.readonly", "gmail.modify", "gmail.compose", "drive", "calendar"]) {
     expect(all).not.toContain(auth(forbidden));
   }
 });
