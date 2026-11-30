@@ -93,7 +93,7 @@ describe("license status", () => {
     unlicensed();
     const response = await withQueryFaultAsync(
       (sql) => sql.includes("FROM settings"),
-      () => call("/v1/system/license", { cookie: owner.cookie }),
+      async () => call("/v1/system/license", { cookie: owner.cookie }),
     );
     expect(response.status).toBe(500);
   });
@@ -153,7 +153,7 @@ describe("license activation", () => {
     const key = await signLicense(licensePayload({ id: "storage" }));
     const response = await withQueryFaultAsync(
       (sql) => sql.startsWith("INSERT INTO settings"),
-      () => activate(key),
+      async () => activate(key),
     );
     expect(response.status).toBe(500);
   });
