@@ -2,8 +2,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test
 import { LICENSE_BUY_URL, type LicenseView } from "@runelay/shared";
 import { env } from "@/config/env";
 import { db } from "@/db/connection";
-import { isLicensed } from "@/modules/license/services/license.service";
-import { withQueryFaultAsync } from "../../../../test/db-fault-helpers";
+import { isLicensed, seedInstallKindOnStartup } from "@/modules/license/services/license.service";
+import { withQueryFault, withQueryFaultAsync } from "../../../../test/db-fault-helpers";
 import { connectGateway, textOf } from "../../../../test/gateway-helpers";
 import { body, call, createApiKey, resetDatabase, signUp, type TestAccount } from "../../../../test/helpers";
 import { licensePayload, signLicense, TEST_LICENSE_EMAIL } from "../../../../test/license-helpers";
@@ -206,5 +206,42 @@ describe("license storage", () => {
     unlicensed();
     const licensed = await withQueryFaultAsync((sql) => sql.includes("FROM settings"), isLicensed);
     expect(licensed).toBe(false);
+  });
+});
+
+describe("install kind", () => {
+  const installKind = () =>
+    db.query<{ value: string }, []>("SELECT value FROM settings WHERE key = 'install_kind'").get()?.value ?? null;
+
+  test("marks an install that already has users as legacy and never overwrites it", async () => {
+    unlicensed();
+    seedInstallKindOnStartup();
+    expect(installKind()).toBe("legacy");
+    db.run("UPDATE settings SET value = 'new' WHERE key = 'install_kind'");
+    seedInstallKindOnStartup();
+    expect(installKind()).toBe("new");
+  });
+
+  test("offers the upgrade price to legacy installs", async () => {
+    unlicensed();
+    seedInstallKindOnStartup();
+    const { data } = await body<LicenseView>(await call("/v1/system/license", { cookie: owner.cookie }));
+    expect(data?.upgradeEligible).toBe(true);
+  });
+
+  test("skips seeding when the settings read fails", () => {
+    withQueryFault(
+      (sql) => sql.includes("FROM settings"),
+      () => seedInstallKindOnStartup(),
+    );
+    expect(installKind()).toBeNull();
+  });
+
+  test("reports a storage failure while seeding", () => {
+    withQueryFault(
+      (sql) => sql.startsWith("INSERT OR IGNORE INTO settings"),
+      () => seedInstallKindOnStartup(),
+    );
+    expect(installKind()).toBeNull();
   });
 });
