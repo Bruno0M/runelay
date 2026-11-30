@@ -1,10 +1,10 @@
 {
   "name": "runelay-desktop",
   "productName": "runelay",
-  "version": "0.6.12",
+  "version": "1.0.1",
   "description": "One MCP endpoint for every account, skill and memory your agents use.",
   "author": "Anderson Medeiros",
-  "license": "MIT",
+  "license": "FSL-1.1-MIT",
   "private": true,
   "type": "module",
   "main": "main.js",
@@ -24,6 +24,14 @@
     "appId": "com.runelay.desktop",
     "productName": "runelay",
     "artifactName": "runelay-${os}-${arch}.${ext}",
+    "protocols": [
+      {
+        "name": "runelay",
+        "schemes": [
+          "runelay"
+        ]
+      }
+    ],
     "files": [
       "main.js",
       "update.js",

@@ -35,4 +35,6 @@ export const ERROR_CATALOG = {
   API_KEY_REQUIRED: { status: 401, message: "Essa ação só vale para uma chave de API." },
   UPDATE_UNAVAILABLE: { status: 409, message: "Atualização pelo painel não está configurada neste servidor." },
   UPSTREAM_FAILED: { status: 502, message: "O servidor do runelay respondeu com erro." },
+  LICENSE_REQUIRED: { status: 402, message: "Este runelay ainda não tem licença ativa." },
+  LICENSE_INVALID: { status: 400, message: "Essa chave de licença não é válida para o runelay." },
 } as const satisfies Record<string, { status: number; message: string }>;

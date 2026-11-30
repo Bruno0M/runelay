@@ -7,3 +7,14 @@ export interface VersionView {
   canUpdate: boolean;
   desktop: boolean;
 }
+
+export type LicenseSource = "env" | "db";
+
+export interface LicenseView {
+  licensed: boolean;
+  email: string | null;
+  issued: string | null;
+  source: LicenseSource | null;
+  upgradeEligible: boolean;
+  canActivate: boolean;
+}

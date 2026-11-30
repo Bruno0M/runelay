@@ -22,7 +22,7 @@ export const GOOGLE_SERVICES: GoogleService[] = [
 export const GOOGLE_BASE_SCOPES = ["openid", scope("userinfo.email"), scope("userinfo.profile")];
 
 export const GOOGLE_SERVICE_SCOPES: Record<GoogleService, string[]> = {
-  calendar: [scope("calendar"), scope("calendar.events")],
+  calendar: [scope("calendar.calendarlist.readonly"), scope("calendar.events")],
   docs: [scope("documents"), scope("drive.file")],
   sheets: [scope("spreadsheets"), scope("drive.file")],
   slides: [scope("presentations"), scope("drive.file")],
@@ -35,13 +35,14 @@ export const GOOGLE_SERVICE_SCOPES: Record<GoogleService, string[]> = {
 // A broader scope Google grants also covers the narrower one runelay asks for.
 export const GOOGLE_IMPLIED_SCOPES: Record<string, string[]> = {
   [scope("drive")]: [scope("drive.file")],
+  [scope("calendar")]: [scope("calendar.calendarlist.readonly"), scope("calendar.events")],
 };
 
 export const GOOGLE_REGISTERED_SCOPES = [
   "openid",
   scope("userinfo.email"),
   scope("userinfo.profile"),
-  scope("calendar"),
+  scope("calendar.calendarlist.readonly"),
   scope("calendar.events"),
   scope("drive.file"),
   scope("documents"),

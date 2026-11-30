@@ -4,7 +4,7 @@
 </picture>
 
 <p align="center">
-  <img alt="MIT" src="https://img.shields.io/badge/license-MIT-f0a050?style=flat-square" />
+  <img alt="FSL-1.1-MIT" src="https://img.shields.io/badge/license-FSL--1.1--MIT-f0a050?style=flat-square" />
   <img alt="self-hosted" src="https://img.shields.io/badge/self--hosted-docker-2496ED?style=flat-square&logo=docker&logoColor=white" />
   <img alt="MCP" src="https://img.shields.io/badge/protocol-MCP-7c5cff?style=flat-square" />
   <img alt="Bun" src="https://img.shields.io/badge/runtime-bun-fbf0df?style=flat-square&logo=bun&logoColor=black" />
@@ -40,37 +40,6 @@
 Every agent lives on its own island. You log into Linear four times, copy the same skill to four folders, and teach Claude a rule that Codex never hears about.
 
 runelay is the bridge: **one MCP endpoint, on your server**, in front of every account, skill and memory. It runs no model. Your agent thinks; runelay is where it finds tools and context.
-
-```mermaid
-flowchart LR
-  subgraph A[" Your agents "]
-    CC[Claude Code]
-    CX[Codex]
-    CU[Cursor]
-    GK[Grok]
-  end
-  R((runelay))
-  subgraph B[" Your stuff "]
-    AC[Linear · GitHub · Notion · any OpenAPI]
-    SK[Skills]
-    ME[Memory]
-  end
-  CC & CX & CU & GK -- "Bearer rnl_…" --> R
-  R --> AC & SK & ME
-  classDef hub fill:#f0a050,stroke:#f0a050,color:#111,font-weight:bold
-  class R hub
-```
-
-## 🧩 What you get
-
-| | |
-|---|---|
-| 🔌 **Connect once** | ~25 curated MCP servers with one-click OAuth, plus any remote MCP, local MCP or OpenAPI spec. |
-| 🧠 **Shared memory** | Notes linked with `[[slug]]`, versioned, with health checks. What one agent learns, all of them know. |
-| 📚 **Skills that travel** | Your `SKILL.md` folders, searchable and served on demand. |
-| 📥 **Import in one go** | Memories, skills and instructions from Claude Code, Codex, Cursor, Grok, Gemini and OpenCode. |
-| 🔑 **One key per agent** | Revoke one without touching the others. Every call audited. |
-| 🏠 **Yours** | One container, SQLite, no third-party services. MIT. |
 
 ## 🎬 Features
 
@@ -210,10 +179,10 @@ Everything else lives at **[docs.runelay.com](https://docs.runelay.com)**:
 
 ## ☕ Support runelay
 
-runelay is free, MIT licensed and built by one person. If it saves you time, sponsoring it on GitHub keeps it alive: [github.com/sponsors/Andsu-dev](https://github.com/sponsors/Andsu-dev).
+runelay is source-available under FSL-1.1-MIT and built by one person. If it saves you time, sponsoring it on GitHub keeps it alive: [github.com/sponsors/Andsu-dev](https://github.com/sponsors/Andsu-dev).
 
 <br />
 
 <p align="center">
-  MIT · made by <a href="https://x.com/andersonbrdev"><b>@andersonbrdev</b></a> · <a href="https://runelay.com">runelay.com</a>. Follow the build on X.
+  FSL-1.1-MIT · made by <a href="https://x.com/andersonbrdev"><b>@andersonbrdev</b></a> · <a href="https://runelay.com">runelay.com</a>. Follow the build on X.
 </p>

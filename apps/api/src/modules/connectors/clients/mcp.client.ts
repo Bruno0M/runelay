@@ -33,14 +33,24 @@ export const loadConnection = async (
 ): Promise<Result<Connection>> =>
   attempt(async () => {
     let client = initial;
+    let closed = false;
     let redialing: Promise<void> | undefined;
-    // The stale client is not closed: that would abort parallel calls before they get their own 404 and retry.
+    const inFlight = new Set<Promise<unknown>>();
+    const adopt = async (fresh: Client) => {
+      if (closed) return fresh.close();
+      const stale = client;
+      const staleCalls = [...inFlight];
+      client = fresh;
+      inFlight.clear();
+      // Closing right away would abort parallel calls before they get their own 404 and retry.
+      void Promise.allSettled(staleCalls)
+        .then(() => stale.close())
+        .catch(() => {});
+    };
     const renew = (stale: Client) => {
       if (client !== stale) return;
       redialing ??= redial?.()
-        .then((fresh) => {
-          client = fresh;
-        })
+        .then(adopt)
         .finally(() => {
           redialing = undefined;
         });
@@ -48,12 +58,17 @@ export const loadConnection = async (
     };
     const callUpstream = async (params: { name: string; arguments: Record<string, unknown> }) => {
       const used = client;
+      const sessionId = used.transport?.sessionId;
+      const request = used.callTool(params);
+      inFlight.add(request);
       try {
-        return await used.callTool(params);
+        return await request;
       } catch (error) {
-        if (!redial || !isSessionLost(error)) throw error;
+        if (!redial || !sessionId || !isSessionLost(error)) throw error;
         await renew(used);
         return client.callTool(params);
+      } finally {
+        inFlight.delete(request);
       }
     };
     const tools: Tool[] = [];
@@ -77,7 +92,11 @@ export const loadConnection = async (
       }
       cursor = page.nextCursor;
     } while (cursor);
-    return { tools, close: () => client.close() };
+    const close = () => {
+      closed = true;
+      return client.close();
+    };
+    return { tools, close };
   }, "CONNECTION_FAILED");
 
 export const connectMcpRemote = async (key: SourceKey, config: McpRemoteConfig): Promise<Result<Connection>> => {

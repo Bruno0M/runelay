@@ -1,13 +1,13 @@
 {
   "name": "runelay",
-  "version": "0.6.12",
+  "version": "1.0.1",
   "homepage": "https://runelay.com",
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
     "@types/bun": "latest",
     "typescript": "^7.0.2"
   },
-  "license": "MIT",
+  "license": "FSL-1.1-MIT",
   "private": true,
   "scripts": {
     "dev": "bun --filter @runelay/api --filter @runelay/web dev",

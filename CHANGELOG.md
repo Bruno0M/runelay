@@ -6,6 +6,28 @@
 
 - A remote MCP connection recovers on its own when the server drops the session (restart or idle expiry). On a 404, the gateway opens a new session and retries the tool call once, so you no longer have to reconnect from the panel.
 
+## v1.0.1
+
+### Desktop
+
+- The menu bar icon now shows in remote mode too, not only when "open at login" is on, so closing the window keeps runelay running there.
+- The Dock icon shows while a window is open, or always when "Show in Dock" is checked.
+
+### Web
+
+- Settings → License no longer shows the key field when the license is already active. It still shows when opened from a `runelay://license?key=…` link, so a new key can replace the current one.
+
+## v1.0.0
+
+### License
+
+- runelay is now licensed under FSL-1.1-MIT (Functional Source License, converts to MIT two years after each release). v0.6.12 and earlier remain MIT.
+- runelay now needs a license key: one-time, per installation, unlimited users. Without one, the MCP gateway refuses tool calls and the panel shows a full-screen paywall at `/license`. The instance admin activates by pasting the key there, setting `RUNELAY_LICENSE` (Docker), or opening a `runelay://activate?key=…` link in the desktop app.
+
+### Connections
+
+- Google Calendar asks for `calendar.calendarlist.readonly` instead of the full `calendar` scope, next to `calendar.events`. The tools stay the same: `calendar_list_calendars` only reads the calendar list, and the event tools run on `calendar.events`. Connections that already granted `calendar` keep working without signing in again.
+
 ## v0.6.12
 
 ### CLI
