@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v1.0.0
+
 ### License
 
 - runelay is now licensed under FSL-1.1-MIT (Functional Source License, converts to MIT two years after each release). v0.6.12 and earlier remain MIT.
