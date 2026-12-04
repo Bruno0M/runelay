@@ -14,8 +14,9 @@ for (const arch of arches) {
     [
       "build",
       "--compile",
+      "--minify",
       `--target=bun-${bunOs}-${arch}`,
-      "apps/api/src/index.ts",
+      join("desktop", "scripts", "entry.ts"),
       "--outfile",
       join(import.meta.dirname, "..", "resources", arch, executable),
     ],

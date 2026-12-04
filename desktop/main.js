@@ -94,8 +94,6 @@ let pendingLicense = null;
 
 const SERVER = process.platform === "win32" ? "runelay-server.exe" : "runelay-server";
 
-const CLI = process.platform === "win32" ? "runelay-cli.exe" : "runelay-cli";
-
 const appFile = (...parts) => join(import.meta.dirname, ...parts);
 
 const userHome = () => process.env.RUNELAY_HOME || app.getPath("home");
@@ -368,10 +366,8 @@ const storeApiKey = (apiKey) => {
   startSkillSync();
 };
 
-const cliBinary = () => resource(CLI);
-
 const cliInvocation = () => {
-  if (app.isPackaged || existsSync(cliBinary())) return { command: cliBinary(), args: [] };
+  if (app.isPackaged || existsSync(resource(SERVER))) return { command: resource(SERVER), args: ["cli"] };
   return { command: "bun", args: [join(import.meta.dirname, "..", "apps", "cli", "src", "index.ts")] };
 };
 
@@ -914,7 +910,7 @@ const waitForServer = async () => {
   while (Date.now() < deadline) {
     if (await healthy()) return true;
     if (server?.exitCode !== null) return false;
-    await new Promise((resolve) => setTimeout(resolve, 250));
+    await wait(25);
   }
   return false;
 };
