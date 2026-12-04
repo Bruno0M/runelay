@@ -195,7 +195,7 @@ describe("gateway gate", () => {
     unlicensed();
     expect((await activate(await signLicense())).status).toBe(200);
     const gateway = await connectGateway(apiKey);
-    const result = await gateway.callTool({ name: "list_connections", arguments: {} });
+    const result = await gateway.callTool({ name: "execute", arguments: { code: "return 1;" } });
     expect(result.isError).toBeFalsy();
     await gateway.close();
   });

@@ -1,5 +1,5 @@
-import type { Result } from "@runelay/shared";
-import type { JsonSchema, ToolArgs } from "@/modules/connectors/types/connector.types";
+import type { Result, SourceStatus } from "@runelay/shared";
+import type { JsonSchema, Tool, ToolArgs } from "@/modules/connectors/types/connector.types";
 
 export interface SearchToolsInput {
   query?: string;
@@ -18,9 +18,25 @@ export interface ExecuteOutput {
   logs: string[];
 }
 
-export type ToolNamespace = Record<string, Record<string, (args?: ToolArgs) => Promise<Result<unknown>>>>;
+export type ToolFn = (args?: ToolArgs) => Promise<Result<unknown>>;
+
+export type ToolSet = Record<string, ToolFn>;
+
+export type LazyToolSet = (name: string) => Promise<Result<ToolFn>>;
+
+export type ToolNamespace = Record<string, ToolSet | LazyToolSet>;
+
+export interface CodemodeEntry {
+  path: string;
+  description: string;
+}
 
 export interface GatewayCaller {
   organizationId: string;
   apiKeyId: string | null;
+}
+
+export interface ConnectorCatalog {
+  sources: { name: string; status: SourceStatus }[];
+  toolsOf: (source: string) => Promise<Result<Tool[]>>;
 }

@@ -41,6 +41,22 @@ export const searchContext = (
   );
 };
 
+export const memoryBodies = (organizationId: string, slugs: string[]): Result<Map<string, string>> =>
+  slugs.length === 0
+    ? ok(new Map())
+    : attemptSync(
+        () =>
+          new Map(
+            db
+              .query<{ slug: string; body: string }, string[]>(
+                `SELECT slug, body FROM memories WHERE organization_id = ? AND slug IN (${slugs.map(() => "?").join(", ")})`,
+              )
+              .all(organizationId, ...slugs)
+              .map(({ slug, body }) => [slug, body]),
+          ),
+        "STORAGE_FAILED",
+      );
+
 const PINNED_SQL =
   "SELECT slug, name, description FROM memories WHERE organization_id = ? AND pinned = 1 ORDER BY name";
 

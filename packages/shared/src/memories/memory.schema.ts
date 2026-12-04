@@ -54,4 +54,20 @@ export const memoryWriteSchema = z.object({
 
 export const MEMORY_IMPORT_TOOL_LIMIT = 200;
 
+export const memoryImportToolSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        slug: z.string(),
+        body: z.string(),
+        name: z.string().optional(),
+        description: z.string().optional(),
+        type: z.string().optional(),
+        createdAt: z.string().optional(),
+      }),
+    )
+    .min(1)
+    .max(MEMORY_IMPORT_TOOL_LIMIT),
+});
+
 export const memoryImportItemSchema = memoryWriteSchema.extend({ createdAt: pushedAtSchema.optional() });

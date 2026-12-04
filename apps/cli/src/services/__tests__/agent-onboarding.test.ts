@@ -56,11 +56,12 @@ test("skills inside hidden folders such as .trash are never collected", () => {
 test("every brief lead tells the agent to search runelay first and never read local history", () => {
   for (const client of ["claude", "codex", "grok"] as ContextClient[]) {
     const lead = briefLeadFor(client);
-    expect(lead).toContain("call the runelay `search_context` tool first");
+    expect(lead).toContain("call `runelay.search_context` first");
+    expect(lead).toContain("runelay's `execute` tool");
     expect(lead).toContain("update that slug instead of creating a new one");
     expect(lead).toContain("Never look for memory in local transcripts");
   }
-  expect(briefLeadFor("claude")).toContain("ToolSearch select:mcp__runelay__search_context");
+  expect(briefLeadFor("claude")).toContain("ToolSearch select:mcp__runelay__execute");
   expect(briefLeadFor("codex")).not.toContain("ToolSearch");
 });
 
@@ -206,12 +207,12 @@ test("agent key checks and rotations authenticate with the computer key, never t
   expect(calls[0]?.body).toEqual({ name: "Cursor · mac", key: "rnl_agent_ok" });
 });
 
-test("codex approvals cover only runelay memory tools, never call_tool or execute", () => {
+test("codex approvals cover execute and the runelay memory tools, never call_tool", () => {
   const block = codexToolApprovals();
   for (const tool of RUNELAY_TOOLS)
     expect(block).toContain(`[mcp_servers.runelay.tools.${tool}]\napproval_mode = "approve"`);
   expect(block).not.toContain("call_tool");
-  expect(block).not.toContain("execute");
+  expect(block).toContain("[mcp_servers.runelay.tools.execute]");
   expect(cursorToolPermissions(["read_memory"])).toEqual(["Mcp(runelay:read_memory)"]);
 });
 
@@ -246,7 +247,7 @@ test("claude settings get runelay memory tools once and keep every other key", (
   expect(config.permissions.allow[0]).toBe("Bash(ls)");
   for (const tool of RUNELAY_TOOLS) expect(config.permissions.allow).toContain(`mcp__runelay__${tool}`);
   expect(config.permissions.allow).not.toContain("mcp__runelay__call_tool");
-  expect(config.permissions.allow).not.toContain("mcp__runelay__execute");
+  expect(config.permissions.allow).toContain("mcp__runelay__execute");
   expect(allowClaudeTools(file).data).toBe(false);
   const fresh = join(root, "fresh.json");
   expect(allowClaudeTools(fresh).data).toBe(true);

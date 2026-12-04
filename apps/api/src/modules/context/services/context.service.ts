@@ -1,4 +1,11 @@
-import { type ContextBriefView, type ContextClient, ok, type Result } from "@runelay/shared";
+import {
+  type ContextBriefView,
+  type ContextClient,
+  type ContextHitView,
+  type ContextSearchInput,
+  ok,
+  type Result,
+} from "@runelay/shared";
 import {
   BRIEF_FOOTER,
   BRIEF_MAX_CHARS,
@@ -10,11 +17,37 @@ import {
   BRIEF_TRUNCATED,
   MEMORY_TYPE_TITLES,
   PINNED_TRUNCATED,
+  SEARCH_BODY_HITS,
 } from "@/modules/context/constants/context.constants";
-import { listPinnedMemories, loadBriefSources } from "@/modules/context/repositories/context.repository";
+import {
+  listPinnedMemories,
+  loadBriefSources,
+  memoryBodies,
+  searchContext,
+} from "@/modules/context/repositories/context.repository";
 import type { MemoryIndexRow, PinnedMemoryRow, SkillIndexRow } from "@/modules/context/types/context.types";
 
-export { searchContext } from "@/modules/context/repositories/context.repository";
+export { searchContext };
+
+export const searchContextWithBodies = (
+  organizationId: string,
+  input: ContextSearchInput,
+): Result<(ContextHitView & { body?: string })[]> => {
+  const hits = searchContext(organizationId, input);
+  if (hits.error) return hits;
+  const top = hits.data
+    .filter((hit) => hit.kind === "memory")
+    .slice(0, SEARCH_BODY_HITS)
+    .map((hit) => hit.slug);
+  const bodies = memoryBodies(organizationId, top);
+  if (bodies.error) return bodies;
+  return ok(
+    hits.data.map((hit) => {
+      const body = hit.kind === "memory" ? bodies.data.get(hit.slug) : undefined;
+      return body === undefined ? hit : { ...hit, body };
+    }),
+  );
+};
 
 const firstSentence = (text: string) => (text.split(/(?<=[.!?])\s/)[0] ?? "").trim().slice(0, 200);
 

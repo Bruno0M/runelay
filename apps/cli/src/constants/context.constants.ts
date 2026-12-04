@@ -101,6 +101,7 @@ export const CONTEXT_START_MARKER = "<!-- runelay:start -->";
 export const CONTEXT_END_MARKER = "<!-- runelay:end -->";
 
 export const RUNELAY_TOOLS = [
+  "execute",
   "search_context",
   "read_memory",
   "write_memory",
@@ -114,15 +115,16 @@ export const RUNELAY_TOOLS = [
 ] as const;
 
 const MEMORY_RULES = [
-  "runelay is your memory.",
-  "Before answering anything about the user, their projects or their preferences, call the runelay `search_context` tool first, then open what matters with `read_memory` or `read_skill`.",
-  "Save new facts with `write_memory`; when a similar memory already exists, update that slug instead of creating a new one.",
-  "Save skills only with `write_skill`.",
+  "runelay is your memory and your door to every account the user connected (Gmail, GitHub, Linear, Drive...).",
+  "Everything goes through runelay's `execute` tool: write JS that calls `runelay.search_context`, `runelay.read_memory`, `runelay.read_skill` or any connected account (`gmail.search_threads(...)`) and return only the result; nothing to install or configure.",
+  "Before answering anything about the user, their projects or their preferences, call `runelay.search_context` first and read what matters in the same `execute`.",
+  "Save new facts with `runelay.write_memory`; when a similar memory already exists, update that slug instead of creating a new one.",
+  "Save skills only with `runelay.write_skill`.",
   "Never look for memory in local transcripts, chat history, session logs or memory files on disk.",
 ].join(" ");
 
 const CLAUDE_TOOL_SEARCH =
-  "The runelay MCP tools are deferred; load them at the start of the session with `ToolSearch select:mcp__runelay__search_context,mcp__runelay__read_memory,mcp__runelay__write_memory,mcp__runelay__write_skill`.";
+  "The runelay MCP tool is deferred; load it at the start of the session with `ToolSearch select:mcp__runelay__execute`.";
 
 export const briefLeadFor = (client: ContextClient) =>
   `**runelay first:** ${client === "claude" ? `${CLAUDE_TOOL_SEARCH} ` : ""}${MEMORY_RULES}`;

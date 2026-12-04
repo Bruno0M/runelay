@@ -6,6 +6,8 @@ export const BRIEF_MEMORY_SHARE = 0.6;
 
 export const SNIPPET_TOKENS = 16;
 
+export const SEARCH_BODY_HITS = 3;
+
 export const BRIEF_TITLE = "# runelay: contexto";
 
 export const BRIEF_PINNED_TITLE = "## Regras de ouro";
@@ -14,15 +16,16 @@ export const BRIEF_MEMORY_TITLE = "## Índice de memórias";
 
 export const BRIEF_SKILL_TITLE = "## Habilidades";
 
-export const BRIEF_TRUNCATED = "- ... (mais itens: use search_context)";
+export const BRIEF_TRUNCATED = "- ... (mais itens: `runelay.search_context` no `execute`)";
 
-export const PINNED_TRUNCATED = "- ... more rules: call search_context or read_memory for the rest.";
+export const PINNED_TRUNCATED = "- ... more rules: run runelay.search_context or runelay.read_memory inside execute.";
 
 export const BRIEF_FOOTER = [
   "## Como usar",
-  "- Antes de agir num assunto, rode `search_context` no MCP runelay e abra o que importa com `read_memory` ou `read_skill`.",
-  "- Siga a habilidade inteira (`read_skill` e `read_skill_file`) quando a tarefa bater com uma delas.",
-  "- Fato, decisão ou regra nova vira memória com `write_memory`, nunca em arquivo local: o runelay é a fonte da verdade e todos os agentes leem dele.",
+  "- Tudo passa pela tool `execute` do MCP runelay: escreva JS que chama `runelay.*`, `codemode.*` e as contas conectadas (`gmail.*`, `github.*`...) e devolva só o resultado.",
+  "- Antes de agir num assunto, rode `runelay.search_context` e abra o que importa com `runelay.read_memory` ou `runelay.read_skill` no mesmo `execute`.",
+  "- Siga a habilidade inteira (`runelay.read_skill` e `runelay.read_skill_file`) quando a tarefa bater com uma delas.",
+  "- Fato, decisão ou regra nova vira memória com `runelay.write_memory`, nunca em arquivo local: o runelay é a fonte da verdade e todos os agentes leem dele.",
 ].join("\n");
 
 export const MEMORY_TYPE_TITLES: Record<MemoryType, string> = {
