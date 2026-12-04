@@ -1,5 +1,5 @@
 import { HugeiconsIcon } from "@hugeicons/react";
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { McpIcon } from "@/components/brand/mcp-icon";
 import { UI_SPRING } from "@/components/ui/display/spring";
 import { useT } from "@/lib/i18n";
@@ -32,7 +32,7 @@ export function KindSwitch({ value, onChange }: KindSwitchProps) {
           )}
         >
           {value === kind && (
-            <motion.span
+            <m.span
               layoutId="kind-switch"
               layoutDependency={value}
               transition={UI_SPRING}

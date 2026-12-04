@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { runPageTransition } from "@/lib/page-transition";
 import { readStorage, writeStorage } from "@/lib/storage";
+import { loadDictionary } from "./dictionary";
 
 export type Locale = "pt-BR" | "en";
 
@@ -28,8 +29,9 @@ const commitLocale = (locale: Locale) => {
   for (const listener of listeners) listener();
 };
 
-export const setLocale = (locale: Locale) => {
+export const setLocale = async (locale: Locale) => {
   if (locale === current) return;
+  await loadDictionary(locale);
   runPageTransition(() => commitLocale(locale));
 };
 

@@ -1,4 +1,4 @@
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { useT } from "@/lib/i18n";
 import { TIMELINE_EASE } from "@/modules/setup/constants/setup.constants";
 
@@ -13,7 +13,7 @@ export function SetupProgress({ completed, total }: SetupProgressProps) {
   return (
     <div className="flex items-center gap-3">
       <div className="h-1 flex-1 overflow-hidden rounded-full bg-foreground/8">
-        <motion.div
+        <m.div
           initial={{ width: 0 }}
           animate={{ width: `${(completed / Math.max(total, 1)) * 100}%` }}
           transition={{ duration: 0.8, ease: TIMELINE_EASE }}

@@ -1,6 +1,6 @@
 import { Activity01Icon } from "@hugeicons/core-free-icons";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { LoadMoreSentinel } from "@/components/ui/data/load-more-sentinel";
 import { EmptyState } from "@/components/ui/display/empty-state";
 import { Skeleton } from "@/components/ui/display/skeleton";
@@ -64,7 +64,7 @@ export function ActivityList({ filter, filtered }: ActivityListProps) {
           <ul className="flex flex-col rounded-lg bg-background p-1 shadow-xs dark:bg-muted/40">
             <AnimatePresence initial={false}>
               {dayCalls.map((call) => (
-                <motion.li
+                <m.li
                   key={call.id}
                   layout
                   initial={{ opacity: 0, y: -6 }}
@@ -74,7 +74,7 @@ export function ActivityList({ filter, filtered }: ActivityListProps) {
                   className="overflow-hidden"
                 >
                   <ActivityRow call={call} icon={icons.get(call.source) ?? null} slowestMs={slowestMs} />
-                </motion.li>
+                </m.li>
               ))}
             </AnimatePresence>
           </ul>

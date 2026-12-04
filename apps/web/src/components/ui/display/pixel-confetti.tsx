@@ -1,4 +1,4 @@
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 
@@ -47,7 +47,7 @@ export function PixelConfetti({ onDone }: PixelConfettiProps) {
   return (
     <div aria-hidden className="pointer-events-none fixed inset-x-0 top-[38%] z-[70] flex justify-center">
       {pieces.map((piece) => (
-        <motion.span
+        <m.span
           key={piece.id}
           initial={{ x: 0, y: 0, rotate: 0, opacity: 1 }}
           animate={{

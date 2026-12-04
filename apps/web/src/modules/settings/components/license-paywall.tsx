@@ -9,7 +9,7 @@ import {
   type LicenseView,
 } from "@runelay/shared";
 import { useNavigate } from "@tanstack/react-router";
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { type FormEvent, useState } from "react";
 import { LogoMark } from "@/components/brand/logo-mark";
 import { Button, buttonVariants } from "@/components/ui/action/button";
@@ -44,7 +44,7 @@ export function LicensePaywall({ license, initialKey = "" }: LicensePaywallProps
   };
 
   return (
-    <motion.div
+    <m.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={UI_SPRING}
@@ -121,6 +121,6 @@ export function LicensePaywall({ license, initialKey = "" }: LicensePaywallProps
           <p className="text-[13px] text-pretty text-muted-foreground">{t("settings.paywall.adminOnly")}</p>
         </div>
       )}
-    </motion.div>
+    </m.div>
   );
 }

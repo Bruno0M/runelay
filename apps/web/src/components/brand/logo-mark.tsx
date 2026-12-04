@@ -1,4 +1,4 @@
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { useId } from "react";
 import { UI_SPRING } from "@/components/ui/display/spring";
 import { cn } from "@/lib/utils";
@@ -23,14 +23,14 @@ export function LogoMark({ className, split = false, entrance = false }: LogoMar
           <stop offset="1" stopColor="var(--silver-to)" />
         </linearGradient>
       </defs>
-      <motion.path
+      <m.path
         d="M492 285A256 256 0 0 0 492 797Z"
         fill={`url(#${gradientId})`}
         initial={entrance ? { y: 120, opacity: 0 } : false}
         animate={{ y: offset, opacity: 1 }}
         transition={UI_SPRING}
       />
-      <motion.path
+      <m.path
         d="M532 226A256 256 0 0 1 532 738Z"
         fill={`url(#${gradientId})`}
         initial={entrance ? { y: -120, opacity: 0 } : false}

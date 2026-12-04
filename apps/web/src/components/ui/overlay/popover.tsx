@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { Popover as PopoverPrimitive } from "radix-ui";
 import { createContext, type ReactNode, type RefObject, use, useRef } from "react";
 import { cn } from "@/lib/utils";
@@ -100,7 +100,7 @@ export function Popover({
               onCloseAutoFocus={restoreFocus}
               onPointerDownOutside={(event) => event.preventDefault()}
             >
-              <motion.div
+              <m.div
                 ref={dismissOnOutside}
                 onClick={(event) => event.stopPropagation()}
                 onPointerDownCapture={() => {
@@ -133,7 +133,7 @@ export function Popover({
                 )}
               >
                 <FitViewportContext value={fit}>{children}</FitViewportContext>
-              </motion.div>
+              </m.div>
             </PopoverPrimitive.Content>
           </PopoverPrimitive.Portal>
         )}
@@ -179,7 +179,7 @@ export function AnchoredPopover({
               onInteractOutside={(event) => event.preventDefault()}
               onEscapeKeyDown={onEscapeKeyDown}
             >
-              <motion.div
+              <m.div
                 onClick={(event) => event.stopPropagation()}
                 initial={{ opacity: 0, y: 8, scale: 0.96 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -199,7 +199,7 @@ export function AnchoredPopover({
                 )}
               >
                 {children}
-              </motion.div>
+              </m.div>
             </PopoverPrimitive.Content>
           </PopoverPrimitive.Portal>
         )}

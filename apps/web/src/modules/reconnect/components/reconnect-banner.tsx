@@ -2,7 +2,7 @@ import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { UI_SPRING } from "@/components/ui/display/spring";
 import { useT } from "@/lib/i18n";
 import { needsAuthQuery } from "@/modules/sources/api/sources.api";
@@ -14,7 +14,7 @@ export function ReconnectBanner() {
   return (
     <AnimatePresence initial={false}>
       {total > 0 && (
-        <motion.div
+        <m.div
           initial={{ opacity: 0, height: 0 }}
           animate={{ opacity: 1, height: "auto" }}
           exit={{ opacity: 0, height: 0 }}
@@ -36,7 +36,7 @@ export function ReconnectBanner() {
               className="text-muted-foreground transition-transform duration-200 group-hover:translate-x-0.5"
             />
           </Link>
-        </motion.div>
+        </m.div>
       )}
     </AnimatePresence>
   );

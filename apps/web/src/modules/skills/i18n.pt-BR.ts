@@ -1,0 +1,58 @@
+export const skillsMessages = {
+  page: {
+    title: "Habilidades",
+    search: "Buscar habilidades",
+    totalLoading: "Instruções que os agentes carregam quando precisam.",
+    total: {
+      one: "{count} habilidade. Os agentes carregam cada uma quando precisam.",
+      other: "{count} habilidades. Os agentes carregam cada uma quando precisam.",
+    },
+  },
+  add: {
+    action: "Adicionar habilidade",
+    description: "Use um link público ou envie um arquivo.",
+    method: "Forma de adicionar",
+    fileTab: "Arquivo",
+    linkTab: "Link",
+    source: "GitHub ou skills.sh",
+    dropNow: "Solte para selecionar",
+    upload: "Arraste ou escolha um arquivo",
+    uploadHint: "Markdown ou TXT · até 200 KB",
+    removeFile: "Remover arquivo",
+    invalidFile: "Escolha um arquivo Markdown ou TXT de até 200 KB.",
+    discover: "Buscar",
+    choose: "Habilidade",
+    pick: "Escolha uma habilidade",
+    empty: "Nenhum SKILL.md encontrado.",
+    install: "Adicionar ao Runelay",
+    installing: "Adicionando",
+    installed: "{name} adicionada.",
+  },
+  list: {
+    emptyQueryTitle: "Nenhuma habilidade com “{query}”",
+    emptyTitle: "Nenhuma habilidade ainda",
+    emptyQueryDescription: "Tente outro termo. A busca olha nome, descrição e conteúdo.",
+    emptyDescription: "Adicione uma habilidade do GitHub ou importe as suas com runelay migrate.",
+  },
+  detail: {
+    back: "Habilidades",
+    updatedAt: "atualizada em {date}",
+    enable: "Ativar {name}",
+    disable: "Desativar {name}",
+  },
+  toggle: {
+    enabled: "{name} ativada.",
+    disabled: "{name} desativada.",
+  },
+  body: {
+    edit: "Editar",
+    cancel: "Cancelar",
+    save: "Salvar",
+    saved: "Habilidade salva.",
+    empty: "Sem conteúdo.",
+  },
+  files: {
+    title: "Arquivos",
+    dialogDescription: "Arquivo da habilidade",
+  },
+};

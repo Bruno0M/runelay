@@ -1,7 +1,7 @@
 import { Loading03Icon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { SourceView } from "@runelay/shared";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { UI_SPRING } from "@/components/ui/display/spring";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -27,7 +27,7 @@ export function ReconnectRow({ source, state }: ReconnectRowProps) {
       <div className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-sm font-semibold">{source.name}</span>
         <AnimatePresence mode="popLayout" initial={false}>
-          <motion.span
+          <m.span
             key={state}
             initial={{ opacity: 0, y: 4 }}
             animate={{ opacity: 1, y: 0 }}
@@ -36,12 +36,12 @@ export function ReconnectRow({ source, state }: ReconnectRowProps) {
             className={cn("truncate text-xs", done ? "text-success" : "text-muted-foreground")}
           >
             {t(RECONNECT_ROW_LABEL[state])}
-          </motion.span>
+          </m.span>
         </AnimatePresence>
       </div>
       <AnimatePresence initial={false}>
         {done && (
-          <motion.span
+          <m.span
             key="done"
             initial={{ scale: 0.4, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
@@ -49,16 +49,16 @@ export function ReconnectRow({ source, state }: ReconnectRowProps) {
             className="flex size-7 items-center justify-center rounded-full bg-success/12 text-success"
           >
             <HugeiconsIcon icon={Tick02Icon} size={16} strokeWidth={2} />
-          </motion.span>
+          </m.span>
         )}
         {state === "waiting" && (
-          <motion.span key="waiting" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+          <m.span key="waiting" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
             <HugeiconsIcon
               icon={Loading03Icon}
               size={16}
               className="animate-spin text-muted-foreground motion-reduce:animate-none"
             />
-          </motion.span>
+          </m.span>
         )}
       </AnimatePresence>
     </div>

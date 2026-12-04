@@ -2,7 +2,7 @@ import { Key01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { useState } from "react";
 import { Button } from "@/components/ui/action/button";
 import { CommandBlock } from "@/components/ui/display/command-block";
@@ -54,7 +54,7 @@ export function ClientBranches() {
   return (
     <div className="relative pl-8">
       <svg aria-hidden viewBox="0 0 26 22" className="absolute top-0 left-0 h-[22px] w-[26px] overflow-visible">
-        <motion.path
+        <m.path
           d={FORK}
           fill="none"
           strokeWidth="1"
@@ -79,7 +79,7 @@ export function ClientBranches() {
         </div>
         <AnimatePresence initial={false} mode="popLayout">
           {active && (
-            <motion.div
+            <m.div
               key={active.client}
               initial={{ opacity: 0, y: 6, filter: "blur(4px)" }}
               animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
@@ -117,7 +117,7 @@ export function ClientBranches() {
                   {t("setup.agentKey.create", { client: labelOf(active) })}
                 </Button>
               )}
-            </motion.div>
+            </m.div>
           )}
         </AnimatePresence>
       </div>

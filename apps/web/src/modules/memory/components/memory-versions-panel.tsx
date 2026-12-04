@@ -1,6 +1,6 @@
 import type { MemoryVersionView } from "@runelay/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { useState } from "react";
 import { Button } from "@/components/ui/action/button";
 import { Skeleton } from "@/components/ui/display/skeleton";
@@ -60,7 +60,7 @@ export function MemoryVersionsPanel({ slug, onRestored }: MemoryVersionsPanelPro
       </ul>
       <div className="flex min-w-0 flex-1 flex-col gap-3">
         <AnimatePresence initial={false} mode="wait">
-          <motion.div
+          <m.div
             key={current.id}
             initial={{ opacity: 0, y: 4 }}
             animate={{ opacity: 1, y: 0 }}
@@ -75,7 +75,7 @@ export function MemoryVersionsPanel({ slug, onRestored }: MemoryVersionsPanelPro
             <pre className="max-h-[45dvh] overflow-auto rounded-lg bg-muted/50 p-3 font-mono text-[12px] leading-relaxed break-words whitespace-pre-wrap">
               {current.body || t("memory.versions.noBody")}
             </pre>
-          </motion.div>
+          </m.div>
         </AnimatePresence>
         <div className="flex justify-end">
           <Button

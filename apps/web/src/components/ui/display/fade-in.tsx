@@ -1,4 +1,4 @@
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import type { ReactNode } from "react";
 
 interface FadeInProps {
@@ -8,13 +8,13 @@ interface FadeInProps {
 
 export function FadeIn({ children, className }: FadeInProps) {
   return (
-    <motion.div
+    <m.div
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3, ease: [0.2, 0, 0, 1] }}
       className={className}
     >
       {children}
-    </motion.div>
+    </m.div>
   );
 }

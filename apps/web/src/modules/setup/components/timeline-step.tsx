@@ -1,6 +1,6 @@
 import { ArrowDown01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/action/button";
 import { useT } from "@/lib/i18n";
@@ -25,7 +25,7 @@ export function TimelineStep({ step, open, last, onToggle, onSkip, summary, body
   const t = useT();
 
   return (
-    <motion.li
+    <m.li
       initial={{ opacity: 0, y: 10, filter: "blur(4px)" }}
       animate={{ opacity: step.reachable ? 1 : 0.55, y: 0, filter: "blur(0px)" }}
       transition={{ duration: 0.5, ease: TIMELINE_EASE, delay: step.index * 0.08 }}
@@ -72,7 +72,7 @@ export function TimelineStep({ step, open, last, onToggle, onSkip, summary, body
 
         <AnimatePresence initial={false}>
           {open && (
-            <motion.div
+            <m.div
               key="body"
               initial={{ opacity: 0, height: 0, filter: "blur(6px)" }}
               animate={{ opacity: 1, height: "auto", filter: "blur(0px)" }}
@@ -80,7 +80,7 @@ export function TimelineStep({ step, open, last, onToggle, onSkip, summary, body
               transition={{ duration: 0.45, ease: TIMELINE_EASE }}
               className="overflow-hidden"
             >
-              <motion.div
+              <m.div
                 initial={{ y: 8 }}
                 animate={{ y: 0 }}
                 transition={{ duration: 0.45, ease: TIMELINE_EASE }}
@@ -96,11 +96,11 @@ export function TimelineStep({ step, open, last, onToggle, onSkip, summary, body
                     </Button>
                   )}
                 </div>
-              </motion.div>
-            </motion.div>
+              </m.div>
+            </m.div>
           )}
         </AnimatePresence>
       </div>
-    </motion.li>
+    </m.li>
   );
 }

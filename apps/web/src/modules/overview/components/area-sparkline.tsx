@@ -1,4 +1,4 @@
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { useId } from "react";
 
 interface AreaSparklineProps {
@@ -47,14 +47,14 @@ export function AreaSparkline({ values, color, label }: AreaSparklineProps) {
           <stop offset="100%" stopColor={color} stopOpacity={0} />
         </linearGradient>
       </defs>
-      <motion.path
+      <m.path
         d={area}
         fill={`url(#${gradientId})`}
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.6, delay: 0.2 }}
       />
-      <motion.path
+      <m.path
         d={line}
         fill="none"
         stroke={color}

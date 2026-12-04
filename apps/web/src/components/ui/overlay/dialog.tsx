@@ -1,6 +1,6 @@
 import { Cancel01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import type { KeyboardEvent, ReactNode } from "react";
 import { useT } from "@/lib/i18n";
@@ -65,7 +65,7 @@ export function Dialog({
         {open && (
           <DialogPrimitive.Portal forceMount>
             <DialogPrimitive.Overlay asChild>
-              <motion.div
+              <m.div
                 onClick={(event) => event.stopPropagation()}
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
@@ -76,7 +76,7 @@ export function Dialog({
             </DialogPrimitive.Overlay>
 
             <DialogPrimitive.Content asChild onOpenAutoFocus={onOpenAutoFocus}>
-              <motion.div
+              <m.div
                 ref={playOpenCue}
                 onClick={(event) => event.stopPropagation()}
                 onKeyDown={onKeyDown}
@@ -142,7 +142,7 @@ export function Dialog({
                   {children}
                 </div>
                 {footer && <div className="shrink-0">{footer}</div>}
-              </motion.div>
+              </m.div>
             </DialogPrimitive.Content>
           </DialogPrimitive.Portal>
         )}

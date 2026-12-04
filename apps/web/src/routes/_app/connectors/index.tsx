@@ -1,9 +1,9 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { z } from "zod";
 import { FadeIn } from "@/components/ui/display/fade-in";
 import { PageHeader } from "@/components/ui/display/page-header";
 import { SearchField } from "@/components/ui/form/search-field";
 import { useT } from "@/lib/i18n";
+import { type RawSearch, searchEnum, searchString } from "@/lib/search-params";
 import { AddConnectorMenu } from "@/modules/catalog/components/add-connector-menu";
 import { CatalogView } from "@/modules/catalog/components/catalog-view";
 import { InstalledView } from "@/modules/catalog/components/installed-view";
@@ -11,9 +11,9 @@ import { RefreshSourcesButton } from "@/modules/catalog/components/refresh-sourc
 import { CONNECTOR_TITLE } from "@/modules/catalog/constants/catalog.constants";
 
 export const Route = createFileRoute("/_app/connectors/")({
-  validateSearch: z.object({
-    tab: z.enum(["catalog", "installed"]).optional(),
-    query: z.string().optional(),
+  validateSearch: (search: RawSearch) => ({
+    tab: searchEnum(["catalog", "installed"], search.tab),
+    query: searchString(search.query),
   }),
   component: ConnectorsPage,
 });

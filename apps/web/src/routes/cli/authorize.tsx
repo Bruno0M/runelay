@@ -1,14 +1,14 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { z } from "zod";
 import { translate } from "@/lib/i18n";
+import { type RawSearch, searchString } from "@/lib/search-params";
 import { meQuery } from "@/modules/auth/api/session.api";
 import { cliAuthRequestQuery } from "@/modules/cli/api/cli-auth.api";
 import { CliAuthorizeCard } from "@/modules/cli/components/cli-authorize-card";
 import { CliAuthorizeError } from "@/modules/cli/components/cli-authorize-error";
 
 export const Route = createFileRoute("/cli/authorize")({
-  validateSearch: z.object({ code: z.string().trim().toUpperCase().catch("") }),
+  validateSearch: (search: RawSearch) => ({ code: (searchString(search.code) ?? "").trim().toUpperCase() }),
   beforeLoad: async ({ context, location }) => {
     const me = await context.queryClient.ensureQueryData(meQuery).catch(() => null);
     if (!me) throw redirect({ to: "/login", search: { redirect: location.href } });

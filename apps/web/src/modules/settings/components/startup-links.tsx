@@ -1,4 +1,4 @@
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { UI_REDUCED_MOTION, UI_SPRING } from "@/components/ui/display/spring";
 import { STARTUP_AGENT_ROWS, STARTUP_LINKS } from "@/modules/settings/constants/settings.constants";
 import { StartupLink } from "./startup-link";
@@ -25,11 +25,11 @@ export function StartupLinks({ on, reduce }: StartupLinksProps) {
           className="stroke-muted-foreground/30"
         />
       ))}
-      <motion.g initial={false} animate={{ opacity: on ? 1 : 0 }} transition={reduce ? UI_REDUCED_MOTION : UI_SPRING}>
+      <m.g initial={false} animate={{ opacity: on ? 1 : 0 }} transition={reduce ? UI_REDUCED_MOTION : UI_SPRING}>
         {STARTUP_LINKS.map((link) => (
           <StartupLink key={link.y} d={linkPath(link.y)} frames={link.frames} reduce={reduce} />
         ))}
-      </motion.g>
+      </m.g>
     </svg>
   );
 }

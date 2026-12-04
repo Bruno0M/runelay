@@ -1,6 +1,6 @@
 import { Brain02Icon } from "@hugeicons/core-free-icons";
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { LoadMoreSentinel } from "@/components/ui/data/load-more-sentinel";
 import { EmptyState } from "@/components/ui/display/empty-state";
 import { FadeIn } from "@/components/ui/display/fade-in";
@@ -51,7 +51,7 @@ export function MemoryList({ filter }: MemoryListProps) {
       <ul className="flex flex-col">
         <AnimatePresence initial={false}>
           {memories.map((memory) => (
-            <motion.li
+            <m.li
               key={memory.slug}
               layout
               initial={{ opacity: 0, y: -6 }}
@@ -61,7 +61,7 @@ export function MemoryList({ filter }: MemoryListProps) {
               className="overflow-hidden"
             >
               <MemoryRow memory={memory} />
-            </motion.li>
+            </m.li>
           ))}
         </AnimatePresence>
       </ul>

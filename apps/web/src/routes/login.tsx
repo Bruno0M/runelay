@@ -1,13 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { z } from "zod";
+import { type RawSearch, searchEnum, searchString } from "@/lib/search-params";
 import { setupStatusQuery } from "@/modules/auth/api/session.api";
 import { LoginForm } from "@/modules/auth/components/login-form";
 
 export const Route = createFileRoute("/login")({
-  validateSearch: z.object({
-    mode: z.enum(["signin", "signup"]).optional(),
-    token: z.string().optional(),
-    redirect: z.string().optional(),
+  validateSearch: (search: RawSearch) => ({
+    mode: searchEnum(["signin", "signup"], search.mode),
+    token: searchString(search.token),
+    redirect: searchString(search.redirect),
   }),
   loader: ({ context }) => context.queryClient.fetchQuery(setupStatusQuery).catch(() => ({ needsSetup: false })),
   component: LoginPage,

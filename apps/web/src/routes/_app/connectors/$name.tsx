@@ -1,14 +1,17 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { z } from "zod";
 import { ListSkeleton } from "@/components/ui/display/list-skeleton";
 import { RouteError } from "@/components/ui/display/route-error";
 import { finishOAuthTab } from "@/lib/oauth-tab";
+import { type RawSearch, searchEnum, searchString } from "@/lib/search-params";
 import { sourceQuery } from "@/modules/sources/api/sources.api";
 import { SourceDetail } from "@/modules/sources/components/source-detail";
 
 export const Route = createFileRoute("/_app/connectors/$name")({
-  validateSearch: z.object({ oauth: z.literal("done").optional(), oauth_error: z.string().optional() }),
+  validateSearch: (search: RawSearch) => ({
+    oauth: searchEnum(["done"], search.oauth),
+    oauth_error: searchString(search.oauth_error),
+  }),
   beforeLoad: ({ params, search }) => {
     if (search.oauth) finishOAuthTab({ name: params.name, error: search.oauth_error });
   },

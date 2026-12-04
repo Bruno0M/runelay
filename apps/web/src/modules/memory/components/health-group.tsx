@@ -1,6 +1,6 @@
 import { ArrowDown01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { type ReactNode, useId, useState } from "react";
 import { AnimatedHeight } from "@/components/layout/animated-height";
 import { cn } from "@/lib/utils";
@@ -38,13 +38,13 @@ export function HealthGroup({ label, count, tone = "default", children }: Health
         >
           {count}
         </span>
-        <motion.span
+        <m.span
           animate={{ rotate: open ? 180 : 0 }}
           transition={{ duration: 0.2, ease: [0.2, 0, 0, 1] }}
           className={cn("flex text-muted-foreground", empty && "opacity-0")}
         >
           <HugeiconsIcon icon={ArrowDown01Icon} size={14} strokeWidth={1.8} />
-        </motion.span>
+        </m.span>
       </button>
       <AnimatedHeight>
         {open && !empty && (

@@ -1,4 +1,4 @@
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { UI_REDUCED_MOTION, UI_SPRING } from "@/components/ui/display/spring";
 import { cn } from "@/lib/utils";
 import { STARTUP_OFFLINE_FRAMES, STARTUP_ONLINE_FRAMES } from "@/modules/settings/constants/settings.constants";
@@ -15,7 +15,7 @@ export function StartupStatusBadge({ visible, online, label, reduce }: StartupSt
   const loop = useStartupLoop(online ? STARTUP_ONLINE_FRAMES : STARTUP_OFFLINE_FRAMES, reduce);
 
   return (
-    <motion.span
+    <m.span
       initial={false}
       animate={{ opacity: visible ? 1 : 0 }}
       transition={reduce ? UI_REDUCED_MOTION : UI_SPRING}
@@ -31,6 +31,6 @@ export function StartupStatusBadge({ visible, online, label, reduce }: StartupSt
         <span className={cn("size-1.5 rounded-full", online ? "bg-success" : "bg-muted-foreground/50")} />
         {label}
       </span>
-    </motion.span>
+    </m.span>
   );
 }

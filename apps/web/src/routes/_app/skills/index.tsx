@@ -1,15 +1,15 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { z } from "zod";
 import { HideNamesToggle } from "@/components/ui/action/hide-names-toggle";
 import { PageHeader } from "@/components/ui/display/page-header";
 import { SearchField } from "@/components/ui/form/search-field";
 import { useT } from "@/lib/i18n";
+import { type RawSearch, searchString } from "@/lib/search-params";
 import { AddSkillDialog } from "@/modules/skills/components/add-skill-dialog";
 import { SkillList } from "@/modules/skills/components/skill-list";
 import { SkillsTotal } from "@/modules/skills/components/skills-total";
 
 export const Route = createFileRoute("/_app/skills/")({
-  validateSearch: z.object({ query: z.string().optional() }),
+  validateSearch: (search: RawSearch) => ({ query: searchString(search.query) }),
   component: SkillsPage,
 });
 

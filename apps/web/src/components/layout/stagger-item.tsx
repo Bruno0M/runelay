@@ -1,4 +1,4 @@
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import type { ReactNode } from "react";
 
 interface StaggerItemProps {
@@ -8,7 +8,7 @@ interface StaggerItemProps {
 
 export function StaggerItem({ children, className }: StaggerItemProps) {
   return (
-    <motion.div
+    <m.div
       className={className}
       variants={{
         hidden: { opacity: 0, y: 12 },
@@ -17,6 +17,6 @@ export function StaggerItem({ children, className }: StaggerItemProps) {
       transition={{ duration: 0.5, ease: [0.2, 0, 0, 1] }}
     >
       {children}
-    </motion.div>
+    </m.div>
   );
 }

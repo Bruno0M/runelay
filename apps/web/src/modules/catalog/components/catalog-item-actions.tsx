@@ -1,6 +1,6 @@
 import type { CatalogConnectorView } from "@runelay/shared";
 import { useIsMutating } from "@tanstack/react-query";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { useState } from "react";
 import { Button } from "@/components/ui/action/button";
 import { useT } from "@/lib/i18n";
@@ -26,7 +26,7 @@ export function CatalogItemActions({ connector, prominent = false }: CatalogItem
   return (
     <>
       <AnimatePresence initial={false} mode="popLayout">
-        <motion.div
+        <m.div
           key={state}
           className="flex items-center gap-1"
           initial={{ opacity: 0, scale: 0.8 }}
@@ -54,7 +54,7 @@ export function CatalogItemActions({ connector, prominent = false }: CatalogItem
             ) : (
               <InstallConnectorButton name={connector.name} pending={installing} onInstall={onInstall} />
             ))}
-        </motion.div>
+        </m.div>
       </AnimatePresence>
       <TokenDialog
         name={connector.name}

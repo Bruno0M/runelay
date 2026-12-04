@@ -1,6 +1,6 @@
 import { PlugSocketIcon } from "@hugeicons/core-free-icons";
 import type { SourceView } from "@runelay/shared";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { EmptyState } from "@/components/ui/display/empty-state";
 import { UI_SPRING } from "@/components/ui/display/spring";
 import { useT } from "@/lib/i18n";
@@ -23,7 +23,7 @@ export function SourceList({ sources }: SourceListProps) {
     <ul className="flex flex-col gap-2">
       <AnimatePresence initial={false}>
         {sources.map((source) => (
-          <motion.li
+          <m.li
             key={source.name}
             layout
             initial={{ opacity: 0, y: -6 }}
@@ -33,7 +33,7 @@ export function SourceList({ sources }: SourceListProps) {
             className="overflow-hidden"
           >
             <SourceCard source={source} />
-          </motion.li>
+          </m.li>
         ))}
       </AnimatePresence>
     </ul>

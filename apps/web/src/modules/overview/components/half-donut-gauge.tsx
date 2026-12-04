@@ -1,4 +1,4 @@
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { type ReactNode, useState } from "react";
 import { ChartTooltip } from "./chart-tooltip";
 
@@ -56,7 +56,7 @@ export function HalfDonutGauge({ segments, label, children }: HalfDonutGaugeProp
           stroke="color-mix(in oklch, var(--foreground) 6%, transparent)"
         />
         {placed.map((segment, index) => (
-          <motion.path
+          <m.path
             key={segment.key}
             d={ARC}
             pathLength={1}

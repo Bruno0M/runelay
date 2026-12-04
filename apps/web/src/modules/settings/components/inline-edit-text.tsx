@@ -1,5 +1,5 @@
 import { Cancel01Icon, PencilEdit02Icon, Tick02Icon } from "@hugeicons/core-free-icons";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { type KeyboardEvent, useState } from "react";
 import { UI_REDUCED_MOTION, UI_SPRING } from "@/components/ui/display/spring";
 import { cn } from "@/lib/utils";
@@ -77,11 +77,11 @@ export function InlineEditText({
   };
 
   return (
-    <motion.div layout transition={transition} className="flex min-h-8 min-w-0 items-center gap-2">
+    <m.div layout transition={transition} className="flex min-h-8 min-w-0 items-center gap-2">
       <div className="grid min-w-0 flex-1 items-center">
         <AnimatePresence initial={false}>
           {editing ? (
-            <motion.input
+            <m.input
               key="input"
               {...(reducedMotion ? {} : FADE)}
               transition={transition}
@@ -102,7 +102,7 @@ export function InlineEditText({
               )}
             />
           ) : (
-            <motion.span
+            <m.span
               key="text"
               {...(reducedMotion ? {} : FADE)}
               transition={transition}
@@ -112,29 +112,29 @@ export function InlineEditText({
               )}
             >
               {value}
-            </motion.span>
+            </m.span>
           )}
         </AnimatePresence>
       </div>
       <div className="flex shrink-0 items-center">
         <AnimatePresence initial={false} mode="popLayout">
           {editing ? (
-            <motion.div key="editing" {...SWAP} transition={transition} className="flex items-center">
+            <m.div key="editing" {...SWAP} transition={transition} className="flex items-center">
               <TapIconAction icon={Tick02Icon} label={saveLabel} disabled={!canSave} onClick={save} />
               <TapIconAction icon={Cancel01Icon} label={cancelLabel} onClick={cancel} />
-            </motion.div>
+            </m.div>
           ) : (
-            <motion.div key="idle" {...SWAP} transition={transition} className="flex items-center">
+            <m.div key="idle" {...SWAP} transition={transition} className="flex items-center">
               <TapIconAction
                 icon={PencilEdit02Icon}
                 label={editLabel}
                 disabled={disabled}
                 onClick={() => setDraft(value)}
               />
-            </motion.div>
+            </m.div>
           )}
         </AnimatePresence>
       </div>
-    </motion.div>
+    </m.div>
   );
 }

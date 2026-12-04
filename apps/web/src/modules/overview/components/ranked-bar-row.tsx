@@ -1,5 +1,5 @@
 import type { RankedCountView } from "@runelay/shared";
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import type { ReactNode } from "react";
 import { formatNumber, formatPercent } from "@/lib/format";
 
@@ -20,7 +20,7 @@ export function RankedBarRow({ item, leading }: RankedBarRowProps) {
         </span>
       </div>
       <div className="h-1.5 overflow-hidden rounded-full bg-foreground/[0.06]">
-        <motion.div
+        <m.div
           initial={{ width: 0 }}
           animate={{ width: `${Math.min(item.share, 1) * 100}%` }}
           transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}

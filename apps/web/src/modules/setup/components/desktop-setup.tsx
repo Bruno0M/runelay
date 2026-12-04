@@ -2,7 +2,7 @@ import { Login01Icon, PlugSocketIcon, Store01Icon } from "@hugeicons/core-free-i
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import type { ReactNode } from "react";
 import { Button, buttonVariants } from "@/components/ui/action/button";
 import { type MessageKey, useT } from "@/lib/i18n";
@@ -32,7 +32,7 @@ interface DesktopSetupCardProps {
 
 function DesktopSetupCard({ index, done, active, title, description, children }: DesktopSetupCardProps) {
   return (
-    <motion.li
+    <m.li
       initial={{ opacity: 0, y: 10, filter: "blur(4px)" }}
       animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
       transition={{ duration: 0.5, ease: TIMELINE_EASE, delay: index * 0.08 }}
@@ -46,7 +46,7 @@ function DesktopSetupCard({ index, done, active, title, description, children }:
         </div>
         {children}
       </div>
-    </motion.li>
+    </m.li>
   );
 }
 

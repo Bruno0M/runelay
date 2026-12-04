@@ -1,4 +1,4 @@
-import { motion } from "motion/react";
+import { m } from "motion/react";
 
 interface ProgressRingProps {
   value: number;
@@ -11,7 +11,7 @@ export function ProgressRing({ value }: ProgressRingProps) {
   return (
     <svg viewBox="0 0 18 18" aria-hidden className="size-[18px] shrink-0 -rotate-90">
       <circle cx="9" cy="9" r={RADIUS} fill="none" strokeWidth="2" className="stroke-foreground/12" />
-      <motion.circle
+      <m.circle
         cx="9"
         cy="9"
         r={RADIUS}

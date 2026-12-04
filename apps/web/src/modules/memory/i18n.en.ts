@@ -1,0 +1,140 @@
+import type { MessagesShape } from "@/lib/i18n/define-messages";
+import type { memoryMessages as ptBR } from "./i18n.pt-BR";
+
+export const memoryMessages: MessagesShape<typeof ptBR> = {
+  types: {
+    user: "User",
+    feedback: "Feedback",
+    project: "Project",
+    reference: "Reference",
+  },
+  filters: {
+    label: "Filter memories",
+    active: "Filter memories (active filters)",
+    all: "All types",
+    pinned: "Pinned only",
+  },
+  titles: {
+    all: "Memory",
+    user: "User memories",
+    feedback: "Feedback",
+    project: "Projects",
+    reference: "References",
+    pinned: "Pinned",
+  },
+  page: {
+    create: "New memory",
+    search: "Search memories",
+    totalLoading: "What your organization's agents know and remember.",
+    total: {
+      one: "{count} memory. Your organization's agents read and write here.",
+      other: "{count} memories. Your organization's agents read and write here.",
+    },
+  },
+  list: {
+    emptyQueryTitle: "No memories matching “{query}”",
+    emptyTitle: "No memories here",
+    emptyQueryDescription: "Try another term. Search looks at name, description and content.",
+    emptyDescription: "Create a memory or import your vault with the CLI: runelay migrate.",
+  },
+  fields: {
+    name: "Name",
+    slug: "Identifier",
+    slugHint: "Other memories cite it as [[identifier]].",
+    slugPlaceholder: "friday-deploy",
+    description: "Description",
+    descriptionHint: "One line. It's what the agent reads before opening it.",
+    type: "Type",
+    body: "Content",
+    bodyPlaceholder: "Markdown. Use [[another-memory]] to link.",
+  },
+  create: {
+    title: "New memory",
+    description: "Every agent in the organization starts reading this memory.",
+    submit: "Create memory",
+    submitting: "Creating",
+    created: "{name} created.",
+  },
+  delete: {
+    label: "Delete",
+    title: "Delete {name}?",
+    description: "Agents stop reading this memory. {citations}",
+    noCitations: "No other memory cites this one.",
+    citations: {
+      one: "{count} memory cites this one and will have a broken link.",
+      other: "{count} memories cite this one and will have broken links.",
+    },
+    removed: "{name} deleted.",
+  },
+  detail: {
+    back: "Memory",
+    updatedAt: "updated {date}",
+    versions: "Versions",
+  },
+  editor: {
+    saved: "Memory saved.",
+    discard: "Discard",
+    save: "Save",
+    saving: "Saving",
+  },
+  health: {
+    title: "Health",
+    total: "{count} total",
+    stale: "Untouched for {days} days",
+    brokenLinks: "Broken links",
+    isolated: "Isolated",
+  },
+  links: {
+    title: "Links",
+    outgoing: "Links to",
+    outgoingEmpty: "No [[links]] in the content.",
+    incoming: "Cited by",
+    incomingEmpty: "No memory cites this one.",
+    broken: "Broken links",
+    missing: "This memory doesn't exist",
+  },
+  view: {
+    label: "View",
+    list: "List",
+    graph: "Graph",
+  },
+  graph: {
+    label: "Graph of memories connected by [[links]]",
+    search: "Search the graph",
+    nodes: {
+      one: "{count} memory",
+      other: "{count} memories",
+    },
+    links: {
+      one: "{count} link",
+      other: "{count} links",
+    },
+    zoomIn: "Zoom in",
+    zoomOut: "Zoom out",
+    fit: "Fit all",
+    emptyTitle: "No memories in the graph",
+    emptyDescription: "Create memories and connect them with [[identifier]].",
+  },
+  row: {
+    outgoing: "Links to other memories",
+    incoming: "Memories that link here",
+  },
+  pin: {
+    label: "Pinned",
+    description: "Goes into every agent's context, no search needed.",
+    pin: "Pin",
+    unpin: "Unpin",
+    pinned: "Pinned. It goes into every agent's context.",
+    unpinned: "No longer pinned.",
+  },
+  versions: {
+    title: "Versions",
+    description:
+      "Restoring swaps name, description and content for the chosen version's. The current one becomes a version.",
+    empty: "No previous versions. Every saved edit creates one.",
+    noBody: "No content.",
+    restore: "Restore this version",
+    restoring: "Restoring",
+    restored: "Version restored.",
+  },
+};

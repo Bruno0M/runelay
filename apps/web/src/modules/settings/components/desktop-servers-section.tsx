@@ -1,7 +1,7 @@
 import { Add01Icon, ServerStack01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useQuery } from "@tanstack/react-query";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { useState } from "react";
 import { Button } from "@/components/ui/action/button";
 import { Skeleton } from "@/components/ui/display/skeleton";
@@ -60,7 +60,7 @@ export function DesktopServersSection({ bridge }: DesktopServersSectionProps) {
       )}
       <AnimatePresence initial={false} mode="wait">
         {adding ? (
-          <motion.div
+          <m.div
             key="form"
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
@@ -69,9 +69,9 @@ export function DesktopServersSection({ bridge }: DesktopServersSectionProps) {
             className="overflow-hidden"
           >
             <AddServerForm bridge={bridge} onDone={() => setAdding(false)} />
-          </motion.div>
+          </m.div>
         ) : (
-          <motion.div
+          <m.div
             key="button"
             initial={{ opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1 }}
@@ -83,7 +83,7 @@ export function DesktopServersSection({ bridge }: DesktopServersSectionProps) {
               <HugeiconsIcon icon={Add01Icon} size={16} strokeWidth={1.6} />
               {t("settings.servers.addServer")}
             </Button>
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
     </SettingsSection>

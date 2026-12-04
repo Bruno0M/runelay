@@ -1,7 +1,7 @@
 import { Download04Icon, RefreshIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useQuery } from "@tanstack/react-query";
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { useState } from "react";
 import { Button } from "@/components/ui/action/button";
 import { Popover } from "@/components/ui/overlay/popover";
@@ -61,7 +61,7 @@ export function UpdateButton() {
       sideOffset={10}
       className="w-80 p-0"
       trigger={
-        <motion.button
+        <m.button
           type="button"
           disabled={updating}
           aria-label={
@@ -83,7 +83,7 @@ export function UpdateButton() {
             className={updating ? "animate-spin" : undefined}
           />
           {!updating && <span aria-hidden className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-foreground" />}
-        </motion.button>
+        </m.button>
       }
     >
       <div className="flex flex-col gap-3 p-4">

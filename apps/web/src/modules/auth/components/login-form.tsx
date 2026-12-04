@@ -1,6 +1,6 @@
 import { SETUP_TOKEN_HEADER } from "@runelay/shared";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { type FormEvent, useState } from "react";
 import { LogoMark } from "@/components/brand/logo-mark";
 import { Button } from "@/components/ui/action/button";
@@ -76,7 +76,7 @@ export function LoginForm({ mode: requestedMode, setupToken, redirectTo, needsSe
   };
 
   return (
-    <motion.form
+    <m.form
       onSubmit={submit}
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
@@ -89,7 +89,7 @@ export function LoginForm({ mode: requestedMode, setupToken, redirectTo, needsSe
         </span>
         <div className="grid">
           <AnimatePresence initial={false} mode="popLayout">
-            <motion.div
+            <m.div
               key={variant}
               initial={{ opacity: 0, y: 4, filter: "blur(2px)" }}
               animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
@@ -99,7 +99,7 @@ export function LoginForm({ mode: requestedMode, setupToken, redirectTo, needsSe
             >
               <h1 className="text-xl font-semibold tracking-[-0.02em]">{t(copy.title)}</h1>
               <p className="text-[13px] text-muted-foreground">{t(copy.description)}</p>
-            </motion.div>
+            </m.div>
           </AnimatePresence>
         </div>
       </div>
@@ -107,7 +107,7 @@ export function LoginForm({ mode: requestedMode, setupToken, redirectTo, needsSe
       <div className="flex flex-col">
         <AnimatePresence initial={false}>
           {mode === "signup" && (
-            <motion.div
+            <m.div
               key="name"
               initial={{ height: 0, opacity: 0 }}
               animate={{ height: "auto", opacity: 1 }}
@@ -118,7 +118,7 @@ export function LoginForm({ mode: requestedMode, setupToken, redirectTo, needsSe
               <Field label={t("auth.fields.name")} className="pb-3">
                 <Input className={FIELD_SURFACE} name="name" required autoComplete="name" />
               </Field>
-            </motion.div>
+            </m.div>
           )}
         </AnimatePresence>
         <div className="flex flex-col gap-3">
@@ -158,6 +158,6 @@ export function LoginForm({ mode: requestedMode, setupToken, redirectTo, needsSe
           {t(copy.switch)}
         </Link>
       </p>
-    </motion.form>
+    </m.form>
   );
 }

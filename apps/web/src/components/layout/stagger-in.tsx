@@ -1,4 +1,4 @@
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import type { ReactNode } from "react";
 
 interface StaggerInProps {
@@ -9,13 +9,13 @@ interface StaggerInProps {
 
 export function StaggerIn({ children, className, gap = 0.1 }: StaggerInProps) {
   return (
-    <motion.div
+    <m.div
       className={className}
       initial="hidden"
       animate="visible"
       variants={{ visible: { transition: { staggerChildren: gap } } }}
     >
       {children}
-    </motion.div>
+    </m.div>
   );
 }
