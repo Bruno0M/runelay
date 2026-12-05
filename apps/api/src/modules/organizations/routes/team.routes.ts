@@ -22,7 +22,9 @@ export const membersRoutes = new Hono<SessionEnv>()
   .patch("/:memberId", validate("json", updateMemberRoleSchema), (c) =>
     respond(c, changeMemberRole(c.var.organizationId, actorOf(c.var), c.req.param("memberId"), c.req.valid("json"))),
   )
-  .delete("/:memberId", (c) => respond(c, removeMember(c.var.organizationId, actorOf(c.var), c.req.param("memberId"))));
+  .delete("/:memberId", async (c) =>
+    respond(c, await removeMember(c.var.organizationId, actorOf(c.var), c.req.param("memberId"))),
+  );
 
 export const teamInvitationsRoutes = new Hono<SessionEnv>()
   .use(requireSession)

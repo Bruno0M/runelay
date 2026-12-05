@@ -73,7 +73,8 @@ test("first connect asks for every selected scope with consent and offline acces
   const challenge = new Bun.CryptoHasher("sha256").update(oauth().verifier ?? "").digest("base64url");
   expect(params.get("code_challenge")).toBe(challenge);
   const state = JSON.parse(Buffer.from(params.get("state") ?? "", "base64url").toString());
-  expect(state).toEqual({ r: "http://localhost:4312/v1/oauth/callback", s: "google" });
+  expect(state).toEqual({ r: "http://localhost:4312/v1/oauth/callback", s: expect.stringMatching(/^google\./) });
+  expect(oauth().login?.nonce).toBe(state.s.slice("google.".length));
 });
 
 test("a later connect only asks for the new scopes and skips the consent prompt", () => {
@@ -98,6 +99,15 @@ test("start returns no url when every scope is already granted", () => {
   expect(startGoogleLogin({ organizationId: account.organizationId, name: "nope" }, CONFIG).error?.code).toBe(
     "SOURCE_NOT_FOUND",
   );
+});
+
+test("start refuses the shared client when the broker is disabled", () => {
+  const restoreEnv = withEnv("RUNELAY_OAUTH_BROKER_DISABLED", true);
+  try {
+    expect(startGoogleLogin(key(), CONFIG).error?.code).toBe("OAUTH_FAILED");
+  } finally {
+    restoreEnv();
+  }
 });
 
 test("the client id can be overridden by env", () => {
@@ -138,6 +148,7 @@ test("an incremental callback keeps the refresh token and unions the scopes", as
   updateOAuth(key(), {
     tokens: { access_token: "old", token_type: "Bearer", refresh_token: "kept-refresh" },
     google: { scopes: [...GOOGLE_BASE_SCOPES], email: "ana@example.com" },
+    verifier: "incremental-verifier",
   });
   google.tokenReply = () => ({
     body: { access_token: "new-access", expires_in: 3600, scope: GOOGLE_SERVICE_SCOPES.gmail.join(" ") },
@@ -156,10 +167,12 @@ test("an incremental callback keeps the refresh token and unions the scopes", as
 
 test("a broken or unreachable userinfo still completes the login without a profile", async () => {
   google.routes.set("GET openidconnect.googleapis.com/v1/userinfo", () => ({ text: "not json" }));
+  updateOAuth(key(), { verifier: "first-verifier" });
   expect((await completeGoogleLogin(key(), GOOGLE_CODE)).error).toBeNull();
   expect(oauth().google?.email).toBeUndefined();
   const installed = googleTransport.fetch;
   googleTransport.fetch = () => Promise.reject(new Error("offline"));
+  updateOAuth(key(), { verifier: "second-verifier" });
   try {
     expect((await completeGoogleLogin(key(), GOOGLE_CODE)).error).toBeNull();
   } finally {
@@ -169,7 +182,19 @@ test("a broken or unreachable userinfo still completes the login without a profi
   expect(oauth().google?.name).toBeUndefined();
 });
 
+test("a login without a stored verifier is refused before calling Google", async () => {
+  const forms = google.tokenForms.length;
+  const result = await completeGoogleLogin(key(), GOOGLE_CODE);
+  expect(result.error).toMatchObject({
+    code: "OAUTH_FAILED",
+    message: "Login sem code_verifier salvo. Conecte de novo.",
+  });
+  expect(google.tokenForms.length).toBe(forms);
+  expect(oauth().tokens).toBeUndefined();
+});
+
 test("a rejected code reports Google's message", async () => {
+  updateOAuth(key(), { verifier: "rejected-verifier" });
   const result = await completeGoogleLogin(key(), "wrong");
   expect(result.error).toMatchObject({ code: "OAUTH_FAILED", message: "O Google recusou o login: Bad Request" });
   google.tokenReply = () => ({ status: 502, text: "bad gateway" });
@@ -183,6 +208,7 @@ test("a rejected code reports Google's message", async () => {
 
 test("an unreachable broker fails the exchange", async () => {
   const restoreBroker = withEnv("RUNELAY_OAUTH_BROKER_URL", "http://127.0.0.1:1");
+  updateOAuth(key(), { verifier: "unreachable-verifier" });
   try {
     expect((await completeGoogleLogin(key(), GOOGLE_CODE)).error?.code).toBe("OAUTH_FAILED");
   } finally {

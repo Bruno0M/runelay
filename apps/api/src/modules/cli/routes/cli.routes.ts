@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import { deleteApiKey } from "@/modules/api-keys/services/api-key.service";
 import { requireOrganization, requireSession } from "@/modules/auth/middlewares/authenticate";
 import { consumeRateLimit } from "@/modules/auth/services/rate-limit.service";
-import { CLI_AUTH_START_LIMIT_PER_MINUTE } from "@/modules/cli/constants/cli-auth.constants";
+import { CLI_AUTH_START_LIMIT_PER_MINUTE, CLI_USER_AGENT_MAX } from "@/modules/cli/constants/cli-auth.constants";
 import {
   approveCliAuth,
   describeCliStatus,
@@ -13,7 +13,7 @@ import {
 } from "@/modules/cli/services/cli-auth.service";
 import { respond, respondError } from "@/shared/http";
 import type { AppEnv, SessionEnv } from "@/shared/types/app.types";
-import { clientIp } from "@/shared/utils/client-ip";
+import { clientIp, rateLimitIp } from "@/shared/utils/client-ip";
 import { validate } from "@/shared/validator";
 
 const sessionRoutes = new Hono<SessionEnv>()
@@ -33,15 +33,14 @@ const accountRoutes = new Hono<AppEnv>()
 
 export const cliRoutes = new Hono()
   .post("/auth", validate("json", startCliAuthSchema), (c) => {
-    const limit = consumeRateLimit(
-      `cli-auth:${clientIp(c.req.raw.headers) ?? "local"}`,
-      CLI_AUTH_START_LIMIT_PER_MINUTE,
-    );
+    const ip = clientIp(c);
+    const limit = consumeRateLimit(`cli-auth:${ip ? rateLimitIp(ip) : "local"}`, CLI_AUTH_START_LIMIT_PER_MINUTE);
     if (!limit.allowed) {
       c.header("retry-after", String(limit.retryAfter));
       return respondError(c, "CLI_AUTH_RATE_LIMITED");
     }
-    return respond(c, startCliAuth(c.req.valid("json")), 201);
+    const userAgent = c.req.header("user-agent")?.slice(0, CLI_USER_AGENT_MAX) ?? null;
+    return respond(c, startCliAuth(c.req.valid("json"), { ip, userAgent }), 201);
   })
   .get("/auth/:pollToken", (c) => respond(c, pollCliAuth(c.req.param("pollToken"))))
   .route("/auth", sessionRoutes)

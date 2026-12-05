@@ -167,10 +167,13 @@ describe("middlewares", () => {
 
   test("api key calls are recorded in the audit log with the client ip", async () => {
     const created = await createApiKey(account, "audited");
+    const previous = env.RUNELAY_TRUSTED_PROXY;
+    env.RUNELAY_TRUSTED_PROXY = 2;
     const response = await call("/v1/memories?limit=5", {
       bearer: created.key,
       headers: { "x-forwarded-for": "203.0.113.9, 10.0.0.1" },
     });
+    env.RUNELAY_TRUSTED_PROXY = previous;
     expect(response.status).toBe(200);
     const row = db
       .query<{ method: string; path: string; status: number; ip: string }, [string]>(
@@ -330,5 +333,28 @@ describe("setup token and slugify", () => {
     expect(slugify("  Ação Única! ")).toBe("acao-unica");
     expect(slugify("!!!")).toBe("pessoal");
     expect(slugify("a".repeat(60))).toHaveLength(40);
+  });
+});
+
+describe("better-auth surface", () => {
+  test("only the allowlisted better-auth routes are reachable over http", async () => {
+    const user = await signUp("Surface");
+    const closed = [
+      ["POST", "/v1/auth/api-key/create", { organizationId: user.organizationId, name: "x" }],
+      ["POST", "/v1/auth/api-key/delete", { keyId: "x" }],
+      ["POST", "/v1/auth/api-key/update", { keyId: "x", enabled: false }],
+      ["GET", "/v1/auth/api-key/list", undefined],
+      ["POST", "/v1/auth/organization/leave", { organizationId: user.organizationId }],
+      ["POST", "/v1/auth/organization/invite-member", { email: "x@runelay.test", role: "member" }],
+      ["POST", "/v1/auth/organization/delete", { organizationId: user.organizationId }],
+      ["GET", "/v1/auth/get-session/../organization/list", undefined],
+    ] as const;
+    for (const [method, path, json] of closed) {
+      const response = await call(path, { method, cookie: user.cookie, json });
+      expect(response.status).toBe(404);
+    }
+    const keys = db.query<{ total: number }, [string]>("SELECT COUNT(*) AS total FROM apikey WHERE referenceId = ?");
+    expect(keys.get(user.organizationId)?.total).toBe(0);
+    expect((await call("/v1/auth/get-session", { cookie: user.cookie })).status).toBe(200);
   });
 });

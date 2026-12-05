@@ -49,7 +49,9 @@ export function ApiKeyRow({ apiKey }: ApiKeyRowProps) {
           {t("apiKeys.meta", { created: formatDate(apiKey.createdAt), lastUsed: formatDate(apiKey.lastRequest) })}
         </span>
       </div>
-      <IconAction icon={Activity01Icon} label={t("apiKeys.activity")} onClick={() => setInspecting(true)} />
+      {canRevoke && (
+        <IconAction icon={Activity01Icon} label={t("apiKeys.activity")} onClick={() => setInspecting(true)} />
+      )}
       {canRevoke && (
         <ConfirmPopover
           open={confirming}

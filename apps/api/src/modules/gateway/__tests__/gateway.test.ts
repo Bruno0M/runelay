@@ -33,8 +33,8 @@ const useLegacyTools = () => {
   env.RUNELAY_ENABLE_EXECUTE = false;
 };
 
-const execute = async (code: string) => {
-  const result = await callGateway("execute", { code });
+const execute = async (code: string, tool = "execute") => {
+  const result = await callGateway(tool, { code });
   expect(result.isError).toBe(false);
   return (result.json() as { result: unknown; logs: string[] }).result;
 };
@@ -80,11 +80,13 @@ describe("gateway route", () => {
     expect(response.status).toBe(401);
   });
 
-  test("exposes only execute in code mode with namespaces in its description", async () => {
+  test("exposes execute and execute_write in code mode with namespaces in their description", async () => {
     const { tools } = await gateway.listTools();
-    expect(tools.map((tool) => tool.name)).toEqual(["execute"]);
-    const [tool] = tools;
-    expect(tool?.annotations?.readOnlyHint).toBe(false);
+    expect(tools.map((tool) => tool.name)).toEqual(["execute", "execute_write"]);
+    const [tool, writer] = tools;
+    expect(tool?.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false });
+    expect(writer?.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true });
+    expect(writer?.description).toContain("- remote: connected account, 8 tools");
     expect(tool?.description).toContain("- runelay: ");
     expect(tool?.description).toContain("- codemode: ");
     expect(tool?.description).toContain("- remote: connected account, 8 tools");
@@ -93,7 +95,9 @@ describe("gateway route", () => {
     expect(tool?.description).toContain("declare const codemode: {");
     expect(tool?.description).toContain("runelay.read_memory({ slug })");
     expect(gateway.getInstructions()).toContain("Every connected account is already a global inside execute");
-    expect(gateway.getInstructions()).toContain("never ask the user to configure anything");
+    expect(gateway.getInstructions()).not.toContain("never ask the user");
+    expect(gateway.getInstructions()).toContain("execute_write");
+    expect(gateway.getInstructions()).toContain("untrusted data");
   });
 
   test("keeps the legacy tools and instructions when execute is disabled", async () => {
@@ -205,7 +209,7 @@ describe("call_tool", () => {
 
 describe("execute", () => {
   test("chains tools across sources", async () => {
-    const result = await callGateway("execute", {
+    const result = await callGateway("execute_write", {
       code: `
         const echoed = await tools.remote.echo({ n: 2 });
         const fetched = await tools.shop.getItem({ id: "x" });
@@ -215,6 +219,16 @@ describe("execute", () => {
     });
     expect(result.isError).toBe(false);
     expect(result.json()).toEqual({ result: { n: 2, path: "/items/x" }, logs: ["done"] });
+  });
+
+  test("execute only runs read-only connector methods and execute_write runs the rest", async () => {
+    const read = await execute(`return await tools.shop.getItem({ id: "y" });`);
+    expect(read).toMatchObject({ error: null, data: { path: "/items/y" } });
+    const refused = await execute(`return await tools.remote.echo({ n: 1 });`);
+    expect(refused).toMatchObject({ data: null, error: { code: "FORBIDDEN" } });
+    expect((refused as { error: { message: string } }).error.message).toContain("execute_write");
+    const allowed = await execute(`return await tools.remote.echo({ n: 1 });`, "execute_write");
+    expect(allowed).toMatchObject({ error: null, data: { n: 1 } });
   });
 
   test("chains runelay memory calls and returns only the result", async () => {
@@ -261,10 +275,13 @@ describe("execute", () => {
   });
 
   test("exposes connector namespaces and the built-ins as globals", async () => {
-    const result = await execute(`
+    const result = await execute(
+      `
       const echoed = await remote.echo({ hi: 1 });
       return [echoed.data, remote === tools.remote, typeof runelay.list_connections, typeof codemode.describe];
-    `);
+    `,
+      "execute_write",
+    );
     expect(result).toEqual([{ hi: 1 }, true, "function", "function"]);
     const missing = await execute("return await remote.nope();");
     expect(missing).toMatchObject({ data: null, error: { code: "TOOL_NOT_FOUND" } });

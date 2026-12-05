@@ -119,7 +119,7 @@ export const detectSourceAuthSchema = z.object({ url: z.url() });
 export const listSourcesSchema = z.object({ status: sourceStatusSchema.optional() });
 
 export const importSourcesSchema = z.union([
-  z.object({ sources: z.array(importSourceSchema) }),
+  z.object({ sources: z.array(importSourceSchema).max(500) }),
   z.object({ config: z.string().min(1) }),
 ]);
 

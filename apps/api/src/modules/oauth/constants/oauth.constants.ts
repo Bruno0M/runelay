@@ -31,3 +31,5 @@ export const TOKEN_URLS_WITHOUT_RESOURCE = new Set([BROKER_TOKEN_URLS.google]);
 export const AUTHORIZATION_PARAMS_BY_HOST: Record<string, Record<string, string>> = {
   "accounts.google.com": BROKER_AUTHORIZATION_PARAMS.google,
 };
+
+export const OAUTH_LOGIN_TTL_MS = 15 * 60 * 1000;

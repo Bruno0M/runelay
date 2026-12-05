@@ -70,6 +70,7 @@ export interface MemberView {
 export interface InvitationView {
   id: string;
   label: string | null;
+  email: string | null;
   role: OrganizationRole;
   roleName: string;
   link: string;
@@ -80,6 +81,7 @@ export interface InvitationView {
 export interface InvitationPreviewView {
   organizationName: string;
   organizationLogo: string | null;
+  email: string | null;
   role: OrganizationRole;
   roleName: string;
   expiresAt: string;

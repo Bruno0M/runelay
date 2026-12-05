@@ -4,13 +4,18 @@ export type JsonSchema = Record<string, unknown>;
 
 export type ToolArgs = Record<string, unknown>;
 
-export type ToolCall = (args: ToolArgs) => Promise<Result<unknown>>;
+export interface ToolCallContext {
+  viewerId: string | null;
+}
+
+export type ToolCall = (args: ToolArgs, context?: ToolCallContext) => Promise<Result<unknown>>;
 
 export interface Tool {
   name: string;
   source: string;
   description: string;
   inputSchema: JsonSchema;
+  readOnly?: boolean;
   call: ToolCall;
 }
 

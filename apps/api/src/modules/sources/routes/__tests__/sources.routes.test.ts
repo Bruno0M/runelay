@@ -44,7 +44,7 @@ describe("create and read", () => {
     expect(data.status).toBe("ok");
     expect(data.toolCount).toBe(1);
     expect(data.enabled).toBe(true);
-    expect(data.config).toMatchObject({ headers: { "x-token": "secret" } });
+    expect(data.config).toMatchObject({ headers: { "x-token": "••••••" } });
   });
 
   test("marks a protected mcp source as needing auth", async () => {
@@ -72,10 +72,10 @@ describe("create and read", () => {
     expect(data.toolCount).toBe(1);
   });
 
-  test("session sees the raw config and api keys see it redacted", async () => {
+  test("sessions and api keys both see secrets redacted", async () => {
     const asSession = await body<SourceView[]>(await call("/v1/sources", { cookie: account.cookie }));
     const sessionInline = asSession.data.find((view) => view.name === "inline_api");
-    expect(sessionInline?.config).toMatchObject({ headers: { authorization: "k" }, query: { token: "q" } });
+    expect(sessionInline?.config).toMatchObject({ headers: { authorization: "••••••" }, query: { token: "••••••" } });
     const asKey = await body<SourceView[]>(await call("/v1/sources", { bearer: apiKey }));
     const keyInline = asKey.data.find((view) => view.name === "inline_api");
     expect(keyInline?.config).toMatchObject({ headers: { authorization: "••••••" }, query: { token: "••••••" } });
@@ -88,9 +88,9 @@ describe("create and read", () => {
     expect(data.map((view) => view.name)).toEqual(["locked_mcp"]);
   });
 
-  test("reads one source raw for sessions and redacted for api keys", async () => {
+  test("reads one source redacted for sessions and api keys", async () => {
     const raw = await body<SourceView>(await call("/v1/sources/open_mcp", { cookie: account.cookie }));
-    expect(raw.data.config).toMatchObject({ headers: { "x-token": "secret" } });
+    expect(raw.data.config).toMatchObject({ headers: { "x-token": "••••••" } });
     const redacted = await body<SourceView>(await call("/v1/sources/open_mcp", { bearer: apiKey }));
     expect(redacted.data.config).toMatchObject({ headers: { "x-token": "••••••" } });
   });

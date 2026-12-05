@@ -4,6 +4,14 @@ export const BRIEF_MAX_CHARS = 12_000;
 
 export const BRIEF_MEMORY_SHARE = 0.6;
 
+export const BRIEF_NAME_MAX_CHARS = 120;
+
+export const BRIEF_DESCRIPTION_MAX_CHARS = 300;
+
+export const BRIEF_FIELD_CONTROL = /[\p{Cc}\u2028\u2029]/gu;
+
+export const BRIEF_COMMENT_MARK = /<!--|-->/g;
+
 export const SNIPPET_TOKENS = 16;
 
 export const SEARCH_BODY_HITS = 3;

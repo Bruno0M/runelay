@@ -1,9 +1,24 @@
-import { attemptSync, type CliAuthStatus, type CliStatusView, fail, ok, type Result } from "@runelay/shared";
+import {
+  attemptSync,
+  type CliAuthRequestView,
+  type CliAuthStatus,
+  type CliStatusView,
+  fail,
+  ok,
+  type Result,
+} from "@runelay/shared";
 import { db } from "@/db/connection";
-import type { ConsumedCliAuthRow, NewCliAuthRequest, PendingCliAuthRow } from "@/modules/cli/types/cli-auth.types";
+import type { ConsumedCliAuthRow, NewCliAuthRequest } from "@/modules/cli/types/cli-auth.types";
 import { SQL_NOW } from "@/shared/constants/sql.constants";
 
-export const insertCliAuthRequest = ({ code, pollTokenHash, device, expiresAt }: NewCliAuthRequest): Result<boolean> =>
+export const insertCliAuthRequest = ({
+  code,
+  pollTokenHash,
+  device,
+  expiresAt,
+  ip,
+  userAgent,
+}: NewCliAuthRequest): Result<boolean> =>
   attemptSync(
     () =>
       db.transaction(() => {
@@ -11,20 +26,22 @@ export const insertCliAuthRequest = ({ code, pollTokenHash, device, expiresAt }:
         return (
           db
             .query(
-              "INSERT OR IGNORE INTO cli_auth_requests (code, poll_token_hash, device, expires_at) VALUES (?, ?, ?, ?)",
+              `INSERT OR IGNORE INTO cli_auth_requests (code, poll_token_hash, device, expires_at, ip, user_agent)
+               VALUES (?, ?, ?, ?, ?, ?)`,
             )
-            .run(code, pollTokenHash, device, expiresAt).changes > 0
+            .run(code, pollTokenHash, device, expiresAt, ip, userAgent).changes > 0
         );
       })(),
     "STORAGE_FAILED",
   );
 
-export const findPendingCliAuth = (code: string): Result<PendingCliAuthRow> => {
+export const findPendingCliAuth = (code: string): Result<CliAuthRequestView> => {
   const row = attemptSync(
     () =>
       db
-        .query<PendingCliAuthRow, [string]>(
-          `SELECT code, device, expires_at AS expiresAt FROM cli_auth_requests
+        .query<CliAuthRequestView, [string]>(
+          `SELECT code, device, expires_at AS expiresAt, ip, user_agent AS userAgent, created_at AS createdAt
+           FROM cli_auth_requests
            WHERE code = ? AND status = 'pending' AND expires_at > ${SQL_NOW}`,
         )
         .get(code),
@@ -69,7 +86,7 @@ export const consumeApprovedCliAuth = (pollTokenHash: string): Result<ConsumedCl
         .transaction(() => {
           const row = db
             .query<ConsumedCliAuthRow, [string]>(
-              `SELECT r.api_key AS sealedKey, o.name AS organizationName
+              `SELECT r.api_key AS sealedKey, r.code, r.organization_id AS organizationId, o.name AS organizationName
              FROM cli_auth_requests r JOIN organization o ON o.id = r.organization_id
              WHERE r.poll_token_hash = ? AND r.status = 'approved' AND r.api_key IS NOT NULL`,
             )
@@ -89,7 +106,7 @@ export const findCliStatus = (organizationId: string): Result<CliStatusView> => 
     () =>
       db
         .query<CliStatusView, [string, string, string, string]>(
-          `SELECT o.name AS organizationName,
+          `SELECT o.id AS organizationId, o.name AS organizationName,
              (SELECT COUNT(*) FROM sources WHERE organization_id = ?) AS sources,
              (SELECT COUNT(*) FROM memories WHERE organization_id = ?) AS memories,
              (SELECT COUNT(*) FROM skills WHERE organization_id = ?) AS skills

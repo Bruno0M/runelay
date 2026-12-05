@@ -95,4 +95,9 @@ export const NO_SOURCES_LINE = "- no account connected yet: the user connects th
 export const CODEMODE_MESSAGES = {
   missingTool: (source: string, name: string) => `${source}.${name} não existe. Use codemode.search.`,
   missingNamespace: (path: string) => `Nenhum namespace "${path}". Use codemode.search.`,
+  writeNeedsApproval: (source: string, name: string) =>
+    `${source}.${name} envia, cria, altera ou apaga dados: rode esse trecho com execute_write para o usuário aprovar.`,
 };
+
+export const EXECUTE_WRITE_INTRO =
+  "Same as execute, but connector methods that send, create, change or delete data are allowed. Use it only for the step that changes something, after the user asked for it, so the client can ask for approval.";

@@ -6,6 +6,6 @@ export const accessControl = createAccessControl({ ...defaultStatements, apiKey:
 
 export const organizationRoles = {
   owner: accessControl.newRole({ ...ownerAc.statements, apiKey: [...API_KEY_ACTIONS] }),
-  admin: accessControl.newRole({ ...adminAc.statements, apiKey: [...API_KEY_ACTIONS] }),
-  member: accessControl.newRole({ ...memberAc.statements, apiKey: [...API_KEY_ACTIONS] }),
+  admin: accessControl.newRole(adminAc.statements),
+  member: accessControl.newRole(memberAc.statements),
 };

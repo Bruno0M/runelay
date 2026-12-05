@@ -8,6 +8,8 @@ import {
 } from "@runelay/shared";
 import { env } from "@/config/env";
 import { db } from "@/db/connection";
+import { EMAIL_NOT_VERIFIED_MESSAGE } from "@/modules/auth/constants/auth.constants";
+import { INVITATION_EMAIL_MISMATCH_MESSAGE } from "@/modules/organizations/constants/team.constants";
 import { signUpRequest, uniqueEmail } from "../../../../test/auth-helpers";
 import { withQueryFaultAsync } from "../../../../test/db-fault-helpers";
 import { body, call, createApiKey, signUp, type TestAccount } from "../../../../test/helpers";
@@ -183,6 +185,7 @@ describe("invitations", () => {
     expect((await body<InvitationPreviewView>(preview)).data).toEqual({
       organizationName: expect.any(String),
       organizationLogo: null,
+      email: null,
       role: "member",
       roleName: "Membro",
       expiresAt: data.expiresAt,
@@ -197,6 +200,7 @@ describe("invitations", () => {
       kind: "invite",
       id: data.id,
       label: "Ana Designer",
+      email: null,
       role: "admin",
       roleName: "Admin",
       link: "",
@@ -280,7 +284,7 @@ describe("invitations", () => {
     expect((await body(preview)).error?.code).toBe("INVITATION_NOT_FOUND");
   });
 
-  test("accepting needs an account and is idempotent", async () => {
+  test("accepting needs an account and the link works only once", async () => {
     const { data } = await invite(owner, "admin");
     const token = tokenOf(data.link);
     expect((await call(`/v1/invitations/${token}/accept`, { method: "POST" })).status).toBe(401);
@@ -289,13 +293,60 @@ describe("invitations", () => {
     expect(first.status).toBe(200);
     expect((await body<MeView>(first)).data.organization.id).toBe(owner.organizationId);
     const second = await accept(guest, token);
-    expect(second.status).toBe(200);
+    expect((await body(second)).error?.code).toBe("INVITATION_NOT_FOUND");
+    const stranger = await signUp("Second Guest");
+    expect((await body(await accept(stranger, token))).error?.code).toBe("INVITATION_NOT_FOUND");
+    expect((await members(owner)).map((row) => row.userId)).not.toContain(stranger.userId);
     const rows = (await members(owner)).filter((row) => row.userId === guest.userId);
     expect(rows).toHaveLength(1);
     expect(rows[0]?.role).toBe("admin");
-    const self = await accept(owner, token);
+    expect((await invitesOf(owner)).map((row) => row.id)).not.toContain(data.id);
+  });
+
+  test("a member accepting their own team's link keeps their role and the link", async () => {
+    const { data } = await invite(owner);
+    const self = await accept(owner, tokenOf(data.link));
     expect(self.status).toBe(200);
     expect((await members(owner)).find((row) => row.userId === owner.userId)?.role).toBe("owner");
+    expect((await invitesOf(owner)).map((row) => row.id)).toContain(data.id);
+  });
+
+  test("an invite bound to an email only works for that email", async () => {
+    const guest = await signUp("Bound Guest");
+    const { data } = await invite(owner, "member", undefined, guest.email.toUpperCase());
+    expect(data).toMatchObject({ email: guest.email, label: guest.email });
+    const preview = await body<InvitationPreviewView>(await call(`/v1/invitations/${tokenOf(data.link)}`));
+    expect(preview.data.email).toBe(guest.email);
+    const intruder = await signUp("Intruder");
+    const refused = await accept(intruder, tokenOf(data.link));
+    expect(refused.status).toBe(403);
+    expect((await body(refused)).error?.message).toBe(INVITATION_EMAIL_MISMATCH_MESSAGE);
+    expect((await accept(guest, tokenOf(data.link))).status).toBe(200);
+  });
+
+  test("links created by someone who left or lost the invite permission stop working", async () => {
+    const inviter = await joinTeam(owner, "Inviter", "admin");
+    const kept = await invite(inviter, "member", "Kept");
+    const demoted = await invite(inviter, "admin", "Demoted");
+    const demote = await changeRole(owner, await memberIdOf(inviter), "member");
+    expect(demote.status).toBe(200);
+    const guest = await signUp("Orphan Guest");
+    expect((await body(await accept(guest, tokenOf(demoted.data.link)))).error?.code).toBe("INVITATION_NOT_FOUND");
+    expect((await members(owner)).map((row) => row.userId)).not.toContain(guest.userId);
+    expect((await removeMember(owner, await memberIdOf(inviter))).status).toBe(200);
+    expect((await call(`/v1/invitations/${tokenOf(kept.data.link)}`)).status).toBe(404);
+    expect((await body(await accept(guest, tokenOf(kept.data.link)))).error?.code).toBe("INVITATION_NOT_FOUND");
+  });
+
+  test("joining needs a verified email when verification is required", async () => {
+    restores.push(withEnv("RUNELAY_REQUIRE_EMAIL_VERIFICATION", true));
+    const { data } = await invite(owner);
+    const guest = await signUp("Unverified");
+    const refused = await accept(guest, tokenOf(data.link));
+    expect(refused.status).toBe(403);
+    expect((await body(refused)).error?.message).toBe(EMAIL_NOT_VERIFIED_MESSAGE);
+    db.query(`UPDATE "user" SET emailVerified = 1 WHERE id = ?`).run(guest.userId);
+    expect((await accept(guest, tokenOf(data.link))).status).toBe(200);
   });
 
   test("creating an invitation requires a license", async () => {
@@ -351,15 +402,21 @@ describe("invitations", () => {
 });
 
 describe("sign up through an invitation", () => {
-  test("a valid invite opens signup when it is closed", async () => {
+  test("a valid invite opens signup when it is closed, only for the invited email", async () => {
     restores.push(withEnv("ALLOW_SIGNUP", false));
-    const { data } = await invite(owner);
+    const email = uniqueEmail("invited");
+    const { data } = await invite(owner, "member", undefined, email);
     const token = tokenOf(data.link);
     const closed = await signUpRequest(uniqueEmail("closed"));
     expect(closed.status).toBe(403);
     const invalid = await signUpRequest(uniqueEmail("invalid"), { [INVITE_TOKEN_HEADER]: "not-a-token" });
     expect(invalid.status).toBe(403);
-    const response = await signUpRequest(uniqueEmail("invited"), { [INVITE_TOKEN_HEADER]: token });
+    const other = await signUpRequest(uniqueEmail("other"), { [INVITE_TOKEN_HEADER]: token });
+    expect(other.status).toBe(403);
+    const open = await invite(owner);
+    const unbound = await signUpRequest(uniqueEmail("unbound"), { [INVITE_TOKEN_HEADER]: tokenOf(open.data.link) });
+    expect(unbound.status).toBe(403);
+    const response = await signUpRequest(email, { [INVITE_TOKEN_HEADER]: token });
     expect(response.status).toBe(200);
     const { user } = (await response.json()) as { user: { id: string } };
     const accepted = await call(`/v1/invitations/${token}/accept`, { method: "POST", cookie: cookieOf(response) });

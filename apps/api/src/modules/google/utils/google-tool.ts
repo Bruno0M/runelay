@@ -4,6 +4,8 @@ import type { JsonSchema, Tool } from "@/modules/connectors/types/connector.type
 import type { GoogleApi, GoogleToolDefinition } from "@/modules/google/types/google.types";
 import type { SourceKey } from "@/modules/sources/types/source.types";
 
+const READ_ONLY_TOOL = /^(?:[a-z]+_)?(?:get|list|read|search)_|whoami$/;
+
 export const defineGoogleTool = <Schema extends z.ZodType>(definition: GoogleToolDefinition<Schema>) =>
   definition as unknown as GoogleToolDefinition;
 
@@ -17,9 +19,10 @@ export const toGoogleTool = (definition: GoogleToolDefinition, key: SourceKey, a
   source: key.name,
   description: definition.description,
   inputSchema: inputSchemaOf(definition.input),
-  call: async (args) => {
+  readOnly: READ_ONLY_TOOL.test(definition.name),
+  call: async (args, context) => {
     const parsed = definition.input.safeParse(args ?? {});
     if (!parsed.success) return fail("INVALID_INPUT", z.prettifyError(parsed.error));
-    return definition.run(api, parsed.data, { key });
+    return definition.run(api, parsed.data, { key, viewerId: context?.viewerId ?? null });
   },
 });

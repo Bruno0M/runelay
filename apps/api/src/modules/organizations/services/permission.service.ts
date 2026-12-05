@@ -9,11 +9,7 @@ import {
   TEAM_PERMISSIONS,
   type TeamPermission,
 } from "@runelay/shared";
-import {
-  LEGACY_API_KEY_PERMISSIONS,
-  ROLE_FORBIDDEN_MESSAGE,
-  UNRESTRICTED_ROLES,
-} from "@/modules/organizations/constants/role.constants";
+import { ROLE_FORBIDDEN_MESSAGE, UNRESTRICTED_ROLES } from "@/modules/organizations/constants/role.constants";
 import { findMemberAccessRow } from "@/modules/organizations/repositories/role.repository";
 import type { MemberAccess } from "@/modules/organizations/types/role.types";
 
@@ -27,7 +23,7 @@ export const resolvePermissions = (role: OrganizationRole, stored: string | null
 };
 
 export const accessOf = (organizationId: string, userId: string | null): Result<MemberAccess> => {
-  if (!userId) return ok({ role: null, permissions: [...LEGACY_API_KEY_PERMISSIONS] });
+  if (!userId) return ok({ role: null, permissions: [] });
   const row = findMemberAccessRow(organizationId, userId);
   if (row.error) return row;
   if (!row.data) return ok({ role: null, permissions: [] });

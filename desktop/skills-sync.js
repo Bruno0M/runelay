@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, statSync, watch } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync, watch } from "node:fs";
 import { join, relative, sep } from "node:path";
 
 const DEBOUNCE_MS = 5_000;
@@ -90,8 +90,8 @@ const collectFiles = (root, directory, mtimes) =>
   readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const path = join(directory, entry.name);
     if (SKIPPED_DIRECTORIES.has(entry.name) || isHidden(entry.name)) return [];
-    const stats = statSync(path, { throwIfNoEntry: false });
-    if (!stats) return [];
+    const stats = lstatSync(path, { throwIfNoEntry: false });
+    if (!stats || stats.isSymbolicLink()) return [];
     if (stats.isDirectory()) return collectFiles(root, path, mtimes);
     const relativePath = relative(root, path).split(sep).join("/");
     if (relativePath === ENTRY_FILE || relativePath.length > LIMITS.filePath) return [];
@@ -100,10 +100,16 @@ const collectFiles = (root, directory, mtimes) =>
     return [{ path: relativePath, content: readFileSync(path, "utf8") }];
   });
 
+const isEntryInside = (root, entry) => {
+  if (lstatSync(entry).isSymbolicLink() && !realpathSync(entry).startsWith(`${realpathSync(root)}${sep}`)) return false;
+  return statSync(entry).isFile();
+};
+
 export const readSkill = (directory, name) => {
   const root = join(directory, name);
   const entry = join(root, ENTRY_FILE);
   if (isHidden(name) || !existsSync(entry) || existsSync(join(root, MARKER_FILE))) return null;
+  if (!isEntryInside(root, entry)) return null;
   const slug = toSlug(name);
   if (!slug || slug.length > 120 || !SLUG_PATTERN.test(slug)) return null;
   const mtimes = [statSync(entry).mtimeMs];

@@ -1,11 +1,4 @@
-import type {
-  ApiKeySecretView,
-  ApiKeyView,
-  AuditEventView,
-  CreateApiKeyInput,
-  CreatedApiKeyView,
-  Page,
-} from "@runelay/shared";
+import type { ApiKeyView, AuditEventView, CreateApiKeyInput, CreatedApiKeyView, Page } from "@runelay/shared";
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import { api } from "@/lib/api-client";
 
@@ -13,14 +6,6 @@ export const apiKeysQuery = queryOptions({
   queryKey: ["api-keys"],
   queryFn: () => api.get<ApiKeyView[]>("/api-keys"),
 });
-
-export const apiKeySecretQuery = (id: string) =>
-  queryOptions({
-    queryKey: ["api-keys", id, "secret"],
-    queryFn: () => api.get<ApiKeySecretView>(`/api-keys/${encodeURIComponent(id)}/secret`),
-    staleTime: Number.POSITIVE_INFINITY,
-    gcTime: 60_000,
-  });
 
 const ACTIVITY_PAGE_SIZE = 30;
 

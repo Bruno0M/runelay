@@ -17,10 +17,13 @@ import {
   type SkillView,
   type UpdateSkillInput,
 } from "@runelay/shared";
+import { env } from "@/config/env";
 import { db } from "@/db/connection";
 import { SKILL_LIST_COLUMNS } from "@/modules/skills/constants/skill.constants";
 import type { SkillContent, SkillDetailRow, SkillListRow, StoredSkillRow } from "@/modules/skills/types/skill.types";
+import { QUOTA_MESSAGES } from "@/shared/constants/quota.constants";
 import { SQL_NOW } from "@/shared/constants/sql.constants";
+import { quotasEnabled, withinQuota } from "@/shared/quota";
 import { toFtsQuery } from "@/shared/utils/fts-query";
 import { pageOf } from "@/shared/utils/page";
 import { isStoredNewer } from "@/shared/utils/stored-newer";
@@ -45,6 +48,29 @@ const replaceFiles = (organizationId: string, slug: string, files: SkillFileInpu
   for (const file of files) {
     insert.run(organizationId, slug, file.path, file.content, Buffer.byteLength(file.content));
   }
+};
+
+export const skillFileQuota = (
+  organizationId: string,
+  adding: number,
+  replacedSlugs: string[],
+  replacedFile: { slug: string; path: string } | null = null,
+): Result<null> => {
+  if (!quotasEnabled()) return ok(null);
+  const counted = attemptSync(
+    () =>
+      db
+        .query<{ total: number }, [string, string, string | null, string | null]>(
+          `SELECT COUNT(*) AS total FROM skill_files WHERE organization_id = ?
+             AND skill_slug NOT IN (SELECT value FROM json_each(?)) AND NOT (skill_slug IS ? AND path IS ?)`,
+        )
+        .get(organizationId, JSON.stringify(replacedSlugs), replacedFile?.slug ?? null, replacedFile?.path ?? null)
+        ?.total ?? 0,
+    "STORAGE_FAILED",
+  );
+  if (counted.error) return counted;
+  const max = env.RUNELAY_MAX_SKILL_FILES;
+  return withinQuota(counted.data, adding, max, QUOTA_MESSAGES.skillFiles(max));
 };
 
 const fileKey = (files: SkillFileInput[]) =>
@@ -186,6 +212,8 @@ export const upsertSkillFile = (
   { path, content }: SkillFileInput,
   viewerId: string | null = null,
 ): Result<null> => {
+  const quota = skillFileQuota(organizationId, 1, [], { slug, path });
+  if (quota.error) return quota;
   const written = attemptSync(
     db.transaction(() => {
       const touched = db
@@ -210,6 +238,8 @@ export const insertSkill = (
   input: CreateSkillInput,
   ownerId: string | null = null,
 ): Result<null> => {
+  const quota = skillFileQuota(organizationId, input.files.length, [input.slug]);
+  if (quota.error) return quota;
   const written = attemptSync(
     db.transaction(() => {
       const inserted = db
@@ -237,6 +267,8 @@ export const updateSkillRow = (
   viewerId: string | null = null,
 ): Result<null> => {
   const owner = ownerFor(input.visibility, viewerId);
+  const quota = input.files ? skillFileQuota(organizationId, input.files.length, [slug]) : ok(null);
+  if (quota.error) return quota;
   const written = attemptSync(
     db.transaction(() => {
       const updated = db

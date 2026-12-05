@@ -7,7 +7,6 @@ import {
   listApiKeys,
   listKeyActivity,
   removeApiKey,
-  revealApiKey,
 } from "@/modules/api-keys/services/api-key.service";
 import { requireOrganization, requireSession } from "@/modules/auth/middlewares/authenticate";
 import { respond, respondError } from "@/shared/http";
@@ -18,12 +17,12 @@ const agentKeyRoutes = new Hono<AppEnv>()
   .use(requireOrganization)
   .post("/", validate("json", createApiKeySchema), async (c) => {
     if (!c.var.apiKeyId) return respondError(c, "API_KEY_REQUIRED");
-    return respond(c, await issueAgentApiKey(c.var.organizationId, c.req.valid("json").name), 201);
+    return respond(c, await issueAgentApiKey(c.var.organizationId, c.var.viewerId, c.var.apiKeyId, c.req.valid("json").name), 201);
   })
-  .post("/check", validate("json", checkAgentKeySchema), (c) => {
+  .post("/check", validate("json", checkAgentKeySchema), async (c) => {
     if (!c.var.apiKeyId) return respondError(c, "API_KEY_REQUIRED");
     const { name, key } = c.req.valid("json");
-    return respond(c, checkAgentApiKey(c.var.organizationId, name, key));
+    return respond(c, await checkAgentApiKey(c.var.organizationId, c.var.viewerId, name, key));
   });
 
 const sessionKeyRoutes = new Hono<SessionEnv>()
@@ -34,9 +33,8 @@ const sessionKeyRoutes = new Hono<SessionEnv>()
   )
   .get("/:id/activity", validate("query", paginationSchema), (c) => {
     const { cursor, limit } = c.req.valid("query");
-    return respond(c, listKeyActivity(c.var.organizationId, c.req.param("id"), cursor, limit));
+    return respond(c, listKeyActivity(c.var.organizationId, c.var.userId, c.req.param("id"), cursor, limit));
   })
-  .get("/:id/secret", (c) => respond(c, revealApiKey(c.var.organizationId, c.var.userId, c.req.param("id"))))
   .delete("/:id", (c) => respond(c, removeApiKey(c.var.organizationId, c.var.userId, c.req.param("id"))));
 
 export const apiKeysRoutes = new Hono().route("/agent", agentKeyRoutes).route("/", sessionKeyRoutes);

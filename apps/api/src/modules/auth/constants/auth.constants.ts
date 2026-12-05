@@ -2,6 +2,12 @@ export const API_KEY_PREFIX = "rnl_";
 
 export const AUTH_BASE_PATH = "/v1/auth";
 
+export const CLOUD_COOKIE_OPTIONS = {
+  useSecureCookies: false,
+  cookiePrefix: "__Host-runelay",
+  defaultCookieAttributes: { secure: true, path: "/" },
+} as const;
+
 export const SIGNUP_CLOSED_MESSAGE = "Os cadastros estão fechados. Peça acesso a quem administra este runelay.";
 
 export const PERSONAL_ORGANIZATION_NAME = "Pessoal";
@@ -9,6 +15,25 @@ export const PERSONAL_ORGANIZATION_NAME = "Pessoal";
 export const PERSONAL_SLUG_FALLBACK = "pessoal";
 
 export const API_KEY_ACTIONS = ["create", "read", "update", "delete"] as const;
+
+export const PUBLIC_AUTH_ROUTES = [
+  /^\/get-session$/,
+  /^\/sign-in\/email$/,
+  /^\/sign-up\/email$/,
+  /^\/sign-in\/social$/,
+  /^\/callback\/[a-z0-9-]+$/,
+  /^\/sign-out$/,
+  /^\/update-user$/,
+  /^\/change-password$/,
+  /^\/list-sessions$/,
+  /^\/revoke-session$/,
+  /^\/revoke-other-sessions$/,
+  /^\/verify-email$/,
+  /^\/ok$/,
+  /^\/error$/,
+] as const;
+
+export const EMAIL_NOT_VERIFIED_MESSAGE = "Confirme seu e-mail antes de entrar num time.";
 
 export const SETUP_TOKEN_REQUIRED_MESSAGE =
   "Para criar a primeira conta, use o link de primeiro acesso que aparece no log do servidor ou no fim da instalação.";
@@ -28,7 +53,6 @@ export const ORGANIZATION_DATA_TABLES = [
   "skills",
   "skill_files",
   "skills_fts",
-  "api_key_secrets",
   "audit_events",
   "cli_auth_requests",
   "source_context",

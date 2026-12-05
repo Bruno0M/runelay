@@ -12,7 +12,13 @@ import type { GoogleOAuthState, GoogleTokenResponse } from "@/modules/google/typ
 import { googleFetch } from "@/modules/google/utils/google-fetch";
 import { missingScopes, scopesFor, splitScopes } from "@/modules/google/utils/google-scopes";
 import { GOOGLE_BROKER_CLIENT_ID, OAUTH_CALLBACK_PATH } from "@/modules/oauth/constants/oauth.constants";
-import { brokerCallbackUrl, brokerTokenUrl, encodeBrokerState } from "@/modules/oauth/utils/oauth-broker";
+import { issueLoginState } from "@/modules/oauth/utils/login-state";
+import {
+  brokerCallbackUrl,
+  brokerEnabled,
+  brokerTokenUrl,
+  encodeBrokerState,
+} from "@/modules/oauth/utils/oauth-broker";
 import { findSource, markConnected, updateOAuth, updateStatus } from "@/modules/sources/repositories/source.repository";
 import type { OAuthState, SourceKey } from "@/modules/sources/types/source.types";
 import { guardedFetch } from "@/modules/sources/utils/guarded-fetch";
@@ -49,7 +55,12 @@ export const missingServicesMessage = (config: GoogleConfig, granted: string[]) 
   return `Conecte o Google para liberar: ${pending.map((service) => GOOGLE_SERVICE_LABELS[service]).join(", ")}.`;
 };
 
-export const buildGoogleAuthorizationUrl = (key: SourceKey, config: GoogleConfig, oauth: OAuthState) => {
+export const buildGoogleAuthorizationUrl = (
+  key: SourceKey,
+  config: GoogleConfig,
+  oauth: OAuthState,
+  state: string = key.name,
+) => {
   const client = clientOf(oauth);
   const firstConnect = !oauth.tokens?.refresh_token;
   const scopes = firstConnect
@@ -61,7 +72,7 @@ export const buildGoogleAuthorizationUrl = (key: SourceKey, config: GoogleConfig
   url.searchParams.set("redirect_uri", client.redirectUri);
   url.searchParams.set("response_type", "code");
   url.searchParams.set("scope", scopes.join(" "));
-  url.searchParams.set("state", encodeBrokerState(key.name));
+  url.searchParams.set("state", encodeBrokerState(state));
   url.searchParams.set("code_challenge", pkceChallenge(verifier));
   url.searchParams.set("code_challenge_method", "S256");
   url.searchParams.set("access_type", "offline");
@@ -70,11 +81,22 @@ export const buildGoogleAuthorizationUrl = (key: SourceKey, config: GoogleConfig
   return { url: url.toString(), verifier, scopes };
 };
 
-export const startGoogleLogin = (key: SourceKey, config: GoogleConfig): Result<OAuthStartView> => {
+export const startGoogleLogin = (
+  key: SourceKey,
+  config: GoogleConfig,
+  userId: string | null = null,
+): Result<OAuthStartView> => {
   const source = findSource(key);
   if (source.error) return source;
-  const built = buildGoogleAuthorizationUrl(key, config, source.data.oauth);
-  if (source.data.oauth.tokens?.refresh_token && built.scopes.length === 0) return ok({ authorizationUrl: null });
+  if (!source.data.oauth.customClient && !brokerEnabled()) {
+    return fail(
+      "OAUTH_FAILED",
+      "O broker OAuth está desligado neste servidor: use seu próprio cliente OAuth do Google.",
+    );
+  }
+  const probe = buildGoogleAuthorizationUrl(key, config, source.data.oauth);
+  if (source.data.oauth.tokens?.refresh_token && probe.scopes.length === 0) return ok({ authorizationUrl: null });
+  const built = buildGoogleAuthorizationUrl(key, config, source.data.oauth, issueLoginState(key, userId));
   const saved = updateOAuth(key, { verifier: built.verifier });
   return saved.error ? saved : ok({ authorizationUrl: built.url });
 };
@@ -133,10 +155,12 @@ const fetchProfile = async (accessToken: string) => {
 export const completeGoogleLogin = async (key: SourceKey, code: string): Promise<Result<null>> => {
   const source = findSource(key);
   if (source.error) return source;
+  const verifier = source.data.oauth.verifier;
+  if (!verifier) return fail("OAUTH_FAILED", "Login sem code_verifier salvo. Conecte de novo.");
   const exchanged = await requestToken(source.data.oauth, {
     grant_type: "authorization_code",
     code,
-    code_verifier: source.data.oauth.verifier ?? "",
+    code_verifier: verifier,
     redirect_uri: clientOf(source.data.oauth).redirectUri,
   });
   if (exchanged.error) return exchanged;

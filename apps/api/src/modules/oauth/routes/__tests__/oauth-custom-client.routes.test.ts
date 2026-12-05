@@ -34,6 +34,8 @@ const key = () => ({ organizationId: account.organizationId, name: "drive" });
 const patch = (payload: unknown) =>
   call("/v1/sources/drive", { method: "PATCH", cookie: account.cookie, json: payload });
 
+let loginState = "";
+
 const startLogin = async () => {
   const response = await call("/v1/sources/drive/oauth", { method: "POST", cookie: account.cookie });
   return body<OAuthStartView>(response);
@@ -59,12 +61,13 @@ test("login uses the custom client instead of registering one", async () => {
   expect(url.origin + url.pathname).toBe(`${server.base}/authorize`);
   expect(url.searchParams.get("client_id")).toBe(CLIENT.clientId);
   expect(url.searchParams.get("redirect_uri")).toBe("http://localhost:4312/v1/oauth/callback");
-  expect(url.searchParams.get("state")).toBe("drive");
+  expect(url.searchParams.get("state")).toMatch(/^drive\./);
   expect(server.requests).not.toContain("POST /register");
+  loginState = url.searchParams.get("state") ?? "";
 });
 
 test("the code is exchanged with the custom client secret", async () => {
-  const response = await call(`/v1/oauth/callback?state=drive&code=${GOOD_CODE}`, { cookie: account.cookie });
+  const response = await call(`/v1/oauth/callback?state=${loginState}&code=${GOOD_CODE}`, { cookie: account.cookie });
   expect(response.headers.get("location")).toBe("/connectors/drive?oauth=done");
   expect(server.tokenRequests.at(-1)?.form).toMatchObject({
     grant_type: "authorization_code",
@@ -87,7 +90,9 @@ test("the custom client survives invalidation and client saves", async () => {
 });
 
 test("changing the client drops the old login", async () => {
-  await call(`/v1/oauth/callback?state=drive&code=${GOOD_CODE}`, { cookie: account.cookie });
+  const state = new URL((await startLogin()).data.authorizationUrl ?? "").searchParams.get("state");
+  await call(`/v1/oauth/callback?state=${state}&code=${GOOD_CODE}`, { cookie: account.cookie });
+  expect(findSource(key()).data?.oauth.tokens).toBeTruthy();
   const response = await patch({ oauthClient: { clientId: "other-client" } });
   const { data } = await body<SourceView>(response);
   expect(data.oauthClientId).toBe("other-client");

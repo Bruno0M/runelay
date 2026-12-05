@@ -10,7 +10,6 @@ import {
 import { db } from "@/db/connection";
 import {
   BUILT_IN_ROLE_LOCKED_MESSAGE,
-  LEGACY_API_KEY_PERMISSIONS,
   MEMBER_INVITE_FORBIDDEN_MESSAGE,
   ROLE_ESCALATION_MESSAGE,
   ROLE_MANAGE_FORBIDDEN_MESSAGE,
@@ -365,8 +364,8 @@ describe("assigning roles", () => {
 });
 
 describe("permission resolution", () => {
-  test("a missing viewer gets legacy permissions and a stranger gets none", () => {
-    expect(permissionsOf(owner.organizationId, null).data).toEqual([...LEGACY_API_KEY_PERMISSIONS]);
+  test("an ownerless api key and a stranger get no permissions", () => {
+    expect(permissionsOf(owner.organizationId, null).data).toEqual([]);
     expect(accessOf(owner.organizationId, "stranger").data).toEqual({ role: null, permissions: [] });
   });
 

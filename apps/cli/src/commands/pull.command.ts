@@ -2,6 +2,7 @@ import { fail, ok, type Result } from "@runelay/shared";
 import { cliEnv } from "@/config/env";
 import { INSTRUCTION_TARGETS, SKILL_TARGETS } from "@/constants/context.constants";
 import { plural, shortPath } from "@/lib/format";
+import { terminalText } from "@/lib/sanitize";
 import { dim } from "@/lib/terminal";
 import { formatRow, printCard, startStep } from "@/lib/ui";
 import { writeBriefs } from "@/services/brief-writer.service";
@@ -134,7 +135,13 @@ const pullSkills = async (connection: Connection, options: PullOptions = {}) => 
       }),
     );
     for (const failed of targetFailures)
-      step.row(formatRow({ tone: "error", name: failed.slug, message: failed.message ?? "failed" }));
+      step.row(
+        formatRow({
+          tone: "error",
+          name: terminalText(failed.slug, 120),
+          message: terminalText(failed.message ?? "failed"),
+        }),
+      );
   }
   const summary = [...counts].map(([outcome, total]) => `${total} ${OUTCOME_LABELS[outcome]}`).join(" · ");
   const targetLabel = plural(pulled.data.length, "target", "targets");

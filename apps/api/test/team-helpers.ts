@@ -12,11 +12,11 @@ export const cookieOf = (response: Response) =>
 
 export const tokenOf = (link: string) => new URL(link).searchParams.get("token") ?? "";
 
-export const invite = async (account: TestAccount, role = "member", label?: string) => {
+export const invite = async (account: TestAccount, role = "member", label?: string, email?: string) => {
   const response = await call("/v1/organizations/invitations", {
     method: "POST",
     cookie: account.cookie,
-    json: { role, label },
+    json: { role, label, email },
   });
   return { response, ...(await body<InvitationView>(response)) };
 };

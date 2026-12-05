@@ -3,7 +3,7 @@ import type { OAuthStartView } from "@runelay/shared";
 import { connectSource } from "@/modules/connectors/services/connection.service";
 import { createOAuthProvider } from "@/modules/oauth/providers/oauth-client.provider";
 import type { OAuthBroker } from "@/modules/oauth/types/oauth.types";
-import { decodeOAuthState, encodeBrokerState } from "@/modules/oauth/utils/oauth-broker";
+import { decodeOAuthState } from "@/modules/oauth/utils/oauth-broker";
 import { findSource, findSourceView, updateOAuth } from "@/modules/sources/repositories/source.repository";
 import { createSource } from "@/modules/sources/services/source.service";
 import { body, call, signUp, type TestAccount } from "../../../../../test/helpers";
@@ -82,6 +82,8 @@ const callback = (query: string) => call(`/v1/oauth/callback?${query}`, { cookie
 
 const lastForm = () => broker.forms.at(-1) ?? {};
 
+const innerStates = new Map<string, string>();
+
 test("a broker source waits for login without registering a client", () => {
   expect(findSourceView(key()).data?.status).toBe("needs_auth");
   expect(findSource(key()).data?.oauth).toMatchObject({ broker: BROKER });
@@ -102,12 +104,13 @@ test("start sends the user to the provider through the broker callback", async (
   expect(url.searchParams.has("resource")).toBe(false);
   expect(url.searchParams.get("code_challenge")).toBeTruthy();
   const state = JSON.parse(Buffer.from(url.searchParams.get("state") ?? "", "base64url").toString());
-  expect(state).toEqual({ r: "http://localhost:4312/v1/oauth/callback", s: "calendar" });
+  expect(state).toEqual({ r: "http://localhost:4312/v1/oauth/callback", s: expect.stringMatching(/^calendar\./) });
+  innerStates.set("calendar", state.s);
   expect(findSource(key()).data?.oauth.broker).toEqual(BROKER);
 });
 
 test("callback decodes a broker state and exchanges the code at the broker", async () => {
-  const response = await callback(`state=${encodeBrokerState("calendar")}&code=${GOOD_CODE}`);
+  const response = await callback(`state=${innerStates.get("calendar")}&code=${GOOD_CODE}`);
   expect(response.headers.get("location")).toBe("/connectors/calendar?oauth=done");
   expect(lastForm()).toMatchObject({
     grant_type: "authorization_code",
@@ -171,10 +174,11 @@ test("GitHub login goes through the broker with the GitHub client and no Google 
   expect(url.searchParams.has("resource")).toBe(false);
   expect(url.searchParams.get("code_challenge")).toBeTruthy();
   expect(githubServer.requests).not.toContain("POST /register");
+  innerStates.set("github", JSON.parse(Buffer.from(url.searchParams.get("state") ?? "", "base64url").toString()).s);
 });
 
 test("GitHub code exchange goes to the broker GitHub token route", async () => {
-  const response = await callback(`state=${encodeBrokerState("github")}&code=${GOOD_CODE}`);
+  const response = await callback(`state=${innerStates.get("github")}&code=${GOOD_CODE}`);
   expect(response.headers.get("location")).toBe("/connectors/github?oauth=done");
   expect(broker.paths.at(-1)).toBe("/github/token");
   expect(lastForm()).toMatchObject({

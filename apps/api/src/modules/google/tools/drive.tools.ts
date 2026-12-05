@@ -174,9 +174,9 @@ export const driveTools = [
   defineGoogleTool({
     name: "download_link",
     description:
-      "Get a temporary link (valid for one hour) that downloads a Drive file of any size with a plain GET, for example curl -L -o video.mp4 '<url>'. The link itself is the credential, so do not share it. Use it for videos and other files too big for drive_read_file. Scope: drive.file.",
+      "Get a temporary link (valid for ten minutes, only while you still have access to this connection) that downloads a Drive file of any size with a plain GET, for example curl -L -o video.mp4 '<url>'. The link itself is the credential, so do not share it. Use it for videos and other files too big for drive_read_file. Scope: drive.file.",
     input: z.object({ fileId: z.string().min(1) }),
-    run: async (api, { fileId }, { key }) => {
+    run: async (api, { fileId }, { key, viewerId }) => {
       const meta = await getFile(api, fileId, "id,name,mimeType,size");
       if (meta.error) return meta;
       if (meta.data.mimeType.startsWith(GOOGLE_APPS_PREFIX)) {
@@ -185,7 +185,7 @@ export const driveTools = [
           "Docs, Sheets e Slides não baixam direto: use drive_read_file com exportMimeType.",
         );
       }
-      const { url, expiresAt } = signDriveLink(key, fileId);
+      const { url, expiresAt } = signDriveLink(key, fileId, Date.now(), viewerId);
       return ok({ ...meta.data, url, expiresAt: new Date(expiresAt).toISOString() });
     },
   }),

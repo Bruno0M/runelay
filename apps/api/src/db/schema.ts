@@ -173,4 +173,8 @@ export const MIGRATIONS = [
   "ALTER TABLE organization_roles ADD COLUMN icon TEXT NOT NULL DEFAULT 'shield'",
   "ALTER TABLE organization_roles ADD COLUMN color TEXT NOT NULL DEFAULT 'blue'",
   "ALTER TABLE organization_invites ADD COLUMN label TEXT",
+  "DROP TABLE IF EXISTS api_key_secrets",
+  "ALTER TABLE organization_invites ADD COLUMN email TEXT",
+  "ALTER TABLE cli_auth_requests ADD COLUMN ip TEXT",
+  "ALTER TABLE cli_auth_requests ADD COLUMN user_agent TEXT",
 ];

@@ -23,6 +23,10 @@ export const SKILL_PAGE_SIZE = 100;
 
 export const AGENT_KEY_NAME_MAX = 64;
 
+export const API_KEY_PATTERN = /^[A-Za-z0-9_-]{20,200}$/;
+
+export const USER_CODE_PATTERN = /^[A-Za-z0-9]{4,8}(?:-[A-Za-z0-9]{4,8})?$/;
+
 export const NO_BROWSER_FLAG = "--no-browser";
 
 export interface CommandGuide {
@@ -37,7 +41,11 @@ export const COMMAND_GUIDE = {
     summary: "Set up everything in one go: login, connect, migrate, pull and doctor",
     details: "--no-browser prints the sign-in link instead of opening it, --verbose shows every detail",
   },
-  login: { usage: "login [url]", summary: "Sign in through the browser and save this computer's key" },
+  login: {
+    usage: "login [url]",
+    summary: "Sign in through the browser and save this computer's key",
+    details: "the address defaults to https; --insecure allows plain http to a remote server",
+  },
   connect: {
     usage: "connect",
     summary: "Register the runelay MCP in Claude Code, Codex, Cursor, Grok and more",

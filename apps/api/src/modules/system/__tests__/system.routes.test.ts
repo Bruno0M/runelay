@@ -120,6 +120,21 @@ describe("update", () => {
     expect(unconfigured.status).toBe(409);
     expect(asMember.status).toBe(403);
   });
+
+  test("only the instance admin updates, not the owner of another organization, and never in cloud mode", async () => {
+    withUpdater();
+    const tenant = await signUp("System Tenant");
+    const spy = mockFetch(async () => new Response(null, { status: 202 }));
+    const asTenant = await call("/v1/system/update", { method: "POST", cookie: tenant.cookie });
+    expect(asTenant.status).toBe(403);
+    const version = await body<VersionView>(await call("/v1/system/version", { cookie: tenant.cookie }));
+    expect(version.data.canUpdate).toBe(false);
+    restores.push(withEnv("RUNELAY_CLOUD_MODE", true));
+    expect((await call("/v1/system/update", { method: "POST", cookie: owner.cookie })).status).toBe(409);
+    const cloud = await body<VersionView>(await call("/v1/system/version", { cookie: owner.cookie }));
+    expect(cloud.data.canUpdate).toBe(false);
+    expect(spy).not.toHaveBeenCalledWith("http://updater:8080/v1/update", expect.anything());
+  });
 });
 
 test("compares versions numerically", () => {

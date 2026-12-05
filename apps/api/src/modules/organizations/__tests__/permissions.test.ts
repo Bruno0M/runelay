@@ -189,16 +189,17 @@ describe("code mode writes", () => {
 });
 
 describe("legacy keys", () => {
-  test("keep member content permissions plus deleting memories and skills, without connection deletes", async () => {
+  test("ownerless keys have no write permissions", async () => {
     const auth = { bearer: legacyKey };
-    expect((await createMemory(auth, "legacy-note")).status).toBe(201);
-    expect((await send(auth, "DELETE", "/v1/memories/legacy-note")).status).toBe(200);
-    expect((await createSkill(auth, "legacy-flow")).status).toBe(201);
-    expect((await send(auth, "DELETE", "/v1/skills/legacy-flow")).status).toBe(200);
-    expect((await send(auth, "POST", "/v1/memory-folders", { name: "Legacy", color: "blue" })).status).toBe(201);
-    const removal = await send(auth, "DELETE", "/v1/sources/any");
-    expect(removal.status).toBe(403);
-    expect((await body(removal)).error?.message).toBe(ROLE_FORBIDDEN_MESSAGE);
+    for (const response of [
+      await createMemory(auth, "legacy-note"),
+      await createSkill(auth, "legacy-flow"),
+      await send(auth, "POST", "/v1/memory-folders", { name: "Legacy", color: "blue" }),
+      await send(auth, "DELETE", "/v1/sources/any"),
+    ]) {
+      expect(response.status).toBe(403);
+      expect((await body(response)).error?.message).toBe(ROLE_FORBIDDEN_MESSAGE);
+    }
     expect((await call("/v1/organizations/roles", auth)).status).toBe(401);
   });
 });
@@ -210,9 +211,9 @@ describe("api keys", () => {
     const listed = (await body<ApiKeyView[]>(await call("/v1/api-keys", { cookie: member.cookie }))).data;
     expect(listed.find((key) => key.id === own.id)?.ownerId).toBe(member.userId);
     expect(listed.find((key) => key.id === ownerKey.id)?.ownerId).toBe(owner.userId);
-    expect((await call(`/v1/api-keys/${own.id}/secret`, { cookie: member.cookie })).status).toBe(200);
+    expect((await call(`/v1/api-keys/${own.id}/activity`, { cookie: member.cookie })).status).toBe(200);
     for (const response of [
-      await call(`/v1/api-keys/${ownerKey.id}/secret`, { cookie: member.cookie }),
+      await call(`/v1/api-keys/${ownerKey.id}/activity`, { cookie: member.cookie }),
       await call(`/v1/api-keys/${ownerKey.id}`, { method: "DELETE", cookie: member.cookie }),
     ]) {
       expect(response.status).toBe(403);
@@ -222,7 +223,8 @@ describe("api keys", () => {
     expect((await call("/v1/api-keys/missing", { method: "DELETE", cookie: member.cookie })).status).toBe(404);
     const { data: keeper } = await createRole(owner, "Chaveiro", ["apiKeys.manage"]);
     await assign(reader, keeper.id);
-    expect((await call(`/v1/api-keys/${ownerKey.id}/secret`, { cookie: reader.cookie })).status).toBe(200);
+    expect((await call(`/v1/api-keys/${ownerKey.id}/secret`, { cookie: reader.cookie })).status).toBe(404);
+    expect((await call(`/v1/api-keys/${ownerKey.id}/activity`, { cookie: reader.cookie })).status).toBe(200);
     expect((await call(`/v1/api-keys/${ownerKey.id}`, { method: "DELETE", cookie: reader.cookie })).status).toBe(200);
     await assign(reader, readerRole.id);
   });

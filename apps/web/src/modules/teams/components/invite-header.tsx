@@ -11,7 +11,7 @@ interface InviteHeaderProps {
 
 export function InviteHeader({ preview, signInHint = false }: InviteHeaderProps) {
   const t = useT();
-  const { organizationName, organizationLogo, role, roleName, expiresAt } = preview;
+  const { organizationName, organizationLogo, email, role, roleName, expiresAt } = preview;
 
   return (
     <div className="flex flex-col items-center gap-4 text-center">
@@ -31,6 +31,9 @@ export function InviteHeader({ preview, signInHint = false }: InviteHeaderProps)
             date: formatDate(expiresAt),
           })}
         </p>
+        {email && (
+          <p className="text-[13px] text-pretty text-muted-foreground">{t("teams.invite.boundTo", { email })}</p>
+        )}
         {signInHint && <p className="text-[13px] text-pretty text-muted-foreground">{t("teams.invite.signInHint")}</p>}
       </div>
     </div>

@@ -9,8 +9,8 @@ import { validate } from "@/shared/validator";
 
 export const systemRoutes = new Hono<SessionEnv>()
   .use(requireSession)
-  .get("/version", async (c) => respond(c, await describeVersion(c.var.role)))
-  .post("/update", (c) => respond(c, startUpdate(c.var.role), 202))
+  .get("/version", async (c) => respond(c, await describeVersion(c.var.userId)))
+  .post("/update", (c) => respond(c, startUpdate(c.var.userId), 202))
   .get("/license", async (c) => respond(c, await describeLicenseFor(c.var.userId)))
   .post("/license", validate("json", activateLicenseSchema), async (c) =>
     respond(c, await activateLicense(c.var.userId, c.req.valid("json").key)),

@@ -2,7 +2,8 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import type { OAuthStartView } from "@runelay/shared";
 import { createOAuthProvider } from "@/modules/oauth/providers/oauth-client.provider";
 import { completeLogin } from "@/modules/oauth/services/oauth.service";
-import { findSource, findSourceView } from "@/modules/sources/repositories/source.repository";
+import { issueLoginState } from "@/modules/oauth/utils/login-state";
+import { findSource, findSourceView, updateOAuth } from "@/modules/sources/repositories/source.repository";
 import { connectGateway, textOf } from "../../../../../test/gateway-helpers";
 import { body, call, createApiKey, signUp, type TestAccount } from "../../../../../test/helpers";
 import { type FakeMcpServer, GOOD_CODE, INLINE_SPEC, startFakeMcp, withEnv } from "../../../../../test/sources-helpers";
@@ -38,7 +39,13 @@ afterAll(() => {
 const key = () => ({ organizationId: account.organizationId, name: "guarded" });
 
 const callback = (query: string, auth: { cookie?: string; bearer?: string } = {}) =>
-  call(`/v1/oauth/callback?${query}`, auth.bearer ? auth : { cookie: account.cookie });
+  call(`/v1/oauth/callback?${query}`, auth.bearer ? auth : { cookie: auth.cookie ?? account.cookie });
+
+const startState = async (name = "guarded") => {
+  const response = await call(`/v1/sources/${name}/oauth`, { method: "POST", cookie: account.cookie });
+  const { data } = await body<OAuthStartView>(response);
+  return new URL(data.authorizationUrl ?? "").searchParams.get("state") ?? "";
+};
 
 test("callback requires a session", async () => {
   const apiKey = await createApiKey(account, "oauth");
@@ -57,7 +64,7 @@ test("callback without a code redirects with the provider error", async () => {
 });
 
 test("callback before login started reports the missing client", async () => {
-  const response = await callback("state=guarded&code=early");
+  const response = await callback(`state=${issueLoginState(key(), account.userId)}&code=early`);
   expect(response.headers.get("location")).toStartWith("/connectors/guarded?oauth=done&oauth_error=");
 });
 
@@ -66,20 +73,20 @@ test("start returns the authorization url with state and pkce", async () => {
   const { data } = await body<OAuthStartView>(response);
   const url = new URL(data.authorizationUrl ?? "");
   expect(url.origin + url.pathname).toBe(`${server.base}/authorize`);
-  expect(url.searchParams.get("state")).toBe("guarded");
+  expect(url.searchParams.get("state")).toMatch(/^guarded\.[A-Za-z0-9_-]{32}$/);
   expect(url.searchParams.get("client_id")).toBe("fake-client");
   expect(url.searchParams.get("code_challenge")).toBeTruthy();
 });
 
 test("callback with a rejected code redirects with the error", async () => {
-  const response = await callback("state=guarded&code=wrong");
+  const response = await callback(`state=${await startState()}&code=wrong`);
   expect(response.headers.get("location")).toStartWith("/connectors/guarded?oauth=done&oauth_error=");
   expect(findSource(key()).data?.oauth.tokens).toBeUndefined();
 });
 
 test("callback with a valid code stores tokens and connects", async () => {
-  await call("/v1/sources/guarded/oauth", { method: "POST", cookie: account.cookie });
-  const response = await callback(`state=guarded&code=${GOOD_CODE}`);
+  const state = await startState();
+  const response = await callback(`state=${state}&code=${GOOD_CODE}`);
   expect(response.headers.get("location")).toBe("/connectors/guarded?oauth=done");
   const view = findSourceView(key());
   expect(view.data?.status).toBe("ok");
@@ -88,7 +95,7 @@ test("callback with a valid code stores tokens and connects", async () => {
 });
 
 test("a repeated callback after a successful login keeps the connection", async () => {
-  const response = await callback("state=guarded&code=wrong");
+  const response = await callback(`state=${issueLoginState(key(), account.userId)}&code=wrong`);
   expect(response.headers.get("location")).toBe("/connectors/guarded?oauth=done");
   expect(findSourceView(key()).data?.status).toBe("ok");
 });
@@ -107,13 +114,16 @@ test("start explains when the provider refuses to register this server", async (
 });
 
 test("complete login refuses non mcp sources", async () => {
-  const result = await completeLogin({ organizationId: account.organizationId, name: "spec" }, GOOD_CODE);
+  const result = await completeLogin({ organizationId: account.organizationId, name: "spec" }, GOOD_CODE, {
+    nonce: "x",
+    userId: account.userId,
+  });
   expect(result.error?.code).toBe("OAUTH_UNSUPPORTED");
 });
 
 test("provider clears credentials by scope and reads defaults", async () => {
   const provider = createOAuthProvider(key());
-  expect(provider.state?.()).toBe("guarded");
+  expect(await provider.state?.()).toBe("guarded");
   await provider.saveCodeVerifier("verifier");
   expect(await provider.codeVerifier()).toBe("verifier");
   for (const scope of ["verifier", "tokens", "client", "discovery", "all"] as const) {
@@ -122,7 +132,7 @@ test("provider clears credentials by scope and reads defaults", async () => {
   const oauth = findSource(key()).data?.oauth;
   expect(oauth?.client).toBeUndefined();
   expect(oauth?.tokens).toBeUndefined();
-  expect(await provider.codeVerifier()).toBe("");
+  expect(() => provider.codeVerifier()).toThrow("code_verifier");
   expect(provider.redirectToAuthorization(new URL("http://example.com"))).toBeUndefined();
   const missing = createOAuthProvider({ organizationId: account.organizationId, name: "nope" });
   expect(await missing.clientInformation()).toBeUndefined();
@@ -162,8 +172,9 @@ test("two accounts on the same remote MCP call tools with their own tokens", asy
     );
     expect(new Set(authorizations.map((url) => url.searchParams.get("code_challenge"))).size).toBe(2);
     for (const url of authorizations) {
-      const name = url.searchParams.get("state") ?? "";
-      const completed = await callback(new URLSearchParams({ state: name, code: name }).toString());
+      const state = url.searchParams.get("state") ?? "";
+      const name = state.slice(0, state.lastIndexOf("."));
+      const completed = await callback(new URLSearchParams({ state, code: name }).toString());
       expect(completed.headers.get("location")).toBe(`/connectors/${name}?oauth=done`);
     }
     expect(new Set(upstream.tokenRequests.map(({ form }) => form.code_verifier)).size).toBe(2);
@@ -182,4 +193,29 @@ test("two accounts on the same remote MCP call tools with their own tokens", asy
     await gateway.close();
     upstream.stop();
   }
+});
+
+test("a login state from another session, without nonce or reused is refused and stores nothing", async () => {
+  const stranger = await signUp("OAuth Stranger");
+  await call("/v1/sources", {
+    method: "POST",
+    cookie: account.cookie,
+    json: { name: "bound", config: { kind: "mcp", url: server.mcpUrl } },
+  });
+  const bound = { organizationId: account.organizationId, name: "bound" };
+  const state = await startState("bound");
+  const foreign = await callback(`state=${state}&code=${GOOD_CODE}`, { cookie: stranger.cookie });
+  expect(foreign.headers.get("location")).toStartWith("/connectors/bound?oauth=done&oauth_error=");
+  const bare = await callback(`state=bound&code=${GOOD_CODE}`);
+  expect(bare.headers.get("location")).toContain("oauth_error=Este+login+expirou");
+  const expired = issueLoginState(bound, account.userId, Date.now() - 60 * 60 * 1000);
+  expect((await callback(`state=${expired}&code=${GOOD_CODE}`)).headers.get("location")).toContain("oauth_error=");
+  expect(findSource(bound).data?.oauth.tokens).toBeUndefined();
+  const fresh = await startState("bound");
+  const first = await callback(`state=${fresh}&code=${GOOD_CODE}`);
+  expect(first.headers.get("location")).toBe("/connectors/bound?oauth=done");
+  updateOAuth(bound, { tokens: undefined });
+  const reused = await callback(`state=${fresh}&code=${GOOD_CODE}`);
+  expect(reused.headers.get("location")).toContain("oauth_error=Este+login+expirou");
+  expect(findSource(bound).data?.oauth.tokens).toBeUndefined();
 });

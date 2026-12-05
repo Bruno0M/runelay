@@ -1,4 +1,4 @@
-import { attempt, fail, type OpenApiConfig, ok, type Result } from "@runelay/shared";
+import { attempt, attemptSync, fail, type OpenApiConfig, ok, type Result } from "@runelay/shared";
 import { ERROR_BODY_PREVIEW, OPENAPI_VERBS } from "@/modules/connectors/constants/connector.constants";
 import type {
   Connection,
@@ -10,12 +10,24 @@ import type {
   Tool,
   ToolArgs,
 } from "@/modules/connectors/types/connector.types";
-import { resolveRefs } from "@/modules/connectors/utils/resolve-refs";
+import { newRefBudget, resolveRefs } from "@/modules/connectors/utils/resolve-refs";
+import {
+  MAX_RESPONSE_BYTES,
+  MAX_SPEC_BYTES,
+  SPEC_FETCH_TIMEOUT_MS,
+} from "@/modules/sources/constants/network.constants";
 import type { SourceKey } from "@/modules/sources/types/source.types";
 import { guardedFetch } from "@/modules/sources/utils/guarded-fetch";
+import { readTextLimited } from "@/modules/sources/utils/read-limited";
 
 const loadDocument = async (spec: string): Promise<OpenApiDocument> => {
-  const text = /^https?:\/\//.test(spec) ? await (await guardedFetch(spec)).text() : spec;
+  if (spec.length > MAX_SPEC_BYTES) throw new Error(`A spec passou do limite de ${MAX_SPEC_BYTES} bytes.`);
+  const text = /^https?:\/\//.test(spec)
+    ? await readTextLimited(
+        await guardedFetch(spec, { signal: AbortSignal.timeout(SPEC_FETCH_TIMEOUT_MS) }),
+        MAX_SPEC_BYTES,
+      )
+    : spec;
   return (text.trim().startsWith("{") ? JSON.parse(text) : Bun.YAML.parse(text)) as OpenApiDocument;
 };
 
@@ -78,7 +90,9 @@ const callOperation = async (
     "TOOL_FAILED",
   );
   if (response.error) return response;
-  const text = await response.data.text();
+  const read = await attempt(() => readTextLimited(response.data, MAX_RESPONSE_BYTES), "TOOL_FAILED");
+  if (read.error) return read;
+  const text = read.data;
   let data: unknown = text;
   try {
     data = JSON.parse(text);
@@ -90,21 +104,15 @@ const callOperation = async (
   return ok(data);
 };
 
-export const connectOpenApi = async (
-  { name: source }: SourceKey,
-  config: OpenApiConfig,
-): Promise<Result<Connection>> => {
-  const doc = await attempt(() => loadDocument(config.spec), "CONNECTION_FAILED");
-  if (doc.error) return doc;
-  const baseUrl = resolveBaseUrl(doc.data, config);
+const buildTools = (source: string, doc: OpenApiDocument, config: OpenApiConfig, baseUrl: string): Tool[] => {
+  const budget = newRefBudget();
   const tools: Tool[] = [];
-
-  for (const [path, item] of Object.entries(doc.data.paths ?? {})) {
+  for (const [path, item] of Object.entries(doc.paths ?? {})) {
     for (const verb of OPENAPI_VERBS) {
       const operation = item[verb];
       if (!operation) continue;
-      const parameters = resolveRefs([...(item.parameters ?? []), ...(operation.parameters ?? [])], doc.data);
-      const body = resolveRefs(operation.requestBody, doc.data)?.content?.["application/json"]?.schema;
+      const parameters = resolveRefs([...(item.parameters ?? []), ...(operation.parameters ?? [])], doc, budget);
+      const body = resolveRefs(operation.requestBody, doc, budget)?.content?.["application/json"]?.schema;
       tools.push({
         name: (operation.operationId ?? `${verb}_${path}`).replace(/[^a-zA-Z0-9_]+/g, "_").replace(/^_|_$/g, ""),
         source,
@@ -112,9 +120,22 @@ export const connectOpenApi = async (
           [operation.summary, operation.description].filter(Boolean).join("\n\n").slice(0, 1000) ||
           `${verb.toUpperCase()} ${path}`,
         inputSchema: buildInputSchema(parameters, operation, body),
+        readOnly: verb === "get",
         call: (args) => callOperation({ baseUrl, path, verb, parameters, config }, args),
       });
     }
   }
-  return ok({ tools, close: async () => {} });
+  return tools;
+};
+
+export const connectOpenApi = async (
+  { name: source }: SourceKey,
+  config: OpenApiConfig,
+): Promise<Result<Connection>> => {
+  const doc = await attempt(() => loadDocument(config.spec), "CONNECTION_FAILED");
+  if (doc.error) return doc;
+  const baseUrl = resolveBaseUrl(doc.data, config);
+  const tools = attemptSync(() => buildTools(source, doc.data, config, baseUrl), "CONNECTION_FAILED");
+  if (tools.error) return tools;
+  return ok({ tools: tools.data, close: async () => {} });
 };

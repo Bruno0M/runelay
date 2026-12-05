@@ -7,6 +7,8 @@ import {
   importSourcesSchema,
   listSourcesSchema,
   ok,
+  type Result,
+  type SourceView,
   updateSourceSchema,
 } from "@runelay/shared";
 import { Hono } from "hono";
@@ -17,7 +19,7 @@ import { detectSourceAuth } from "@/modules/sources/services/auth-detection.serv
 import {
   addSourceAccount,
   createSource,
-  ensureSourceVisible,
+  ensureLoginAllowed,
   findSourceView,
   importSources,
   linkSourcesContext,
@@ -35,14 +37,16 @@ import { validate } from "@/shared/validator";
 
 const actorOf = ({ authMethod, role, viewerId }: AppEnv["Variables"]) => ({ authMethod, role, viewerId });
 
+const redacted = (view: Result<SourceView>): Result<SourceView> => (view.error ? view : ok(redactView(view.data)));
+
 export const sourcesRoutes = new Hono<AppEnv>()
   .use(requireOrganization)
   .get("/", validate("query", listSourcesSchema), (c) => {
     const views = listSourceViews(c.var.organizationId, c.req.valid("query").status, c.var.viewerId);
-    return respond(c, views.error || c.var.authMethod === "session" ? views : ok(views.data.map(redactView)));
+    return respond(c, views.error ? views : ok(views.data.map(redactView)));
   })
   .post("/", requirePermission("connections.create"), validate("json", createSourceSchema), async (c) =>
-    respond(c, await createSource(c.var.organizationId, c.req.valid("json"), actorOf(c.var)), 201),
+    respond(c, redacted(await createSource(c.var.organizationId, c.req.valid("json"), actorOf(c.var))), 201),
   )
   .get("/summary", (c) => respond(c, summarizeSources(c.var.organizationId, c.var.viewerId)))
   .patch(
@@ -65,15 +69,17 @@ export const sourcesRoutes = new Hono<AppEnv>()
   )
   .get("/:name", (c) => {
     const view = findSourceView({ organizationId: c.var.organizationId, name: c.req.param("name") }, c.var.viewerId);
-    return respond(c, view.error || c.var.authMethod === "session" ? view : ok(redactView(view.data)));
+    return respond(c, redacted(view));
   })
   .patch("/:name", requirePermission("connections.edit"), validate("json", updateSourceSchema), async (c) =>
     respond(
       c,
-      await updateSource(
-        { organizationId: c.var.organizationId, name: c.req.param("name") },
-        c.req.valid("json"),
-        actorOf(c.var),
+      redacted(
+        await updateSource(
+          { organizationId: c.var.organizationId, name: c.req.param("name") },
+          c.req.valid("json"),
+          actorOf(c.var),
+        ),
       ),
     ),
   )
@@ -87,19 +93,24 @@ export const sourcesRoutes = new Hono<AppEnv>()
     async (c) =>
       respond(
         c,
-        await addSourceAccount(
-          { organizationId: c.var.organizationId, name: c.req.param("name") },
-          c.req.valid("json").name,
-          actorOf(c.var),
+        redacted(
+          await addSourceAccount(
+            { organizationId: c.var.organizationId, name: c.req.param("name") },
+            c.req.valid("json").name,
+            actorOf(c.var),
+          ),
         ),
         201,
       ),
   )
   .post("/:name/test", async (c) =>
-    respond(c, await testSource({ organizationId: c.var.organizationId, name: c.req.param("name") }, c.var.viewerId)),
+    respond(
+      c,
+      redacted(await testSource({ organizationId: c.var.organizationId, name: c.req.param("name") }, c.var.viewerId)),
+    ),
   )
   .post("/:name/oauth", requirePermission("connections.edit"), async (c) => {
     const key = { organizationId: c.var.organizationId, name: c.req.param("name") };
-    const visible = ensureSourceVisible(key, c.var.viewerId);
-    return respond(c, visible.error ? visible : await startLogin(key));
+    const allowed = ensureLoginAllowed(key, actorOf(c.var));
+    return respond(c, allowed.error ? allowed : await startLogin(key, c.var.viewerId));
   });

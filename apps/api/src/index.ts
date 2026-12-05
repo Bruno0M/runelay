@@ -10,7 +10,13 @@ await migrateAuth();
 rehashSourceUrls();
 seedInstallKindOnStartup();
 
-Bun.serve({ hostname: env.HOST, port: env.PORT, idleTimeout: 0, fetch: app.fetch });
+Bun.serve({
+  hostname: env.HOST,
+  port: env.PORT,
+  idleTimeout: env.RUNELAY_IDLE_TIMEOUT_SECONDS,
+  maxRequestBodySize: Math.max(env.RUNELAY_BODY_LIMIT_BYTES, env.RUNELAY_IMPORT_BODY_LIMIT_BYTES),
+  fetch: app.fetch,
+});
 
 console.log(`runelay em ${env.PUBLIC_URL} · API em /v1 · MCP em /v1/mcp`);
 

@@ -1,8 +1,8 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
 import { attemptSync, type Result } from "@runelay/shared";
 import { MCP_TARGETS } from "@/constants/mcp-targets.constants";
 import { getIn, isObject, parseJsonObject, setIn } from "@/lib/json";
+import { writePrivateFile } from "@/lib/private-file";
 import { readYamlBlock, setYamlBlock } from "@/lib/yaml";
 import type { McpRegistration, McpTarget } from "@/types/mcp-target.types";
 
@@ -24,7 +24,7 @@ const parseJsonConfig = (content: string, file: string) => {
   }
 };
 
-const jsonWithServer = (content: string, file: string, serverPath: string, entry: Record<string, unknown>) => {
+export const jsonWithServer = (content: string, file: string, serverPath: string, entry: Record<string, unknown>) => {
   const config = parseJsonConfig(content, file);
   const servers = getIn(config, serverPath);
   if (servers !== undefined && !isObject(servers)) throw new Error(`${serverPath} in ${file} is not an object`);
@@ -64,10 +64,7 @@ export const registerMcpTarget = (target: McpTarget, url: string, authorization:
       return { file, content, next: withServer(target, file, content, entry) };
     });
     const pending = planned.filter(({ file, content, next }) => content !== next || !existsSync(file));
-    for (const { file, next } of pending) {
-      mkdirSync(dirname(file), { recursive: true });
-      writeFileSync(file, next);
-    }
+    for (const { file, next } of pending) writePrivateFile(file, next);
     return pending.map(({ file }) => file);
   }, "STORAGE_FAILED");
 

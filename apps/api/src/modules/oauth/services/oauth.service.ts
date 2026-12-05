@@ -3,20 +3,21 @@ import { attempt, fail, type McpRemoteConfig, type OAuthStartView, ok, type Resu
 import { connectSource } from "@/modules/connectors/services/connection.service";
 import { completeGoogleLogin, startGoogleLogin } from "@/modules/google/services/google-auth.service";
 import { createOAuthFetch, createOAuthProvider } from "@/modules/oauth/providers/oauth-client.provider";
-import { relayCallbackUrl } from "@/modules/oauth/utils/oauth-broker";
+import { consumeLoginState } from "@/modules/oauth/utils/login-state";
+import { brokerEnabled, relayCallbackUrl } from "@/modules/oauth/utils/oauth-broker";
 import { findSource, updateOAuth } from "@/modules/sources/repositories/source.repository";
 import type { Source, SourceKey } from "@/modules/sources/types/source.types";
 
 const REDIRECT_REFUSED = /redirect[\s_-]?ur[il]/i;
 
-const runMcpLogin = async (key: SourceKey, config: McpRemoteConfig, relay: boolean) => {
+const runMcpLogin = async (key: SourceKey, config: McpRemoteConfig, relay: boolean, userId: string | null) => {
   let authorizationUrl: string | null = null;
   const provider = createOAuthProvider(
     key,
     (url) => {
       authorizationUrl = url.toString();
     },
-    { relay },
+    { relay, userId },
   );
   const result = await attempt(
     () => auth(provider, { serverUrl: config.url, fetchFn: createOAuthFetch(key) }),
@@ -29,16 +30,21 @@ const startMcpLogin = async (
   key: SourceKey,
   source: Source,
   config: McpRemoteConfig,
+  userId: string | null,
 ): Promise<Result<OAuthStartView>> => {
   const cleared = updateOAuth(
     key,
-    source.oauth.imported ? { tokens: undefined, client: undefined, imported: undefined } : { tokens: undefined },
+    source.oauth.imported
+      ? { tokens: undefined, client: undefined, verifier: undefined, imported: undefined }
+      : { tokens: undefined, verifier: undefined },
   );
   if (cleared.error) return cleared;
 
-  const direct = await runMcpLogin(key, config, false);
+  const direct = await runMcpLogin(key, config, false, userId);
   const result =
-    direct.error && REDIRECT_REFUSED.test(direct.error.message) ? await runMcpLogin(key, config, true) : direct;
+    direct.error && REDIRECT_REFUSED.test(direct.error.message) && brokerEnabled()
+      ? await runMcpLogin(key, config, true, userId)
+      : direct;
   if (result.error && REDIRECT_REFUSED.test(result.error.message)) {
     return fail(
       "OAUTH_FAILED",
@@ -54,13 +60,15 @@ const startMcpLogin = async (
   return result;
 };
 
-export const startLogin = async (key: SourceKey): Promise<Result<OAuthStartView>> => {
+export const startLogin = async (key: SourceKey, userId: string | null): Promise<Result<OAuthStartView>> => {
   const source = findSource(key);
   if (source.error) return source;
   const { config } = source.data;
   if (config.kind !== "mcp" && config.kind !== "google") return fail("OAUTH_UNSUPPORTED");
   const started =
-    config.kind === "google" ? startGoogleLogin(key, config) : await startMcpLogin(key, source.data, config);
+    config.kind === "google"
+      ? startGoogleLogin(key, config, userId)
+      : await startMcpLogin(key, source.data, config, userId);
   if (started.error) return started;
   if (!started.data.authorizationUrl) await connectSource(key);
   return ok({ authorizationUrl: started.data.authorizationUrl });
@@ -77,14 +85,21 @@ const exchangeMcpCode = async (key: SourceKey, config: McpRemoteConfig, code: st
     "OAUTH_FAILED",
   );
 
-export const completeLogin = async (key: SourceKey, code: string): Promise<Result<null>> => {
+export const completeLogin = async (
+  key: SourceKey,
+  code: string,
+  { nonce, userId }: { nonce: string; userId: string | null },
+): Promise<Result<null>> => {
   const source = findSource(key);
   if (source.error) return source;
   const { config } = source.data;
   if (config.kind !== "mcp" && config.kind !== "google") return fail("OAUTH_UNSUPPORTED");
+  const consumed = consumeLoginState(key, nonce, userId);
+  if (consumed.error) return consumed;
   if (source.data.status === "ok" && source.data.oauth.tokens) return ok(null);
   const exchanged =
     config.kind === "google" ? await completeGoogleLogin(key, code) : await exchangeMcpCode(key, config, code);
+  updateOAuth(key, { verifier: undefined });
   if (exchanged.error) return exchanged;
   const connected = await connectSource(key);
   return connected.error ? connected : ok(null);

@@ -1,9 +1,16 @@
 export const cliMessages = {
-  openLink: "Abra o link que o runelay login mostrou no terminal.",
   authorize: {
     title: "Liberar este computador",
     requestFrom: "Pedido de",
-    checkCode: "Confira se é o mesmo código do terminal",
+    typeCode: "Digite o código que o runelay login mostra no terminal.",
+    codeLabel: "Código do terminal",
+    continue: "Continuar",
+    code: "Código",
+    ip: "Pedido do IP",
+    app: "App",
+    requestedAt: "Pedido em",
+    unknown: "Desconhecido",
+    warning: "Só autorize se você acabou de rodar runelay login neste computador.",
     scope: "Este computador vai poder usar suas contas, memórias e habilidades.",
     approve: "Autorizar",
     cancel: "Cancelar",

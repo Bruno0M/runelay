@@ -18,6 +18,7 @@ import { parseClientConfig } from "@runelay/shared/importers";
 import { connectSource, disconnectSource } from "@/modules/connectors/services/connection.service";
 import { PRIVATE_OWNER_REQUIRED_MESSAGE } from "@/modules/license/constants/license.constants";
 import { requireTeamsLicense } from "@/modules/license/services/license.service";
+import { can } from "@/modules/organizations/services/permission.service";
 import {
   deleteSource,
   findSource,
@@ -36,11 +37,25 @@ import { linkSourceContext } from "@/modules/sources/repositories/source-context
 import { checkSourcePolicy } from "@/modules/sources/services/source-policy.service";
 import type { OAuthState, SourceKey } from "@/modules/sources/types/source.types";
 import type { SourceActor } from "@/modules/sources/types/source-policy.types";
+import { endpointOf, restoreHiddenSecrets } from "@/modules/sources/utils/redact-config";
+import { importSizeQuota } from "@/shared/quota";
 import { allowPrivatize, allowVisibility, canPrivatizeShared, ownerFor } from "@/shared/utils/visibility";
 
 export { findSourceView, listSourceViews, summarizeSources } from "@/modules/sources/repositories/source.repository";
 
 const CLEARED_LOGIN: Partial<OAuthState> = { client: undefined, tokens: undefined, verifier: undefined };
+
+const RESET_LOGIN: Partial<OAuthState> = {
+  ...CLEARED_LOGIN,
+  imported: undefined,
+  broker: undefined,
+  google: undefined,
+  customClient: undefined,
+  login: undefined,
+};
+
+const CREDENTIALS_FORBIDDEN =
+  "Só admins, ou o dono de uma conexão privada, trocam o endereço, os segredos ou o login desta conexão.";
 
 const OWN_CLIENT_KINDS = new Set(["mcp", "google"]);
 
@@ -58,6 +73,25 @@ export const ensureSourceVisible = (key: SourceKey, viewerId: string | null): Re
   return hidden.data ? fail("SOURCE_NOT_FOUND", `Conexão "${key.name}" não encontrada.`) : ok(null);
 };
 
+export const ensureCredentialsEditable = (key: SourceKey, actor: SourceActor): Result<null> => {
+  const viewerId = actor.viewerId ?? null;
+  const view = findSourceView(key, viewerId);
+  if (view.error) return view;
+  if (view.data.ownerId !== null && view.data.ownerId === viewerId) return ok(null);
+  if (actor.role === "owner" || actor.role === "admin") return ok(null);
+  const allowed = viewerId ? can(key.organizationId, viewerId, "connections.share") : ok(false);
+  if (allowed.error) return allowed;
+  return allowed.data ? ok(null) : fail("FORBIDDEN", CREDENTIALS_FORBIDDEN);
+};
+
+export const ensureLoginAllowed = (key: SourceKey, actor: SourceActor): Result<null> => {
+  const visible = ensureSourceVisible(key, actor.viewerId ?? null);
+  if (visible.error) return visible;
+  const source = findSource(key);
+  if (source.error) return source;
+  return source.data.oauth.tokens ? ensureCredentialsEditable(key, actor) : ok(null);
+};
+
 export const createSource = async (
   organizationId: string,
   input: CreateSourceInput,
@@ -72,11 +106,28 @@ export const createSource = async (
   const viewerId = actor.viewerId ?? null;
   const visibility = await allowVisibility(input.visibility, viewerId);
   if (visibility.error) return visibility;
-  const hidden = isSourceHidden({ organizationId, name: input.name }, viewerId);
+  const key = { organizationId, name: input.name };
+  const hidden = isSourceHidden(key, viewerId);
   if (hidden.error) return hidden;
   if (hidden.data) return nameTaken(input.name);
-  const saved = createOnly ? insertSource(organizationId, input) : upsertSource(organizationId, input);
+  const existing = findSource(key);
+  if (existing.error && existing.error.code !== "SOURCE_NOT_FOUND") return existing;
+  const stored = existing.data ?? null;
+  if (stored && !createOnly) {
+    const editable = ensureCredentialsEditable(key, actor);
+    if (editable.error) return editable;
+  }
+  const restored = restoreHiddenSecrets(input.config, stored?.config ?? null);
+  if (restored.error) return restored;
+  const config = restored.data;
+  const saved = createOnly
+    ? insertSource(organizationId, { ...input, config })
+    : upsertSource(organizationId, { ...input, config });
   if (saved.error) return saved;
+  if (stored && !createOnly && endpointOf(stored.config) !== endpointOf(config)) {
+    const reset = updateOAuth(key, RESET_LOGIN);
+    if (reset.error) return reset;
+  }
   const owner = ownerFor(input.visibility, viewerId);
   if (owner !== undefined) {
     const owned = updateSourceOwner({ organizationId, name: input.name }, owner);
@@ -136,9 +187,19 @@ export const updateSource = async (
   if (visible.error) return visible;
   const current = findSource(key);
   if (current.error) return current;
-  if (input.config) {
-    const allowed = await checkSourcePolicy(input.config, actor);
+  const restored = input.config ? restoreHiddenSecrets(input.config, current.data.config) : ok(undefined);
+  if (restored.error) return restored;
+  const config = restored.data;
+  if (config) {
+    const allowed = await checkSourcePolicy(config, actor);
     if (allowed.error) return allowed;
+  }
+  const endpointChanged = config !== undefined && endpointOf(config) !== endpointOf(current.data.config);
+  const configChanged = config !== undefined && JSON.stringify(config) !== JSON.stringify(current.data.config);
+  const nameChanged = input.name !== undefined && input.name !== key.name;
+  if (configChanged || nameChanged || input.oauthClient !== undefined) {
+    const editable = ensureCredentialsEditable(key, actor);
+    if (editable.error) return editable;
   }
   const visibility = await allowVisibility(input.visibility, viewerId);
   if (visibility.error) return visibility;
@@ -146,10 +207,10 @@ export const updateSource = async (
     findSourceView(key, viewerId),
   );
   if (privatized.error) return privatized;
-  const kind = (input.config ?? current.data.config).kind;
+  const kind = (config ?? current.data.config).kind;
   const ownClient = input.oauthClient !== undefined && OWN_CLIENT_KINDS.has(kind);
   const customClient = ownClient
-    ? keepStoredSecret(input.oauthClient ?? null, current.data.oauth.customClient)
+    ? keepStoredSecret(input.oauthClient ?? null, endpointChanged ? undefined : current.data.oauth.customClient)
     : undefined;
   if (kind === "google" && customClient && !customClient.clientSecret) {
     return fail("INVALID_INPUT", GOOGLE_SECRET_REQUIRED);
@@ -157,11 +218,14 @@ export const updateSource = async (
   const renamed = await renameTo(key, input.name);
   if (renamed.error) return renamed;
   const target = renamed.data;
-  if (input.config) {
-    const saved = upsertSource(target.organizationId, { name: target.name, config: input.config });
+  if (config) {
+    const saved = upsertSource(target.organizationId, { name: target.name, config });
     if (saved.error) return saved;
   }
-  if (ownClient) {
+  if (endpointChanged) {
+    const reset = updateOAuth(target, ownClient ? { ...RESET_LOGIN, customClient } : RESET_LOGIN);
+    if (reset.error) return reset;
+  } else if (ownClient) {
     const stored = updateOAuth(target, { ...clearedLogin(kind), customClient });
     if (stored.error) return stored;
   }
@@ -242,13 +306,19 @@ export const importSources = async (
   const parsed: Result<ImportSourceInput[]> =
     "config" in input ? parseClientConfig(input.config, {}) : ok(input.sources);
   if (parsed.error) return parsed;
+  const size = importSizeQuota(parsed.data.length);
+  if (size.error) return size;
   const viewerId = actor.viewerId ?? null;
   const checks = await Promise.all(
     parsed.data.map(async (source) => {
       const allowed = await checkSourcePolicy(source.config, actor);
       if (allowed.error) return allowed;
-      const visible = ensureSourceVisible({ organizationId, name: source.name }, viewerId);
-      return visible.error?.code === "SOURCE_NOT_FOUND" ? nameTaken(source.name) : visible;
+      const key = { organizationId, name: source.name };
+      const visible = ensureSourceVisible(key, viewerId);
+      if (visible.error) return visible.error.code === "SOURCE_NOT_FOUND" ? nameTaken(source.name) : visible;
+      const existing = findSourceView(key, viewerId);
+      if (existing.error) return existing.error.code === "SOURCE_NOT_FOUND" ? ok(null) : existing;
+      return existing.data.status === "ok" ? ok(null) : ensureCredentialsEditable(key, actor);
     }),
   );
   const permitted = parsed.data.filter((_, index) => !checks[index]?.error);
@@ -262,11 +332,19 @@ export const importSources = async (
     const reason = checks[index]?.error?.message;
     return reason ? [{ name: source.name, reason }] : [];
   });
+  const moved = allowed.filter((source) => {
+    const existing = findSource({ organizationId, name: source.name });
+    return !existing.error && endpointOf(existing.data.config) !== endpointOf(source.config);
+  });
   const saved = upsertSources(
     organizationId,
     allowed.map(({ name, config }) => ({ name, config })),
   );
   if (saved.error) return saved;
+  for (const source of moved) {
+    const reset = updateOAuth({ organizationId, name: source.name }, RESET_LOGIN);
+    if (reset.error) return reset;
+  }
   const results = await Promise.all(allowed.map((source) => importOne(organizationId, source)));
   return ok({
     imported: permitted.map((source) => source.name),

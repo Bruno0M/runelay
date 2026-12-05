@@ -10,10 +10,10 @@ import { validate } from "@/shared/validator";
 export const activityRoutes = new Hono<AppEnv>()
   .use(requireOrganization)
   .get("/summary", validate("query", activityRangeSchema), (c) =>
-    respond(c, summarizeActivity(c.var.organizationId, c.req.valid("query").days)),
+    respond(c, summarizeActivity(c.var.organizationId, c.req.valid("query").days, c.var.viewerId)),
   )
   .get("/calls", validate("query", activityCallsSchema), (c) =>
-    respond(c, listActivityCalls(c.var.organizationId, c.req.valid("query"))),
+    respond(c, listActivityCalls(c.var.organizationId, c.req.valid("query"), c.var.viewerId)),
   );
 
 export const onboardingRoutes = new Hono<AppEnv>()

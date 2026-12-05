@@ -1,6 +1,6 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { attemptSync, fail, ok, type Result } from "@runelay/shared";
+import { attemptSync, ok, type Result } from "@runelay/shared";
 import { writeInstructionBriefs } from "@/commands/pull.command";
 import {
   CLAUDE_SETTINGS_FILE,
@@ -14,11 +14,18 @@ import {
 import { plural } from "@/lib/format";
 import { getIn, isObject } from "@/lib/json";
 import { printJson, wantsJson } from "@/lib/json-output";
+import { writePrivateFile } from "@/lib/private-file";
+import { tomlString } from "@/lib/sanitize";
 import { formatRow, printCard, type Step, startStep } from "@/lib/ui";
 import { type AgentKeyDeps, bearerKey, remoteAgentKeyDeps, resolveAgentKey } from "@/services/agent-keys.service";
 import { buildAgentReports } from "@/services/agent-report.service";
 import { resolveConnection } from "@/services/config.service";
-import { installedMcpTargets, readMcpAuthorization, registerMcpTarget } from "@/services/mcp-registration.service";
+import {
+  installedMcpTargets,
+  jsonWithServer,
+  readMcpAuthorization,
+  registerMcpTarget,
+} from "@/services/mcp-registration.service";
 import { disableNativeMemory, installedManualSteps } from "@/services/native-memory.service";
 import { allowClaudeTools, allowCursorTools, codexToolApprovals } from "@/services/tool-approvals.service";
 import type { Connection } from "@/types/config.types";
@@ -45,7 +52,7 @@ export const tomlAuthorization = (current: string) => {
 
 export const tomlBlock = (client: keyof typeof TOML_HEADER_KEYS, url: string, authorization: string) =>
   [
-    `${TOML_RUNELAY_HEADER}\nurl = "${url}"\n${TOML_HEADER_KEYS[client]} = { Authorization = "${authorization}" }\n`,
+    `${TOML_RUNELAY_HEADER}\nurl = ${tomlString(url)}\n${TOML_HEADER_KEYS[client]} = { Authorization = ${tomlString(authorization)} }\n`,
     ...(client === "codex" ? [codexToolApprovals()] : []),
   ].join("\n");
 
@@ -72,12 +79,6 @@ export const ALREADY_USES = "already uses runelay";
 
 const readOrEmpty = (file: string) => (existsSync(file) ? readFileSync(file, "utf8") : "");
 
-const spawnText = async (command: string[]) => {
-  const child = Bun.spawn(command, { stdout: "pipe", stderr: "pipe" });
-  const [exitCode, stderr] = await Promise.all([child.exited, new Response(child.stderr).text()]);
-  return { exitCode, stderr: stderr.trim() };
-};
-
 const readClaudeEntry = () => {
   try {
     const parsed: unknown = JSON.parse(readOrEmpty(CLIENT_CONFIG_FILES.claude) || "{}");
@@ -89,6 +90,12 @@ const readClaudeEntry = () => {
     return null;
   }
 };
+
+export const claudeEntry = (url: string, authorization: string) => ({
+  type: "http",
+  url,
+  headers: { Authorization: authorization },
+});
 
 const keyLabel = (keyName: string | null) => (keyName ? ` · key ${keyName}` : " · shared key");
 
@@ -118,21 +125,13 @@ const connectClaude = async (step: Step, connection: Connection, url: string, de
   const authorization = `Bearer ${apiKey}`;
   if (current?.url === url && current.authorization === authorization)
     return { id: "claude", keyName, status: report(step, name, keyName, ok(false)) };
-  await spawnText(["claude", "mcp", "remove", "--scope", "user", "runelay"]);
-  const added = await spawnText([
-    "claude",
-    "mcp",
-    "add",
-    "--scope",
-    "user",
-    "--transport",
-    "http",
-    "runelay",
-    url,
-    "--header",
-    `Authorization: ${authorization}`,
-  ]);
-  const result: Result<boolean> = added.exitCode === 0 ? ok(true) : fail("STORAGE_FAILED", added.stderr);
+  const file = CLIENT_CONFIG_FILES.claude;
+  const result = attemptSync(() => {
+    const content = readOrEmpty(file);
+    const next = jsonWithServer(content, file, "mcpServers", claudeEntry(url, authorization));
+    writePrivateFile(file, next);
+    return true;
+  }, "STORAGE_FAILED");
   return { id: "claude", keyName, status: report(step, name, keyName, result) };
 };
 
@@ -150,7 +149,7 @@ const connectTomlClient = async (
   const { apiKey, keyName } = await resolveAgentKey(connection, name, bearerKey(tomlAuthorization(current)), deps);
   const next = withTomlBlock(current, tomlBlock(client, url, `Bearer ${apiKey}`));
   const written = attemptSync(() => {
-    if (next !== current) writeFileSync(file, next);
+    if (next !== current) writePrivateFile(file, next);
     return next !== current;
   }, "STORAGE_FAILED");
   return { id: client, keyName, status: report(step, name, keyName, written) };

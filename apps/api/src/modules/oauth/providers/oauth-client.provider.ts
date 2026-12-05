@@ -7,9 +7,11 @@ import {
   OAUTH_CLIENT_NAME,
   TOKEN_URLS_WITHOUT_RESOURCE,
 } from "@/modules/oauth/constants/oauth.constants";
+import { issueLoginState } from "@/modules/oauth/utils/login-state";
 import {
   brokerAuthorizationUrl,
   brokerCallbackUrl,
+  brokerEnabled,
   brokerFetch,
   clientMetadataUrl,
   encodeBrokerState,
@@ -64,7 +66,7 @@ const withoutResource = (init?: RequestInit): RequestInit | undefined => {
 };
 
 export const createOAuthFetch = (key: SourceKey): ReturnType<typeof brokerFetch> => {
-  const send = brokerFetch(findSource(key).data?.oauth.broker);
+  const send = brokerFetch(brokerEnabled() ? findSource(key).data?.oauth.broker : undefined);
   return (input, init) =>
     send(input, TOKEN_URLS_WITHOUT_RESOURCE.has(new URL(input).href) ? withoutResource(init) : init);
 };
@@ -72,14 +74,14 @@ export const createOAuthFetch = (key: SourceKey): ReturnType<typeof brokerFetch>
 export const createOAuthProvider = (
   key: SourceKey,
   onRedirect?: (url: URL) => void,
-  { relay = false } = {},
+  { relay = false, userId = null }: { relay?: boolean; userId?: string | null } = {},
 ): OAuthClientProvider => {
   const oauth = () => findSource(key).data?.oauth;
   const save = (patch: Partial<OAuthState>) => {
     updateOAuth(key, patch);
   };
-  const broker = oauth()?.broker;
-  const relayed = !broker && !oauth()?.customClient && (relay || isRelayClient(oauth()));
+  const broker = brokerEnabled() ? oauth()?.broker : undefined;
+  const relayed = brokerEnabled() && !broker && !oauth()?.customClient && (relay || isRelayClient(oauth()));
   const callbackUrl = broker ? brokerCallbackUrl(broker.provider) : relayed ? relayCallbackUrl() : redirectUrl;
   return {
     redirectUrl: callbackUrl,
@@ -91,7 +93,10 @@ export const createOAuthProvider = (
       response_types: ["code"],
       token_endpoint_auth_method: "none",
     },
-    state: () => (broker || relayed ? encodeBrokerState(key.name) : key.name),
+    state: () => {
+      const state = onRedirect ? issueLoginState(key, userId) : key.name;
+      return broker || relayed ? encodeBrokerState(state) : state;
+    },
     clientInformation: () =>
       broker ? { client_id: broker.clientId } : (customClientInformation(oauth()) ?? oauth()?.client),
     saveClientInformation: (client) => {
@@ -108,7 +113,11 @@ export const createOAuthProvider = (
         broker ? brokerAuthorizationUrl(url, broker) : withProviderParams(url, oauth()?.customClient?.scopes),
       ),
     saveCodeVerifier: (verifier) => save({ verifier }),
-    codeVerifier: () => oauth()?.verifier ?? "",
+    codeVerifier: () => {
+      const verifier = oauth()?.verifier;
+      if (!verifier) throw new Error("Login sem code_verifier salvo. Conecte de novo.");
+      return verifier;
+    },
     invalidateCredentials: (scope) => save(CLEARED_BY_SCOPE[scope]),
   };
 };

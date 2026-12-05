@@ -24,6 +24,7 @@ import {
   type SourceView,
 } from "@runelay/shared";
 import { HEALTH_TIMEOUT_MS, SKILL_PAGE_SIZE } from "@/constants/cli.constants";
+import { terminalText } from "@/lib/sanitize";
 import type { Connection } from "@/types/config.types";
 
 const requestApi = async <T>(
@@ -46,6 +47,8 @@ const requestApi = async <T>(
   if (response.error) return fail("UPSTREAM_FAILED", `Couldn't reach ${url}: ${response.error.message}`);
   const parsed = await attempt(() => response.data.json() as Promise<Result<T>>, "UPSTREAM_FAILED");
   if (parsed.error) return fail("UPSTREAM_FAILED", `${url} returned HTTP ${response.data.status}`);
+  const { error } = parsed.data;
+  if (error) return { data: null, error: { ...error, message: terminalText(error.message) } };
   return parsed.data;
 };
 

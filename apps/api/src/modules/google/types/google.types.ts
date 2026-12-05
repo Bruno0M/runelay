@@ -41,6 +41,7 @@ export type GoogleApi = <T = Record<string, unknown>>(request: GoogleRequest) =>
 
 export interface GoogleToolContext {
   key: SourceKey;
+  viewerId: string | null;
 }
 
 export type GoogleFetch = (input: string | URL, init?: RequestInit) => Promise<Response>;

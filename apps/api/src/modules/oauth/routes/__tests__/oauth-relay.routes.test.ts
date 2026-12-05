@@ -43,6 +43,8 @@ const registrations = (server: FakeMcpServer) =>
 
 const key = (name: string) => ({ organizationId: account.organizationId, name });
 
+let relayedState = "";
+
 test("a refused instance redirect is retried once through the broker relay", async () => {
   const before = registrations(relayServer);
   const { data } = await start("vercel");
@@ -52,13 +54,14 @@ test("a refused instance redirect is retried once through the broker relay", asy
   expect(url.searchParams.get("redirect_uri")).toBe(RELAY_CALLBACK);
   expect(url.searchParams.get("code_challenge")).toBeTruthy();
   const state = JSON.parse(Buffer.from(url.searchParams.get("state") ?? "", "base64url").toString());
-  expect(state).toEqual({ r: "http://localhost:4312/v1/oauth/callback", s: "vercel" });
+  expect(state).toEqual({ r: "http://localhost:4312/v1/oauth/callback", s: expect.stringMatching(/^vercel\./) });
+  relayedState = state.s;
   const client = findSource(key("vercel")).data?.oauth.client;
   expect(client && "redirect_uris" in client ? client.redirect_uris : []).toEqual([RELAY_CALLBACK]);
 });
 
 test("the relayed code is exchanged directly with the server using the relay redirect", async () => {
-  const response = await call(`/v1/oauth/callback?state=${encodeBrokerState("vercel")}&code=${GOOD_CODE}`, {
+  const response = await call(`/v1/oauth/callback?state=${relayedState}&code=${GOOD_CODE}`, {
     cookie: account.cookie,
   });
   expect(response.headers.get("location")).toBe("/connectors/vercel?oauth=done");

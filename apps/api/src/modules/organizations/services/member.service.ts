@@ -8,12 +8,14 @@ import {
   type UpdateMemberRoleInput,
 } from "@runelay/shared";
 import { ensurePersonalOrganization } from "@/modules/auth/repositories/membership.repository";
+import { disconnectSource } from "@/modules/connectors/services/connection.service";
 import { TEAM_MANAGE_FORBIDDEN_MESSAGE } from "@/modules/organizations/constants/team.constants";
 import { listActiveInvites } from "@/modules/organizations/repositories/invitation.repository";
 import {
   deleteMemberRow,
   findMemberRow,
   listMemberRows,
+  listPrivateSourceNames,
   moveSessionsOff,
   updateMemberRole,
 } from "@/modules/organizations/repositories/member.repository";
@@ -81,7 +83,11 @@ export const changeMemberRole = (
   return updated.error ? updated : ok({ ...member.data, role, roleName: assigned.data.name });
 };
 
-export const removeMember = (organizationId: string, actor: TeamActor, memberId: string): Result<{ removed: true }> => {
+export const removeMember = async (
+  organizationId: string,
+  actor: TeamActor,
+  memberId: string,
+): Promise<Result<{ removed: true }>> => {
   const member = findTarget(organizationId, memberId);
   if (member.error) return member;
   const { userId } = member.data;
@@ -89,6 +95,9 @@ export const removeMember = (organizationId: string, actor: TeamActor, memberId:
     const managed = manageTarget(organizationId, actor, member.data);
     if (managed.error) return managed;
   }
+  const privateSources = listPrivateSourceNames(organizationId, userId);
+  if (privateSources.error) return privateSources;
+  await Promise.all(privateSources.data.map((name) => disconnectSource({ organizationId, name })));
   const removed = deleteMemberRow(organizationId, memberId, userId);
   if (removed.error) return removed;
   const personal = ensurePersonalOrganization(userId);

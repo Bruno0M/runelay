@@ -50,7 +50,7 @@ export const teamsMessages: MessagesShape<typeof ptBR> = {
   },
   invitations: {
     createTitle: "New invite",
-    createDescription: "Anyone who opens the link joins the team with the chosen role.",
+    createDescription: "The link works once. Type an email and only that person can use it to join or sign up.",
     label: "Email or name",
     labelPlaceholder: "E.g. ana@company.com",
     role: "Role",
@@ -156,6 +156,7 @@ export const teamsMessages: MessagesShape<typeof ptBR> = {
     memories: {
       write: { label: "Write memories", description: "Create and edit memories." },
       delete: { label: "Delete memories", description: "Delete memories and take shared ones away from the team." },
+      pin: { label: "Pin memories", description: "Pin memories into every agent's instructions." },
     },
     folders: {
       manage: { label: "Manage folders", description: "Create, edit and delete memory folders." },
@@ -172,6 +173,7 @@ export const teamsMessages: MessagesShape<typeof ptBR> = {
     title: "Join {name}",
     description: "You were invited as {role}. The invite is valid until {date}.",
     signInHint: "Sign in or create your account to accept.",
+    boundTo: "Only {email} can use this invite.",
     join: "Join team",
     joined: "You're now in {name}.",
     invalidTitle: "Invite invalid or expired",

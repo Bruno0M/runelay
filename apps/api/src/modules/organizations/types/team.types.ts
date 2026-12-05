@@ -4,6 +4,7 @@ export type InvitationRow = Omit<InvitationView, "link">;
 
 export interface InviteLookupRow extends InvitationPreviewView {
   organizationId: string;
+  createdBy: string;
   active: 0 | 1;
 }
 
@@ -15,6 +16,7 @@ export interface NewInvite {
   createdBy: string;
   expiresAt: string;
   label: string | null;
+  email: string | null;
 }
 
 export interface TeamActor {

@@ -1,14 +1,19 @@
-import { afterEach, beforeAll, describe, expect, spyOn, test } from "bun:test";
-import type { CliAuthPollView, CliAuthRequestView, CliAuthStartView, CliStatusView } from "@runelay/shared";
+import { afterAll, afterEach, beforeAll, describe, expect, spyOn, test } from "bun:test";
+import type { ApiKeyView, CliAuthPollView, CliAuthRequestView, CliAuthStartView, CliStatusView } from "@runelay/shared";
 import { db } from "@/db/connection";
 import * as apiKeyService from "@/modules/api-keys/services/api-key.service";
+import { CLI_KEY_TTL_SECONDS } from "@/modules/cli/constants/cli-auth.constants";
 import { findCliStatus } from "@/modules/cli/repositories/cli-auth.repository";
 import { approveCliAuth, findCliAuthRequest, pollCliAuth, startCliAuth } from "@/modules/cli/services/cli-auth.service";
 import { withQueryFault, withQueryFaultAsync } from "../../../../test/db-fault-helpers";
 import { body, call, resetDatabase, signUp, type TestAccount } from "../../../../test/helpers";
+import { withEnv } from "../../../../test/sources-helpers";
 
 let account: TestAccount;
 let other: TestAccount;
+let restoreProxy: () => void;
+
+const ORIGIN = { ip: null, userAgent: null };
 
 const uniqueIp = () =>
   `10.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`;
@@ -31,21 +36,24 @@ const rowOf = (code: string) =>
     .get(code);
 
 beforeAll(async () => {
+  restoreProxy = withEnv("RUNELAY_TRUSTED_PROXY", 1);
   resetDatabase();
   account = await signUp("Cli Owner");
   other = await signUp("Cli Other");
 });
+
+afterAll(() => restoreProxy());
 
 afterEach(() => {
   db.query("DELETE FROM cli_auth_requests").run();
 });
 
 describe("start", () => {
-  test("creates a pending request with a verification url", async () => {
+  test("creates a pending request whose verification url does not carry the code", async () => {
     const { response, data } = await start("my laptop");
     expect(response.status).toBe(201);
     expect(data.code).toMatch(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
-    expect(data.verificationUrl).toBe(`http://localhost:4312/cli/authorize?code=${data.code}`);
+    expect(data.verificationUrl).toBe("http://localhost:4312/cli/authorize");
     expect(data.intervalSeconds).toBe(2);
     expect(rowOf(data.code)?.status).toBe("pending");
   });
@@ -70,14 +78,14 @@ describe("start", () => {
     db.query(
       "INSERT INTO cli_auth_requests (code, poll_token_hash, device, expires_at) VALUES ('OLDX-OLDX', 'old-hash', 'old', '2000-01-01T00:00:00.000Z')",
     ).run();
-    expect(startCliAuth({ device: "fresh" }).error).toBeNull();
+    expect(startCliAuth({ device: "fresh" }, ORIGIN).error).toBeNull();
     expect(rowOf("OLDX-OLDX")).toBeNull();
   });
 
   test("returns STORAGE_FAILED when the insert throws", () => {
     const result = withQueryFault(
       (sql) => sql.includes("INSERT OR IGNORE INTO cli_auth_requests"),
-      () => startCliAuth({ device: "x" }),
+      () => startCliAuth({ device: "x" }, ORIGIN),
     );
     expect(result.error?.code).toBe("STORAGE_FAILED");
   });
@@ -85,7 +93,7 @@ describe("start", () => {
   test("gives up after repeated code collisions", () => {
     const result = withQueryFault(
       (sql) => sql.includes("INSERT OR IGNORE INTO cli_auth_requests"),
-      () => startCliAuth({ device: "x" }),
+      () => startCliAuth({ device: "x" }, ORIGIN),
       () => ({ run: () => ({ changes: 0 }) }),
     );
     expect(result.error?.code).toBe("STORAGE_FAILED");
@@ -94,12 +102,18 @@ describe("start", () => {
 });
 
 describe("request lookup", () => {
-  test("finds a pending request by lowercased code", async () => {
-    const { data } = await start("desk");
-    const response = await call(`/v1/cli/auth/requests/${data.code.toLowerCase()}`, { cookie: account.cookie });
-    const result = await body<CliAuthRequestView>(response);
-    expect(response.status).toBe(200);
-    expect(result.data.device).toBe("desk");
+  test("finds a pending request by lowercased code with where it came from", async () => {
+    const response = await call("/v1/cli/auth", {
+      method: "POST",
+      json: { device: "desk" },
+      headers: { "x-forwarded-for": "203.0.113.9", "user-agent": "runelay-cli/1.2" },
+    });
+    const { data } = await body<CliAuthStartView>(response);
+    const lookup = await call(`/v1/cli/auth/requests/${data.code.toLowerCase()}`, { cookie: account.cookie });
+    const result = await body<CliAuthRequestView>(lookup);
+    expect(lookup.status).toBe(200);
+    expect(result.data).toMatchObject({ device: "desk", ip: "203.0.113.9", userAgent: "runelay-cli/1.2" });
+    expect(result.data.createdAt).toBeString();
   });
 
   test("requires a session", async () => {
@@ -160,6 +174,11 @@ describe("approve and poll", () => {
     const view = await body<CliStatusView>(status);
     expect(status.status).toBe(200);
     expect(view.data).toMatchObject({ sources: 0, memories: 0, skills: 0 });
+    const keys = await body<ApiKeyView[]>(await call("/v1/api-keys", { cookie: account.cookie }));
+    const issued = keys.data.find((row) => row.name === "CLI status-box");
+    const ttl = new Date(issued?.expiresAt ?? 0).getTime() - Date.now();
+    expect(ttl).toBeGreaterThan((CLI_KEY_TTL_SECONDS - 60) * 1000);
+    expect(ttl).toBeLessThanOrEqual(CLI_KEY_TTL_SECONDS * 1000);
     const removed = await call("/v1/cli/key", { method: "DELETE", bearer: key });
     expect(removed.status).toBe(200);
     expect((await call("/v1/cli/status", { bearer: key })).status).toBe(401);

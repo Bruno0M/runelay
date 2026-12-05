@@ -12,6 +12,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { requireOrganization } from "@/modules/auth/middlewares/authenticate";
 import { requirePermission } from "@/modules/organizations/middlewares/require-permission";
+import { githubRateLimit } from "@/modules/skills/middlewares/github-rate-limit";
 import { discoverGithubSkills, installGithubSkill } from "@/modules/skills/services/github-skill.service";
 import {
   createSkill,
@@ -53,13 +54,23 @@ export const skillsRoutes = new Hono<AppEnv>()
     const name = filename.slice(0, filename.lastIndexOf("."));
     return respond(c, installSkillDocument(c.var.organizationId, { filename: name, content }), 201);
   })
-  .post("/github/discover", validate("json", githubSkillSourceSchema), async (c) =>
-    respond(c, await discoverGithubSkills(c.req.valid("json").source)),
+  .post(
+    "/github/discover",
+    requirePermission("skills.write"),
+    githubRateLimit,
+    validate("json", githubSkillSourceSchema),
+    async (c) => respond(c, await discoverGithubSkills(c.req.valid("json").source)),
   )
-  .post("/github/install", requirePermission("skills.write"), validate("json", installGithubSkillSchema), async (c) => {
-    const { source, skill } = c.req.valid("json");
-    return respond(c, await installGithubSkill(c.var.organizationId, source, skill), 201);
-  })
+  .post(
+    "/github/install",
+    requirePermission("skills.write"),
+    githubRateLimit,
+    validate("json", installGithubSkillSchema),
+    async (c) => {
+      const { source, skill } = c.req.valid("json");
+      return respond(c, await installGithubSkill(c.var.organizationId, source, skill), 201);
+    },
+  )
   .get("/:slug", (c) => respond(c, findSkill(c.var.organizationId, c.req.param("slug"), c.var.viewerId)))
   .patch("/:slug", requirePermission("skills.write"), validate("json", updateSkillSchema), async (c) => {
     const input = c.req.valid("json");

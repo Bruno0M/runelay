@@ -5,7 +5,7 @@ import type { GatewayCaller } from "@/modules/gateway/types/gateway.types";
 
 export const callTrackedTool = async (caller: GatewayCaller, tool: Tool, args: ToolArgs): Promise<Result<unknown>> => {
   const startedAt = performance.now();
-  const result = await tool.call(args);
+  const result = await tool.call(args, { viewerId: caller.viewerId });
   recordToolCall({
     organizationId: caller.organizationId,
     apiKeyId: caller.apiKeyId,

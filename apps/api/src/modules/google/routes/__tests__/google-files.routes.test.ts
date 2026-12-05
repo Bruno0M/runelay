@@ -5,7 +5,7 @@ import { DRIVE_FILES_PATH, DRIVE_LINK_TTL_MS } from "@/modules/google/constants/
 import { signDriveLink, verifyDriveLink } from "@/modules/google/utils/drive-link";
 import { googleTransport } from "@/modules/google/utils/google-fetch";
 import { scopesFor } from "@/modules/google/utils/google-scopes";
-import { updateOAuth, upsertSource } from "@/modules/sources/repositories/source.repository";
+import { updateOAuth, updateSourceOwner, upsertSource } from "@/modules/sources/repositories/source.repository";
 import { type FakeGoogle, startFakeGoogle } from "../../../../../test/google-helpers";
 import { call, signUp, type TestAccount } from "../../../../../test/helpers";
 
@@ -73,7 +73,7 @@ test("tampered, expired or unknown links are refused", async () => {
   google.routes.set("GET www.googleapis.com/drive/v3/files/gone", () => ({ status: 404, body: {} }));
   expect((await call(pathOf(missing.url))).status).toBe(404);
   const otherSource = signDriveLink({ organizationId: account.organizationId, name: "nope" }, "v1");
-  expect((await call(pathOf(otherSource.url))).status).toBe(409);
+  expect((await call(pathOf(otherSource.url))).status).toBe(404);
 });
 
 test("a link reports Google failures without leaking the file", async () => {
@@ -92,4 +92,21 @@ test("a link reports Google failures without leaking the file", async () => {
   } finally {
     googleTransport.fetch = fetch;
   }
+});
+
+test("a link stops working when the source turns private to someone else or changes account", async () => {
+  const other = await signUp("Drive Other");
+  updateOAuth(key(), { google: { scopes: scopesFor(["drive"]), email: "ana@example.com" } });
+  const { url } = signDriveLink(key(), "v1", Date.now(), account.userId);
+  expect((await call(pathOf(url))).status).toBe(200);
+  updateSourceOwner(key(), other.userId);
+  expect((await call(pathOf(url))).status).toBe(404);
+  updateSourceOwner(key(), account.userId);
+  expect((await call(pathOf(url))).status).toBe(200);
+  updateSourceOwner(key(), null);
+  updateOAuth(key(), { google: { scopes: scopesFor(["drive"]), email: "bruno@example.com" } });
+  expect((await call(pathOf(url))).status).toBe(404);
+  const outsider = signDriveLink(key(), "v1", Date.now(), other.userId);
+  expect((await call(pathOf(outsider.url))).status).toBe(404);
+  updateOAuth(key(), { google: { scopes: scopesFor(["drive"]) } });
 });

@@ -1,9 +1,10 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import type { BulkUpdateView, MemberView, MemoryView, SkillView, SourceView } from "@runelay/shared";
+import { db } from "@/db/connection";
 import { PRIVATE_SHARED_FORBIDDEN_MESSAGE } from "@/modules/organizations/constants/team.constants";
 import { canPrivatizeShared } from "@/shared/utils/visibility";
-import { withQueryFault } from "../../../../test/db-fault-helpers";
+import { withQueryFault, withQueryFaultAsync } from "../../../../test/db-fault-helpers";
 import { connectGateway, textOf } from "../../../../test/gateway-helpers";
 import { body, call, createApiKey, signUp, type TestAccount } from "../../../../test/helpers";
 import { type FakeMcpServer, startFakeMcp, withEnv } from "../../../../test/sources-helpers";
@@ -132,7 +133,7 @@ describe("turning shared items private", () => {
 });
 
 describe("leaving the team", () => {
-  test("private rows of a member who leaves go back to the team", async () => {
+  test("private rows of a member who leaves stay private and private connections are deleted", async () => {
     const leaver = await joinTeam(owner, "Rules Leaver");
     expect((await createMemory(as(leaver), "leaver-notes", { visibility: "private" })).status).toBe(201);
     expect((await createSkill(as(leaver), "leaver-flow", { visibility: "private" })).status).toBe(201);
@@ -141,12 +142,26 @@ describe("leaving the team", () => {
     const members = (await body<MemberView[]>(await call("/v1/organizations/members", as(owner)))).data;
     const memberId = members.find((row) => row.userId === leaver.userId)?.id ?? "";
     expect((await call(`/v1/organizations/members/${memberId}`, { method: "DELETE", ...as(leaver) })).status).toBe(200);
-    const memory = await body<MemoryView>(await call("/v1/memories/leaver-notes", as(owner)));
-    expect(memory.data.visibility).toBe("shared");
-    const skill = await body<SkillView>(await call("/v1/skills/leaver-flow", as(owner)));
-    expect(skill.data.visibility).toBe("shared");
-    const source = await body<SourceView>(await call("/v1/sources/leaver_api", as(owner)));
-    expect(source.data).toMatchObject({ visibility: "shared", ownerId: null });
+    expect((await call("/v1/memories/leaver-notes", as(owner))).status).toBe(404);
+    expect((await call("/v1/memories/leaver-notes", { bearer: memberKey })).status).toBe(404);
+    expect((await call("/v1/skills/leaver-flow", as(owner))).status).toBe(404);
+    expect((await call("/v1/sources/leaver_api", as(owner))).status).toBe(404);
+    const rows = db
+      .query<{ total: number }, [string]>("SELECT COUNT(*) AS total FROM sources WHERE owner_user_id = ?")
+      .get(leaver.userId);
+    expect(rows?.total).toBe(0);
     expect((await call("/v1/memories/member-secret", as(owner))).status).toBe(200);
+  });
+
+  test("a failed private connection lookup keeps the member", async () => {
+    const stays = await joinTeam(owner, "Rules Stays");
+    const members = (await body<MemberView[]>(await call("/v1/organizations/members", as(owner)))).data;
+    const memberId = members.find((row) => row.userId === stays.userId)?.id ?? "";
+    const response = await withQueryFaultAsync(
+      (sql) => sql.startsWith("SELECT name FROM sources WHERE organization_id = ? AND owner_user_id = ?"),
+      () => call(`/v1/organizations/members/${memberId}`, { method: "DELETE", ...as(owner) }),
+    );
+    expect((await body(response)).error?.code).toBe("STORAGE_FAILED");
+    expect((await call("/v1/organizations/members", as(stays))).status).toBe(200);
   });
 });

@@ -43,6 +43,7 @@ const assignableRoleSchema = roleIdSchema.refine((id) => id !== OWNER_ROLE, "O c
 export const createInvitationSchema = z.object({
   role: assignableRoleSchema.default(DEFAULT_ROLE),
   label: z.string().trim().max(INVITATION_LABEL_MAX).optional(),
+  email: z.string().trim().toLowerCase().pipe(z.email()).optional(),
 });
 
 export const teamEntryStatusSchema = z.enum(TEAM_ENTRY_STATUSES);

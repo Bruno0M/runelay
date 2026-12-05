@@ -1,4 +1,4 @@
-import { DEFAULT_ROLE, INVITATION_LABEL_MAX } from "@runelay/shared";
+import { createInvitationSchema, DEFAULT_ROLE, INVITATION_LABEL_MAX } from "@runelay/shared";
 import { type FormEvent, useState } from "react";
 import { Button } from "@/components/ui/action/button";
 import { CommandBlock } from "@/components/ui/display/command-block";
@@ -33,7 +33,9 @@ export function CreateInvitationDialog({ open, onOpenChange }: CreateInvitationD
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    create.mutate({ role, label: label.trim() || undefined });
+    const value = label.trim();
+    const email = createInvitationSchema.shape.email.safeParse(value).data;
+    create.mutate({ role, label: value || undefined, email });
   };
 
   return (

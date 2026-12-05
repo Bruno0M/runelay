@@ -47,7 +47,7 @@ export const teamsMessages = {
   },
   invitations: {
     createTitle: "Novo convite",
-    createDescription: "Quem abrir o link entra no time com o cargo escolhido.",
+    createDescription: "O link vale uma vez. Com e-mail, só essa pessoa consegue usar para entrar ou criar conta.",
     label: "E-mail ou nome",
     labelPlaceholder: "Ex.: ana@empresa.com",
     role: "Cargo",
@@ -153,6 +153,7 @@ export const teamsMessages = {
     memories: {
       write: { label: "Escrever memórias", description: "Criar e editar memórias." },
       delete: { label: "Excluir memórias", description: "Apagar memórias e tirar do time as compartilhadas." },
+      pin: { label: "Fixar memórias", description: "Fixar memórias nas instruções de todos os agentes." },
     },
     folders: {
       manage: { label: "Gerenciar pastas", description: "Criar, editar e excluir pastas de memória." },
@@ -169,6 +170,7 @@ export const teamsMessages = {
     title: "Entrar em {name}",
     description: "Você foi convidado como {role}. O convite vale até {date}.",
     signInHint: "Entre ou crie sua conta para aceitar.",
+    boundTo: "Só {email} pode usar este convite.",
     join: "Entrar no time",
     joined: "Agora você está em {name}.",
     invalidTitle: "Convite inválido ou expirado",

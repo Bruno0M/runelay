@@ -4,7 +4,10 @@ export const MEMORY_LIST_COLUMNS = `m.slug, m.name, m.description, m.type, m.pin
   m.updated_at AS updatedAt,
   ${visibilityColumn("m")},
   (SELECT COUNT(*) FROM memory_links l WHERE l.organization_id = m.organization_id AND l.from_slug = m.slug) AS linkCount,
-  (SELECT COUNT(*) FROM memory_links l WHERE l.organization_id = m.organization_id AND l.to_slug = m.slug) AS backlinkCount`;
+  (SELECT COUNT(*) FROM memory_links l
+    JOIN memories f ON f.organization_id = l.organization_id AND f.slug = l.from_slug
+    WHERE l.organization_id = m.organization_id AND l.to_slug = m.slug
+      AND ${visibleTo("f")}) AS backlinkCount`;
 
 export const MEMORY_GRAPH_EDGES = `edges AS (
   SELECT l.from_slug AS source, l.to_slug AS target FROM memory_links l
@@ -22,3 +25,5 @@ export const SIMILAR_HINT =
   "Similar memories already exist: if one of them covers this subject, update it with write_memory instead of keeping a duplicate.";
 
 export const FOLDER_AMBIGUOUS_MESSAGE = "Envie folder (nome) ou folderId, não os dois.";
+
+export const MEMORY_PIN_FORBIDDEN_MESSAGE = "Seu cargo não permite fixar memórias.";
