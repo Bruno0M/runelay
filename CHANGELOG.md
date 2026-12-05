@@ -1,10 +1,14 @@
 # Changelog
 
-## Unreleased
+## v1.1.2
 
 ### Web
 
+- Memory folders moved to the side panel: each folder shows its color and memory count. Click one to filter, click it again to clear. Create, edit and delete folders from there.
 - Memories can change visibility in bulk: select them, or a whole folder with Select all, and share them with the team or make them only yours.
+- Select sits next to the memory filters.
+- The memory editor shows Pinned, Folder and Visibility in one row, and Type is a select.
+- The memory graph colors its largest clusters of linked memories. Memories in a folder keep the folder's color.
 
 ## v1.1.1
 
