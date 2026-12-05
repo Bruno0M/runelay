@@ -1,22 +1,30 @@
-import type { MemoryGraphNodeView, MemoryGraphView } from "@runelay/shared";
+import {
+  MEMORY_FOLDER_COLORS,
+  type MemoryFolderColor,
+  type MemoryGraphNodeView,
+  type MemoryGraphView,
+} from "@runelay/shared";
 import type { LinkObject, NodeObject } from "force-graph";
 import { GRAPH } from "@/modules/memory/constants/memory.constants";
+import { FOLDER_COLOR_TOKEN } from "@/modules/memory/constants/memory-folder.constants";
 
-export type GraphNode = MemoryGraphNodeView & NodeObject & { radius: number };
+export type GraphNode = MemoryGraphNodeView & NodeObject & { radius: number; color?: MemoryFolderColor };
 
 export type GraphLink = LinkObject<GraphNode>;
 
-type Rgb = readonly [number, number, number];
+export type Rgb = readonly [number, number, number];
 
 export interface GraphPalette {
   node: Rgb;
   strong: Rgb;
   accent: Rgb;
   surface: Rgb;
+  folders: Record<MemoryFolderColor, Rgb>;
   font: string;
 }
 
-export const buildGraph = ({ nodes, edges }: MemoryGraphView) => {
+export const buildGraph = ({ nodes, edges, folders }: MemoryGraphView) => {
+  const colorOf = new Map(folders.map((folder) => [folder.id, folder.color]));
   const neighbors = new Map<string, Set<string>>(nodes.map((node) => [node.slug, new Set<string>()]));
   for (const { source, target } of edges) {
     neighbors.get(source)?.add(target);
@@ -26,6 +34,7 @@ export const buildGraph = ({ nodes, edges }: MemoryGraphView) => {
     neighbors,
     nodes: nodes.map<GraphNode>((node) => ({
       ...node,
+      color: node.folderId ? colorOf.get(node.folderId) : undefined,
       radius: Math.min(GRAPH.nodeRadius + Math.sqrt(node.degree) * GRAPH.nodeRadiusGrowth, GRAPH.nodeRadiusMax),
     })),
     links: edges.map<GraphLink>((edge) => ({ ...edge })),
@@ -45,6 +54,11 @@ export const gravityForce = (strength: number) => {
   };
   return force;
 };
+
+export const spotlightFolders = ({ folders }: MemoryGraphView, folderId: string | null) =>
+  folderId
+    ? new Set([folderId, ...folders.filter((folder) => folder.parentId === folderId).map((folder) => folder.id)])
+    : null;
 
 export const endSlug = (end: GraphLink["source"]) => (typeof end === "object" ? end.slug : String(end));
 
@@ -89,6 +103,9 @@ export const readPalette = (element: HTMLElement): GraphPalette => {
     strong: token("--foreground"),
     accent: token("--chart-1"),
     surface: token("--background"),
+    folders: Object.fromEntries(
+      MEMORY_FOLDER_COLORS.map((color) => [color, token(FOLDER_COLOR_TOKEN(color))]),
+    ) as Record<MemoryFolderColor, Rgb>,
     font: style.fontFamily,
   };
 };

@@ -107,6 +107,7 @@ describe("materializeSkills", () => {
       description: "PR template",
       enabled: true,
       fileCount: 1,
+      visibility: "shared",
       updatedAt: "2026-11-18T12:00:00.000Z",
     };
 
@@ -166,6 +167,7 @@ describe("materializeSkills", () => {
       description: "TDD",
       enabled: true,
       fileCount: 0,
+      visibility: "shared",
       updatedAt: "2026-11-18T12:00:00.000Z",
     };
 

@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import {
   type AgentApiKeyView,
   type AgentKeyCheckView,
+  type ApiKeySecretView,
   attempt,
   type CreatedApiKeyView,
   ok,
@@ -13,13 +14,15 @@ import {
   findApiKeySecret,
   findApiKeyView,
   findOrganizationOwner,
+  saveApiKeyOwner,
   saveApiKeySecret,
 } from "@/modules/api-keys/repositories/api-key.repository";
 import { auth } from "@/modules/auth/lib/better-auth";
+import { API_KEY_MANAGE_FORBIDDEN_MESSAGE } from "@/modules/organizations/constants/role.constants";
+import { ensurePermission } from "@/modules/organizations/services/permission.service";
 
 export {
   deleteApiKeyRow as deleteApiKey,
-  findApiKeySecret as revealApiKey,
   listApiKeyViews as listApiKeys,
 } from "@/modules/api-keys/repositories/api-key.repository";
 export { listKeyActivity } from "@/modules/api-keys/repositories/audit.repository";
@@ -29,13 +32,17 @@ export const createApiKey = async (
   userId: string,
   name: string,
 ): Promise<Result<CreatedApiKeyView>> => {
+  const issuer = findOrganizationOwner(organizationId);
+  if (issuer.error) return issuer;
   const created = await attempt(
-    () => auth.api.createApiKey({ body: { name, organizationId, userId } }),
+    () => auth.api.createApiKey({ body: { name, organizationId, userId: issuer.data } }),
     "STORAGE_FAILED",
   );
   if (created.error) return created;
   const stored = saveApiKeySecret(organizationId, created.data.id, created.data.key);
   if (stored.error) return stored;
+  const owned = saveApiKeyOwner(organizationId, created.data.id, userId);
+  if (owned.error) return owned;
   const view = findApiKeyView(organizationId, created.data.id);
   if (view.error) return view;
   return ok({ ...view.data, key: created.data.key });
@@ -72,4 +79,22 @@ export const checkAgentApiKey = (organizationId: string, name: string, key: stri
     return !secret.error && sameKey(secret.data.key, key);
   });
   return ok({ valid });
+};
+
+const ensureKeyAccess = (organizationId: string, actorId: string, id: string): Result<null> => {
+  const view = findApiKeyView(organizationId, id);
+  if (view.error) return view;
+  if (view.data.ownerId === actorId) return ok(null);
+  const allowed = ensurePermission(organizationId, actorId, "apiKeys.manage", API_KEY_MANAGE_FORBIDDEN_MESSAGE);
+  return allowed.error ? allowed : ok(null);
+};
+
+export const revealApiKey = (organizationId: string, actorId: string, id: string): Result<ApiKeySecretView> => {
+  const allowed = ensureKeyAccess(organizationId, actorId, id);
+  return allowed.error ? allowed : findApiKeySecret(organizationId, id);
+};
+
+export const removeApiKey = (organizationId: string, actorId: string, id: string): Result<null> => {
+  const allowed = ensureKeyAccess(organizationId, actorId, id);
+  return allowed.error ? allowed : deleteApiKeyRow(organizationId, id);
 };

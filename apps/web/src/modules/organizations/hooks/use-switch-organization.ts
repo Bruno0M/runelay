@@ -27,7 +27,8 @@ export const useSwitchOrganization = () => {
     mutationFn: (organization: OrganizationView) => setActiveOrganization({ organizationId: organization.id }),
     onMutate: (organization) => {
       const previous = queryClient.getQueryData(meQuery.queryKey);
-      if (previous) queryClient.setQueryData(meQuery.queryKey, { ...previous, organization });
+      if (previous)
+        queryClient.setQueryData(meQuery.queryKey, { ...previous, organization: { ...organization, permissions: [] } });
       return previous;
     },
     onSuccess: async (me) => {

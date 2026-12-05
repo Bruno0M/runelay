@@ -15,6 +15,7 @@ import { setupMessages } from "@/modules/setup/i18n";
 import { skillsMessages } from "@/modules/skills/i18n";
 import { sourcesMessages } from "@/modules/sources/i18n";
 import { systemMessages } from "@/modules/system/i18n";
+import { teamsMessages } from "@/modules/teams/i18n";
 import type { Locale } from "./locale";
 import { commonMessages } from "./messages/common";
 import { errorMessages } from "./messages/errors";
@@ -39,6 +40,7 @@ const MODULES = {
   skills: skillsMessages,
   sources: sourcesMessages,
   system: systemMessages,
+  teams: teamsMessages,
 };
 
 type Modules = typeof MODULES;

@@ -5,17 +5,16 @@ import { listInstalledByUrlHash } from "@/modules/sources/repositories/source.re
 import { createSource } from "@/modules/sources/services/source.service";
 import type { SourceActor } from "@/modules/sources/types/source-policy.types";
 import { hashUrl } from "@/modules/sources/utils/url-hash";
-
-const normalize = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+import { foldText } from "@/shared/utils/fold-text";
 
 export const listCatalog = (organizationId: string, query?: string): Result<CatalogView> => {
-  const terms = normalize(query ?? "")
+  const terms = foldText(query ?? "")
     .split(/\s+/)
     .filter(Boolean);
   const sections = CATALOG.map((section) => ({
     ...section,
     items: section.items.filter((item) => {
-      const haystack = normalize(`${item.id} ${item.name} ${item.description}`);
+      const haystack = foldText(`${item.id} ${item.name} ${item.description}`);
       return terms.every((term) => haystack.includes(term));
     }),
   })).filter((section) => section.items.length > 0);

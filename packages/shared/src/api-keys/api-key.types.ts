@@ -10,6 +10,7 @@ export interface ApiKeyView {
   createdAt: string;
   lastRequest: string | null;
   recoverable: boolean;
+  ownerId: string | null;
 }
 
 export interface AuditEventView {

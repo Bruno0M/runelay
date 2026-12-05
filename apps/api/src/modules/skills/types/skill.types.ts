@@ -19,4 +19,5 @@ export interface SkillContent {
 export interface StoredSkillRow extends Omit<SkillContent, "slug"> {
   enabled: 0 | 1;
   updatedAt: string;
+  ownerId: string | null;
 }

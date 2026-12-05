@@ -9,6 +9,7 @@ import { useT } from "@/lib/i18n";
 import { useSkillToggle } from "@/modules/skills/hooks/use-skill-toggle";
 import { SkillBody } from "./skill-body";
 import { SkillFiles } from "./skill-files";
+import { SkillVisibilityRow } from "./skill-visibility-row";
 
 interface SkillDetailProps {
   skill: SkillView;
@@ -47,6 +48,7 @@ export function SkillDetail({ skill }: SkillDetailProps) {
         />
       </header>
 
+      <SkillVisibilityRow skill={skill} />
       <SkillBody key={skill.updatedAt} skill={skill} />
       <SkillFiles slug={skill.slug} files={skill.files} />
     </div>

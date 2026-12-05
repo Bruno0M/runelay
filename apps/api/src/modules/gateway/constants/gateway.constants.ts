@@ -1,7 +1,7 @@
 export const GATEWAY_INFO = { name: "runelay", version: "1.0.1" };
 
 export const GATEWAY_INSTRUCTIONS =
-  "runelay aggregates every account the user connected and the user's memories and skills. Use search_tools to find tools (named source.tool), then call_tool for one call or execute to chain several calls in JavaScript. If a source shows needs_auth, tell the user to reconnect it in the runelay dashboard. Before acting on a topic, use search_context, then read_memory or read_skill for details; save new facts with write_memory (or import_memory for many at once). When the user asks to remember something, call write_memory right away instead of only acknowledging it. Write skills with write_skill and write_skill_file, never in local folders; never keep memory in the agent's native or local memory files. The user's golden rules follow and always apply.";
+  "runelay aggregates every account the user connected and the user's memories and skills. Use search_tools to find tools (named source.tool), then call_tool for one call or execute to chain several calls in JavaScript. When a search_tools result carries a context entry, read those memories and skills before using that source's tools. If a source shows needs_auth, tell the user to reconnect it in the runelay dashboard. Before acting on a topic, use search_context, then read_memory or read_skill for details; save new facts with write_memory (or import_memory for many at once). When the user asks to remember something, call write_memory right away instead of only acknowledging it. Write skills with write_skill and write_skill_file, never in local folders; never keep memory in the agent's native or local memory files. The user's golden rules follow and always apply.";
 
 export const GATEWAY_INSTRUCTIONS_MAX_CHARS = 2_000;
 
@@ -18,15 +18,15 @@ export const EXECUTE_TIMEOUT_MS = 120_000;
 export const TOOL_DESCRIPTIONS = {
   listConnections: "List every connected source with status, tool count and the link to reconnect it.",
   searchTools:
-    "Search tools across all connected sources. Returns full input schemas when 10 or fewer match. An empty query lists every tool.",
+    "Search tools across all connected sources. Returns full input schemas when 10 or fewer match. An empty query lists every tool. The first tool of a source with linked memories or skills carries a context entry: read them before calling that source's tools.",
   callTool: "Call one tool by its full name (source.tool) with arguments.",
   execute:
     "Run an async JavaScript snippet that chains tools across sources. Each tool is `tools.<source>.<tool>(args)` and resolves to `{ data, error }`. `return` the final value; console.log output comes back in logs. Use search_tools first to learn the schemas.",
   searchContext:
-    "Full-text search across the user's memories and skills. Returns slug, name, description and a snippet, best match first.",
+    "Full-text search across the user's memories and skills. Returns slug, name, description and a snippet, best match first. Pass folder (a memory folder name or id) to search only that folder's memories, subfolders included; with query \"*\" it lists the whole folder, which loads one subject without the full index.",
   readMemory: "Read one memory by slug, with its body, links and backlinks.",
   writeMemory:
-    "Create or update a memory by slug. Call it right away whenever the user asks to remember, note or save something, or states a lasting preference, rule or decision; do not just acknowledge it. Updating keeps the previous content as a version. Link other memories with [[slug]] in the body.",
+    "Create or update a memory by slug. Call it right away whenever the user asks to remember, note or save something, or states a lasting preference, rule or decision; do not just acknowledge it. Updating keeps the previous content as a version. Link other memories with [[slug]] in the body. Pass folder with an existing folder name to file it there (folderId: null unfiles it).",
   readSkill: "Read one skill by slug: its full instructions and the list of extra files.",
   readSkillFile: "Read one extra file of a skill by its path.",
   importMemory:

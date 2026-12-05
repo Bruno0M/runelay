@@ -7,10 +7,23 @@ export interface SearchToolsInput {
   limit?: number;
 }
 
+export interface ContextItemSummary {
+  slug: string;
+  name: string;
+  description: string;
+}
+
+export interface SourceContextSummary {
+  source: string;
+  memories: ContextItemSummary[];
+  skills: ContextItemSummary[];
+}
+
 export interface ToolSummary {
   name: string;
   description: string;
   inputSchema?: JsonSchema;
+  context?: SourceContextSummary;
 }
 
 export interface ExecuteOutput {
@@ -23,4 +36,5 @@ export type ToolNamespace = Record<string, Record<string, (args?: ToolArgs) => P
 export interface GatewayCaller {
   organizationId: string;
   apiKeyId: string | null;
+  viewerId: string | null;
 }

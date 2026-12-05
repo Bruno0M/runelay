@@ -1,5 +1,8 @@
 import {
+  type BulkMemoryFolderInput,
+  type BulkUpdateView,
   type CreateMemoryInput,
+  fail,
   type ImportMemoriesInput,
   type MemoryView,
   type MemoryWriteInput,
@@ -9,11 +12,17 @@ import {
   type UpdateMemoryInput,
 } from "@runelay/shared";
 import { searchContext } from "@/modules/context/services/context.service";
-import { SIMILAR_HINT, SIMILAR_LIMIT, SIMILAR_TOKEN } from "@/modules/memories/constants/memory.constants";
+import {
+  FOLDER_AMBIGUOUS_MESSAGE,
+  SIMILAR_HINT,
+  SIMILAR_LIMIT,
+  SIMILAR_TOKEN,
+} from "@/modules/memories/constants/memory.constants";
 import {
   findMemory,
   insertMemory,
   memoryExists,
+  moveMemoriesToFolder,
   updateMemoryRow,
   upsertMemories,
 } from "@/modules/memories/repositories/memory.repository";
@@ -24,6 +33,8 @@ import type {
   RawMemoryImportItem,
   SimilarMemoryView,
 } from "@/modules/memories/types/memory.types";
+import { ensureMemoryFolder, resolveMemoryFolder } from "@/modules/memory-folders/services/memory-folder.service";
+import { allowPrivatize, ownerFor } from "@/shared/utils/visibility";
 
 export {
   deleteMemoryRow as deleteMemory,
@@ -38,23 +49,59 @@ export const createMemory = (
   organizationId: string,
   input: CreateMemoryInput,
   createdAt: string | null = null,
+  viewerId: string | null = null,
 ): Result<MemoryView> => {
-  const created = insertMemory(organizationId, input, createdAt);
-  return created.error ? created : findMemory(organizationId, input.slug);
+  const folder = ensureMemoryFolder(organizationId, input.folderId);
+  if (folder.error) return folder;
+  const created = insertMemory(organizationId, input, createdAt, ownerFor(input.visibility, viewerId) ?? null);
+  return created.error ? created : findMemory(organizationId, input.slug, viewerId);
 };
 
-export const updateMemory = (organizationId: string, slug: string, input: UpdateMemoryInput): Result<MemoryView> => {
-  const updated = updateMemoryRow(organizationId, slug, input);
-  return updated.error ? updated : findMemory(organizationId, slug);
+export const updateMemory = (
+  organizationId: string,
+  slug: string,
+  input: UpdateMemoryInput,
+  viewerId: string | null = null,
+): Result<MemoryView> => {
+  const allowed = allowPrivatize(organizationId, viewerId, "memories.delete", input.visibility, () =>
+    findMemory(organizationId, slug, viewerId),
+  );
+  if (allowed.error) return allowed;
+  const folder = ensureMemoryFolder(organizationId, input.folderId);
+  if (folder.error) return folder;
+  const updated = updateMemoryRow(organizationId, slug, input, viewerId);
+  return updated.error ? updated : findMemory(organizationId, slug, viewerId);
+};
+
+export const moveMemories = (
+  organizationId: string,
+  input: BulkMemoryFolderInput,
+  viewerId: string | null = null,
+): Result<BulkUpdateView> => {
+  const folder = ensureMemoryFolder(organizationId, input.folderId);
+  if (folder.error) return folder;
+  const moved = moveMemoriesToFolder(organizationId, input, viewerId);
+  return moved.error ? moved : ok({ updated: moved.data });
+};
+
+const folderIdOf = (
+  organizationId: string,
+  { folder, folderId }: MemoryWriteInput,
+): Result<string | null | undefined> => {
+  if (folder === undefined) return ok(folderId);
+  if (folderId !== undefined) return fail("INVALID_INPUT", FOLDER_AMBIGUOUS_MESSAGE);
+  const resolved = resolveMemoryFolder(organizationId, folder);
+  return resolved.error ? resolved : ok(resolved.data.id);
 };
 
 export const findSimilarMemories = (
   organizationId: string,
   { slug, name, description }: MemoryWriteInput,
+  viewerId: string | null = null,
 ): SimilarMemoryView[] => {
   const query = `${name ?? slug.replaceAll("-", " ")} ${description ?? ""}`.match(SIMILAR_TOKEN)?.join(" ");
   if (!query) return [];
-  const hits = searchContext(organizationId, { query, kind: "memory", limit: SIMILAR_LIMIT + 1 });
+  const hits = searchContext(organizationId, { query, kind: "memory", limit: SIMILAR_LIMIT + 1 }, viewerId);
   return (hits.data ?? [])
     .filter((hit) => hit.slug !== slug)
     .slice(0, SIMILAR_LIMIT)
@@ -65,12 +112,16 @@ export const writeMemory = (
   organizationId: string,
   input: MemoryWriteInput,
   createdAt?: string,
+  viewerId: string | null = null,
 ): Result<MemoryWriteView> => {
-  const { slug, ...fields } = input;
-  const exists = memoryExists(organizationId, slug);
+  const { slug, folder: _folder, ...rest } = input;
+  const folderId = folderIdOf(organizationId, input);
+  if (folderId.error) return folderId;
+  const fields = { ...rest, folderId: folderId.data };
+  const exists = memoryExists(organizationId, slug, viewerId);
   if (exists.error) return exists;
-  if (exists.data) return updateMemory(organizationId, slug, fields);
-  const similar = findSimilarMemories(organizationId, input);
+  if (exists.data) return updateMemory(organizationId, slug, fields, viewerId);
+  const similar = findSimilarMemories(organizationId, input, viewerId);
   const created = createMemory(
     organizationId,
     {
@@ -80,32 +131,43 @@ export const writeMemory = (
       type: fields.type ?? "project",
       body: fields.body,
       pinned: false,
+      folderId: fields.folderId,
+      visibility: fields.visibility,
     },
     createdAt ? new Date(createdAt).toISOString() : null,
+    viewerId,
   );
   if (created.error || similar.length === 0) return created;
   return ok({ ...created.data, similar, hint: SIMILAR_HINT });
 };
 
-const importMemoryItem = (organizationId: string, item: RawMemoryImportItem): MemoryImportItemView => {
+const importMemoryItem = (
+  organizationId: string,
+  item: RawMemoryImportItem,
+  viewerId: string | null,
+): MemoryImportItemView => {
   const parsed = memoryImportItemSchema.safeParse(item);
   if (!parsed.success) {
     return { slug: item.slug, status: "failed", error: parsed.error.issues.map((issue) => issue.message).join("; ") };
   }
   const { createdAt, ...input } = parsed.data;
-  const existing = findMemory(organizationId, input.slug);
+  const existing = findMemory(organizationId, input.slug, viewerId);
   if (existing.data?.body === input.body) return { slug: input.slug, status: "skipped" };
   if (existing.error && existing.error.code !== "MEMORY_NOT_FOUND") {
     return { slug: input.slug, status: "failed", error: existing.error.message };
   }
-  const written = writeMemory(organizationId, input, createdAt);
+  const written = writeMemory(organizationId, input, createdAt, viewerId);
   if (written.error) return { slug: input.slug, status: "failed", error: written.error.message };
   const { similar } = written.data;
   return { slug: input.slug, status: existing.data ? "updated" : "created", ...(similar ? { similar } : {}) };
 };
 
-export const importMemoryItems = (organizationId: string, items: RawMemoryImportItem[]): MemoryImportView => {
-  const results = items.map((item) => importMemoryItem(organizationId, item));
+export const importMemoryItems = (
+  organizationId: string,
+  items: RawMemoryImportItem[],
+  viewerId: string | null = null,
+): MemoryImportView => {
+  const results = items.map((item) => importMemoryItem(organizationId, item, viewerId));
   const count = (status: MemoryImportItemView["status"]) => results.filter((item) => item.status === status).length;
   return {
     created: count("created"),
@@ -117,5 +179,8 @@ export const importMemoryItems = (organizationId: string, items: RawMemoryImport
   };
 };
 
-export const importMemories = (organizationId: string, { memories }: ImportMemoriesInput) =>
-  upsertMemories(organizationId, memories);
+export const importMemories = (
+  organizationId: string,
+  { memories }: ImportMemoriesInput,
+  viewerId: string | null = null,
+) => upsertMemories(organizationId, memories, viewerId);

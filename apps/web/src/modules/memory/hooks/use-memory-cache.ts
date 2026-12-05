@@ -9,6 +9,7 @@ export const useMemoryCache = () => {
     queryClient.setQueryData(memoryQuery(memory.slug).queryKey, memory);
     queryClient.invalidateQueries({ queryKey: ["memories", "list"] });
     queryClient.invalidateQueries({ queryKey: ["memories", "health"] });
+    queryClient.invalidateQueries({ queryKey: ["memories", "folders"] });
     queryClient.invalidateQueries({ queryKey: ["memories", "versions", memory.slug] });
   };
 };

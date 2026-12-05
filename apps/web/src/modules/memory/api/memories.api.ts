@@ -8,6 +8,7 @@ import type {
   MemoryView,
   Page,
   UpdateMemoryInput,
+  Visibility,
 } from "@runelay/shared";
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import { api } from "@/lib/api-client";
@@ -18,17 +19,21 @@ export interface MemoryListFilter {
   query: string;
   type?: MemoryType;
   pinned?: boolean;
+  visibility?: Visibility;
+  folder?: string;
 }
 
-export const memoriesQuery = ({ query, type, pinned }: MemoryListFilter) =>
+export const memoriesQuery = ({ query, type, pinned, visibility, folder }: MemoryListFilter) =>
   infiniteQueryOptions({
-    queryKey: ["memories", "list", { query, type, pinned }],
+    queryKey: ["memories", "list", { query, type, pinned, visibility, folder }],
     queryFn: ({ pageParam }) =>
       api.get<Page<MemoryListItemView>>(
         `/memories?${new URLSearchParams({
           ...(query ? { query } : {}),
           ...(type ? { type } : {}),
           ...(pinned ? { pinned: "true" } : {}),
+          ...(visibility ? { visibility } : {}),
+          ...(folder ? { folder } : {}),
           cursor: String(pageParam),
           limit: String(PAGE_SIZE),
         })}`,

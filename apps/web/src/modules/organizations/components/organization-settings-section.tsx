@@ -6,6 +6,7 @@ import { useT } from "@/lib/i18n";
 import { meQuery } from "@/modules/auth/api/session.api";
 import { SettingsRow } from "@/modules/settings/components/settings-row";
 import { SettingsSection } from "@/modules/settings/components/settings-section";
+import { useCan } from "@/modules/teams/hooks/use-can";
 import { DeleteOrganizationDialog } from "./delete-organization-dialog";
 import { OrganizationLogoField } from "./organization-logo-field";
 import { OrganizationNameField } from "./organization-name-field";
@@ -15,7 +16,7 @@ export function OrganizationSettingsSection() {
   const t = useT();
   const [deleting, setDeleting] = useState(false);
   const organization = me.organization;
-  const editable = organization.role !== "member";
+  const editable = useCan("organization.settings");
   const onlyOne = me.organizations.length < 2;
 
   return (

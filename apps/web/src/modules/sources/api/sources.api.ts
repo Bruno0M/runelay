@@ -1,4 +1,7 @@
 import type {
+  BulkSourceContextInput,
+  BulkSourceVisibilityInput,
+  BulkUpdateView,
   CreateSourceInput,
   ImportSourcesInput,
   ImportView,
@@ -61,3 +64,9 @@ export const startSourceOAuth = (name: string) =>
   api.post<OAuthStartView>(`/sources/${encodeURIComponent(name)}/oauth`);
 
 export const importSources = (input: ImportSourcesInput) => api.post<ImportView>("/sources/import", input);
+
+export const updateSourcesVisibility = (input: BulkSourceVisibilityInput) =>
+  api.patch<BulkUpdateView>("/sources/bulk/visibility", input);
+
+export const updateSourcesContext = (input: BulkSourceContextInput) =>
+  api.post<BulkUpdateView>("/sources/bulk/context", input);

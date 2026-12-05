@@ -6,6 +6,7 @@ import { useState } from "react";
 import { IconAction } from "@/components/ui/action/icon-action";
 import { formatDate } from "@/lib/format";
 import { useT } from "@/lib/i18n";
+import { useCan } from "@/modules/teams/hooks/use-can";
 import { DeleteMemoryButton } from "./delete-memory-button";
 import { MemoryEditor } from "./memory-editor";
 import { MemoryLinks } from "./memory-links";
@@ -20,6 +21,7 @@ export function MemoryDetail({ memory }: MemoryDetailProps) {
   const t = useT();
   const [revision, setRevision] = useState(0);
   const [showingVersions, setShowingVersions] = useState(false);
+  const canDelete = useCan("memories.delete");
 
   return (
     <div className="flex flex-col gap-4">
@@ -43,7 +45,7 @@ export function MemoryDetail({ memory }: MemoryDetailProps) {
           </p>
         </div>
         <IconAction icon={HistoryIcon} label={t("memory.detail.versions")} onClick={() => setShowingVersions(true)} />
-        <DeleteMemoryButton memory={memory} />
+        {canDelete && <DeleteMemoryButton memory={memory} />}
       </header>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_260px] lg:items-start">

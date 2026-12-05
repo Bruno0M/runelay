@@ -23,5 +23,5 @@ export const onboardingRoutes = new Hono<AppEnv>()
 export const toolsRoutes = new Hono<AppEnv>()
   .use(requireOrganization)
   .get("/", validate("query", toolSearchSchema), async (c) =>
-    respond(c, await searchTools(c.var.organizationId, c.req.valid("query"))),
+    respond(c, await searchTools(c.var.organizationId, c.req.valid("query"), c.var.viewerId)),
   );

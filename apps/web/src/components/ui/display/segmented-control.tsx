@@ -10,6 +10,7 @@ export interface SegmentedOption<T extends string> {
   label: string;
   icon?: IconSvgElement;
   leading?: ReactNode;
+  trailing?: ReactNode;
   ariaLabel?: string;
 }
 
@@ -85,6 +86,7 @@ export function SegmentedControl<T extends string>({
               {option.icon && <HugeiconsIcon icon={option.icon} size={15} strokeWidth={1.6} className="shrink-0" />}
               {option.leading}
               {option.label}
+              {option.trailing}
             </span>
           </button>
         );

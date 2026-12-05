@@ -9,8 +9,8 @@ import { validate } from "@/shared/validator";
 export const contextRoutes = new Hono<AppEnv>()
   .use(requireOrganization)
   .get("/search", validate("query", contextSearchSchema), (c) =>
-    respond(c, searchContext(c.var.organizationId, c.req.valid("query"))),
+    respond(c, searchContext(c.var.organizationId, c.req.valid("query"), c.var.viewerId)),
   )
   .get("/brief", validate("query", contextBriefSchema), (c) =>
-    respond(c, buildBrief(c.var.organizationId, c.req.valid("query").client)),
+    respond(c, buildBrief(c.var.organizationId, c.req.valid("query").client, c.var.viewerId)),
   );

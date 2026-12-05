@@ -1,11 +1,14 @@
 import type { SQLQueryBindings } from "bun:sqlite";
 import {
   attemptSync,
+  type BulkMemoryFolderInput,
   type CreateMemoryInput,
   fail,
   type ImportedMemoryInput,
   type ImportResultView,
   type ListMemoriesInput,
+  MEMORY_FOLDER_NONE,
+  type MemoryFolderView,
   type MemoryGraphEdgeView,
   type MemoryGraphView,
   type MemoryHealthView,
@@ -32,10 +35,12 @@ import type {
   StoredMemoryRow,
 } from "@/modules/memories/types/memory.types";
 import { parseLinks } from "@/modules/memories/utils/parse-links";
+import { FOLDER_LIST_SQL, folderScope } from "@/modules/memory-folders/constants/memory-folder.constants";
 import { SQL_NOW } from "@/shared/constants/sql.constants";
 import { toFtsQuery } from "@/shared/utils/fts-query";
 import { pageOf } from "@/shared/utils/page";
 import { isStoredNewer } from "@/shared/utils/stored-newer";
+import { ownerFor, visibleTo } from "@/shared/utils/visibility";
 
 const syncDerived = (organizationId: string, { slug, name, description, body }: MemoryContent) => {
   db.query("DELETE FROM memory_links WHERE organization_id = ? AND from_slug = ?").run(organizationId, slug);
@@ -60,21 +65,24 @@ const isSameMemory = (stored: StoredMemoryRow, memory: ImportedMemoryInput) =>
   stored.body === memory.body &&
   stored.pinned === (memory.pinned ? 1 : 0);
 
-const snapshotVersion = (organizationId: string, slug: string) =>
+const snapshotVersion = (organizationId: string, slug: string, viewerId: string | null) =>
   db
     .query(
       `INSERT INTO memory_versions (organization_id, slug, name, description, body)
-       SELECT organization_id, slug, name, description, body FROM memories WHERE organization_id = ? AND slug = ?`,
+       SELECT organization_id, slug, name, description, body FROM memories
+       WHERE organization_id = ? AND slug = ? AND ${visibleTo("memories")}`,
     )
-    .run(organizationId, slug);
+    .run(organizationId, slug, viewerId);
 
 export const listMemories = (
   organizationId: string,
-  { query, type, pinned, cursor, limit }: ListMemoriesInput,
+  { query, type, pinned, visibility, folder, cursor, limit }: ListMemoriesInput,
+  viewerId: string | null = null,
 ): Result<Page<MemoryListItemView>> => {
   const match = query ? toFtsQuery(query, "AND") : null;
-  const where = ["m.organization_id = ?"];
-  const params: SQLQueryBindings[] = [organizationId];
+  const where = ["m.organization_id = ?", visibleTo("m")];
+  const params: SQLQueryBindings[] = [organizationId, viewerId];
+  if (visibility) where.push(visibility === "shared" ? "m.owner_user_id IS NULL" : "m.owner_user_id IS NOT NULL");
   if (type) {
     where.push("m.type = ?");
     params.push(type);
@@ -82,6 +90,11 @@ export const listMemories = (
   if (pinned) {
     where.push("m.pinned = ?");
     params.push(pinned === "true" ? 1 : 0);
+  }
+  if (folder === MEMORY_FOLDER_NONE) where.push("m.folder_id IS NULL");
+  else if (folder) {
+    where.push(folderScope("m"));
+    params.push(folder, folder);
   }
   if (match) {
     where.push("memories_fts MATCH ?");
@@ -111,26 +124,33 @@ export const listMemories = (
   }, "STORAGE_FAILED");
 };
 
-export const findMemory = (organizationId: string, slug: string): Result<MemoryView> => {
+export const findMemory = (
+  organizationId: string,
+  slug: string,
+  viewerId: string | null = null,
+): Result<MemoryView> => {
   const row = attemptSync(
     () =>
       db
-        .query<MemoryDetailRow, [string, string]>(
+        .query<MemoryDetailRow, (string | null)[]>(
           `SELECT ${MEMORY_LIST_COLUMNS}, m.body, m.created_at AS createdAt,
              (SELECT json_group_array(to_slug) FROM (
                SELECT to_slug FROM memory_links WHERE organization_id = m.organization_id AND from_slug = m.slug
                ORDER BY to_slug)) AS links,
              (SELECT json_group_array(from_slug) FROM (
-               SELECT from_slug FROM memory_links WHERE organization_id = m.organization_id AND to_slug = m.slug
-               ORDER BY from_slug)) AS backlinks,
+               SELECT l.from_slug FROM memory_links l
+               JOIN memories f ON f.organization_id = l.organization_id AND f.slug = l.from_slug
+               WHERE l.organization_id = m.organization_id AND l.to_slug = m.slug AND ${visibleTo("f")}
+               ORDER BY l.from_slug)) AS backlinks,
              (SELECT json_group_array(to_slug) FROM (
                SELECT l.to_slug FROM memory_links l
                WHERE l.organization_id = m.organization_id AND l.from_slug = m.slug
-                 AND NOT EXISTS (SELECT 1 FROM memories t WHERE t.organization_id = l.organization_id AND t.slug = l.to_slug)
+                 AND NOT EXISTS (SELECT 1 FROM memories t
+                   WHERE t.organization_id = l.organization_id AND t.slug = l.to_slug AND ${visibleTo("t")})
                ORDER BY l.to_slug)) AS brokenLinks
-           FROM memories m WHERE m.organization_id = ? AND m.slug = ?`,
+           FROM memories m WHERE m.organization_id = ? AND m.slug = ? AND ${visibleTo("m")}`,
         )
-        .get(organizationId, slug),
+        .get(viewerId, viewerId, organizationId, slug, viewerId),
     "STORAGE_FAILED",
   );
   if (row.error) return row;
@@ -148,9 +168,12 @@ export const findMemory = (organizationId: string, slug: string): Result<MemoryV
   );
 };
 
-export const memoryExists = (organizationId: string, slug: string): Result<boolean> => {
+export const memoryExists = (organizationId: string, slug: string, viewerId: string | null = null): Result<boolean> => {
   const row = attemptSync(
-    () => db.query("SELECT 1 FROM memories WHERE organization_id = ? AND slug = ?").get(organizationId, slug),
+    () =>
+      db
+        .query(`SELECT 1 FROM memories WHERE organization_id = ? AND slug = ? AND ${visibleTo("memories")}`)
+        .get(organizationId, slug, viewerId),
     "STORAGE_FAILED",
   );
   return row.error ? row : ok(row.data !== null);
@@ -160,13 +183,15 @@ export const insertMemory = (
   organizationId: string,
   input: CreateMemoryInput,
   createdAt: string | null = null,
+  ownerId: string | null = null,
 ): Result<null> => {
   const written = attemptSync(
     db.transaction(() => {
       const inserted = db
         .query(
-          `INSERT INTO memories (organization_id, slug, name, description, type, body, pinned, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, ${SQL_NOW}))
+          `INSERT INTO memories (organization_id, slug, name, description, type, body, pinned, created_at,
+             owner_user_id, folder_id)
+           VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, ${SQL_NOW}), ?, ?)
            ON CONFLICT(organization_id, slug) DO NOTHING`,
         )
         .run(
@@ -178,6 +203,8 @@ export const insertMemory = (
           input.body,
           input.pinned ? 1 : 0,
           createdAt,
+          ownerId,
+          input.folderId ?? null,
         );
       if (!inserted.changes) return false;
       syncDerived(organizationId, input);
@@ -189,16 +216,24 @@ export const insertMemory = (
   return written.data ? ok(null) : fail("ALREADY_EXISTS", `Já existe uma memória "${input.slug}".`);
 };
 
-export const updateMemoryRow = (organizationId: string, slug: string, input: UpdateMemoryInput): Result<null> => {
+export const updateMemoryRow = (
+  organizationId: string,
+  slug: string,
+  input: UpdateMemoryInput,
+  viewerId: string | null = null,
+): Result<null> => {
+  const owner = ownerFor(input.visibility, viewerId);
   const written = attemptSync(
     db.transaction(() => {
-      snapshotVersion(organizationId, slug);
+      snapshotVersion(organizationId, slug, viewerId);
       const updated = db
         .query<MemoryContent, SQLQueryBindings[]>(
           `UPDATE memories SET
              name = COALESCE(?, name), description = COALESCE(?, description), type = COALESCE(?, type),
-             body = COALESCE(?, body), pinned = COALESCE(?, pinned), updated_at = ${SQL_NOW}
-           WHERE organization_id = ? AND slug = ?
+             body = COALESCE(?, body), pinned = COALESCE(?, pinned),
+             owner_user_id = CASE WHEN ? THEN ? ELSE owner_user_id END,
+             folder_id = CASE WHEN ? THEN ? ELSE folder_id END, updated_at = ${SQL_NOW}
+           WHERE organization_id = ? AND slug = ? AND ${visibleTo("memories")}
            RETURNING slug, name, description, body`,
         )
         .get(
@@ -207,8 +242,13 @@ export const updateMemoryRow = (organizationId: string, slug: string, input: Upd
           input.type ?? null,
           input.body ?? null,
           input.pinned === undefined ? null : input.pinned ? 1 : 0,
+          owner === undefined ? 0 : 1,
+          owner ?? null,
+          input.folderId === undefined ? 0 : 1,
+          input.folderId ?? null,
           organizationId,
           slug,
+          viewerId,
         );
       if (updated) syncDerived(organizationId, updated);
       return updated !== null;
@@ -219,10 +259,17 @@ export const updateMemoryRow = (organizationId: string, slug: string, input: Upd
   return written.data ? ok(null) : fail("MEMORY_NOT_FOUND", `Memória "${slug}" não encontrada.`);
 };
 
-export const deleteMemoryRow = (organizationId: string, slug: string): Result<null> => {
+export const deleteMemoryRow = (organizationId: string, slug: string, viewerId: string | null = null): Result<null> => {
   const deleted = attemptSync(
     db.transaction(() => {
-      const removed = db.query("DELETE FROM memories WHERE organization_id = ? AND slug = ?").run(organizationId, slug);
+      const removed = db
+        .query(`DELETE FROM memories WHERE organization_id = ? AND slug = ? AND ${visibleTo("memories")}`)
+        .run(organizationId, slug, viewerId);
+      if (!removed.changes) return 0;
+      db.query("DELETE FROM source_context WHERE organization_id = ? AND kind = 'memory' AND slug = ?").run(
+        organizationId,
+        slug,
+      );
       db.query("DELETE FROM memory_links WHERE organization_id = ? AND from_slug = ?").run(organizationId, slug);
       db.query("DELETE FROM memory_versions WHERE organization_id = ? AND slug = ?").run(organizationId, slug);
       db.query("DELETE FROM memories_fts WHERE organization_id = ? AND slug = ?").run(organizationId, slug);
@@ -234,76 +281,113 @@ export const deleteMemoryRow = (organizationId: string, slug: string): Result<nu
   return deleted.data ? ok(null) : fail("MEMORY_NOT_FOUND", `Memória "${slug}" não encontrada.`);
 };
 
-export const listVersions = (organizationId: string, slug: string): Result<MemoryVersionView[]> =>
+export const listVersions = (
+  organizationId: string,
+  slug: string,
+  viewerId: string | null = null,
+): Result<MemoryVersionView[]> =>
   attemptSync(
     () =>
       db
-        .query<MemoryVersionView, [string, string]>(
-          `SELECT id, name, description, body, created_at AS createdAt FROM memory_versions
-           WHERE organization_id = ? AND slug = ? ORDER BY id DESC`,
+        .query<MemoryVersionView, [string, string, string | null]>(
+          `SELECT v.id, v.name, v.description, v.body, v.created_at AS createdAt FROM memory_versions v
+           WHERE v.organization_id = ? AND v.slug = ?
+             AND EXISTS (SELECT 1 FROM memories m WHERE m.organization_id = v.organization_id AND m.slug = v.slug
+               AND ${visibleTo("m")})
+           ORDER BY v.id DESC`,
         )
-        .all(organizationId, slug),
+        .all(organizationId, slug, viewerId),
     "STORAGE_FAILED",
   );
 
-export const describeHealth = (organizationId: string, staleDays: number): Result<MemoryHealthView> =>
+export const describeHealth = (
+  organizationId: string,
+  staleDays: number,
+  viewerId: string | null = null,
+): Result<MemoryHealthView> =>
   attemptSync(() => {
     const stale = db
-      .query<MemoryRefView, [string, string]>(
+      .query<MemoryRefView, [string, string | null, string]>(
         `SELECT ${MEMORY_REF_COLUMNS} FROM memories m
-         WHERE m.organization_id = ? AND m.updated_at < strftime('%Y-%m-%dT%H:%M:%fZ', 'now', ?)
+         WHERE m.organization_id = ? AND ${visibleTo("m")}
+           AND m.updated_at < strftime('%Y-%m-%dT%H:%M:%fZ', 'now', ?)
          ORDER BY m.updated_at`,
       )
-      .all(organizationId, `-${staleDays} days`);
+      .all(organizationId, viewerId, `-${staleDays} days`);
     const brokenLinks = db
-      .query<{ from: string; to: string }, [string]>(
+      .query<{ from: string; to: string }, [string, string | null, string | null]>(
         `SELECT l.from_slug AS "from", l.to_slug AS "to" FROM memory_links l
-         WHERE l.organization_id = ?
-           AND NOT EXISTS (SELECT 1 FROM memories t WHERE t.organization_id = l.organization_id AND t.slug = l.to_slug)
+         JOIN memories f ON f.organization_id = l.organization_id AND f.slug = l.from_slug
+         WHERE l.organization_id = ? AND ${visibleTo("f")}
+           AND NOT EXISTS (SELECT 1 FROM memories t
+             WHERE t.organization_id = l.organization_id AND t.slug = l.to_slug AND ${visibleTo("t")})
          ORDER BY l.from_slug, l.to_slug`,
       )
-      .all(organizationId);
+      .all(organizationId, viewerId, viewerId);
     const isolated = db
-      .query<MemoryRefView, [string]>(
+      .query<MemoryRefView, [string, string | null]>(
         `SELECT ${MEMORY_REF_COLUMNS} FROM memories m
-         WHERE m.organization_id = ?
+         WHERE m.organization_id = ? AND ${visibleTo("m")}
            AND NOT EXISTS (SELECT 1 FROM memory_links l WHERE l.organization_id = m.organization_id AND l.from_slug = m.slug)
            AND NOT EXISTS (SELECT 1 FROM memory_links l WHERE l.organization_id = m.organization_id AND l.to_slug = m.slug)
          ORDER BY m.name`,
       )
-      .all(organizationId);
+      .all(organizationId, viewerId);
     const total =
       db
-        .query<{ total: number }, [string]>("SELECT COUNT(*) AS total FROM memories WHERE organization_id = ?")
-        .get(organizationId)?.total ?? 0;
+        .query<{ total: number }, [string, string | null]>(
+          `SELECT COUNT(*) AS total FROM memories WHERE organization_id = ? AND ${visibleTo("memories")}`,
+        )
+        .get(organizationId, viewerId)?.total ?? 0;
     return { staleDays, stale, brokenLinks, isolated, total };
   }, "STORAGE_FAILED");
 
-export const describeGraph = (organizationId: string): Result<MemoryGraphView> =>
+export const describeGraph = (organizationId: string, viewerId: string | null = null): Result<MemoryGraphView> =>
   attemptSync(() => {
     const nodes = db
-      .query<MemoryGraphNodeRow, [string, string]>(
+      .query<MemoryGraphNodeRow, (string | null)[]>(
         `WITH ${MEMORY_GRAPH_EDGES},
          ends AS (SELECT source AS slug FROM edges UNION ALL SELECT target FROM edges),
          degrees AS (SELECT slug, COUNT(*) AS degree FROM ends GROUP BY slug)
-         SELECT m.slug, m.name, m.type, m.pinned, COALESCE(d.degree, 0) AS degree
+         SELECT m.slug, m.name, m.type, m.pinned, m.folder_id AS folderId, COALESCE(d.degree, 0) AS degree
          FROM memories m LEFT JOIN degrees d ON d.slug = m.slug
-         WHERE m.organization_id = ? ORDER BY m.slug`,
+         WHERE m.organization_id = ? AND ${visibleTo("m")} ORDER BY m.slug`,
       )
-      .all(organizationId, organizationId);
+      .all(organizationId, viewerId, viewerId, organizationId, viewerId);
     const edges = db
-      .query<MemoryGraphEdgeView, [string]>(
+      .query<MemoryGraphEdgeView, (string | null)[]>(
         `WITH ${MEMORY_GRAPH_EDGES} SELECT source, target FROM edges ORDER BY source, target`,
       )
-      .all(organizationId);
-    return { nodes: nodes.map((node) => ({ ...node, pinned: node.pinned === 1 })), edges };
+      .all(organizationId, viewerId, viewerId);
+    const folders = db.query<MemoryFolderView, (string | null)[]>(FOLDER_LIST_SQL).all(viewerId, organizationId);
+    return { nodes: nodes.map((node) => ({ ...node, pinned: node.pinned === 1 })), edges, folders };
   }, "STORAGE_FAILED");
 
-export const upsertMemories = (organizationId: string, memories: ImportedMemoryInput[]): Result<ImportResultView> =>
+export const moveMemoriesToFolder = (
+  organizationId: string,
+  { slugs, folderId }: BulkMemoryFolderInput,
+  viewerId: string | null = null,
+): Result<number> =>
+  attemptSync(
+    () =>
+      db
+        .query(
+          `UPDATE memories SET folder_id = ?
+           WHERE organization_id = ? AND slug IN (SELECT value FROM json_each(?)) AND ${visibleTo("memories")}`,
+        )
+        .run(folderId, organizationId, JSON.stringify(slugs), viewerId).changes,
+    "STORAGE_FAILED",
+  );
+
+export const upsertMemories = (
+  organizationId: string,
+  memories: ImportedMemoryInput[],
+  viewerId: string | null = null,
+): Result<ImportResultView> =>
   attemptSync(
     db.transaction(() => {
       const stored = db.query<StoredMemoryRow, [string, string]>(
-        `SELECT name, description, type, body, pinned, updated_at AS updatedAt FROM memories
+        `SELECT name, description, type, body, pinned, updated_at AS updatedAt, owner_user_id AS ownerId FROM memories
          WHERE organization_id = ? AND slug = ?`,
       );
       const version = db.query(
@@ -321,6 +405,10 @@ export const upsertMemories = (organizationId: string, memories: ImportedMemoryI
       const unchanged: string[] = [];
       for (const memory of memories) {
         const current = stored.get(organizationId, memory.slug);
+        if (current?.ownerId && current.ownerId !== viewerId) {
+          skipped.push(memory.slug);
+          continue;
+        }
         if (current && isSameMemory(current, memory)) {
           unchanged.push(memory.slug);
           continue;

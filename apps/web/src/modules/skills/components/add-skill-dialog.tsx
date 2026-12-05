@@ -8,7 +8,7 @@ import {
   Upload04Icon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { SKILL_DOCUMENT_LIMIT, skillDocumentFilenameSchema } from "@runelay/shared";
+import { SKILL_DOCUMENT_LIMIT, skillDocumentFilenameSchema, type Visibility } from "@runelay/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { motion, useReducedMotion } from "motion/react";
@@ -25,7 +25,14 @@ import { DropdownMenuItem } from "@/components/ui/overlay/dropdown-menu-item";
 import { translateError, useT } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
-import { discoverGithubSkills, installGithubSkill, skillQuery, uploadSkill } from "@/modules/skills/api/skills.api";
+import {
+  discoverGithubSkills,
+  installGithubSkill,
+  skillQuery,
+  updateSkill,
+  uploadSkill,
+} from "@/modules/skills/api/skills.api";
+import { VisibilityControl } from "@/modules/teams/components/visibility-control";
 
 type SkillInstall = { file: File } | { repository: string; path: string };
 
@@ -42,6 +49,7 @@ export function AddSkillDialog() {
   const [picking, setPicking] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState(false);
+  const [visibility, setVisibility] = useState<Visibility>("shared");
 
   const discover = useMutation({
     mutationFn: discoverGithubSkills,
@@ -50,9 +58,14 @@ export function AddSkillDialog() {
 
   const install = useMutation({
     mutationFn: async (input: SkillInstall) => {
-      if ("repository" in input) return installGithubSkill(input.repository, input.path);
-      const content = new TextDecoder("utf-8", { fatal: true }).decode(await input.file.arrayBuffer());
-      return uploadSkill(input.file.name, content);
+      const skill =
+        "repository" in input
+          ? await installGithubSkill(input.repository, input.path)
+          : await uploadSkill(
+              input.file.name,
+              new TextDecoder("utf-8", { fatal: true }).decode(await input.file.arrayBuffer()),
+            );
+      return visibility === "private" ? updateSkill(skill.slug, { visibility }) : skill;
     },
     onSuccess: (skill) => {
       queryClient.setQueryData(skillQuery(skill.slug).queryKey, skill);
@@ -63,6 +76,7 @@ export function AddSkillDialog() {
       setSource("");
       setSelection("");
       setFile(null);
+      setVisibility("shared");
       discover.reset();
       navigate({ to: "/skills/$slug", params: { slug: skill.slug } });
     },
@@ -291,6 +305,10 @@ export function AddSkillDialog() {
             {translateError(install.error)}
           </p>
         )}
+        <div className="flex flex-col gap-1.5">
+          <span className="text-[13px] font-medium">{t("teams.visibility.label")}</span>
+          <VisibilityControl value={visibility} onChange={setVisibility} />
+        </div>
         {(mode === "file" ? file : selection) && (
           <div className="flex justify-end">
             <Button

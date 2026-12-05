@@ -35,10 +35,20 @@ export interface SourceRow extends Omit<Source, "config" | "oauth" | "enabled"> 
 }
 
 export interface SourceViewRow
-  extends Omit<SourceView, "config" | "enabled" | "google" | "oauthClientId" | "oauthClientScopes"> {
+  extends Omit<SourceView, "config" | "enabled" | "google" | "oauthClientId" | "oauthClientScopes" | "context"> {
   config: string;
   oauth: string;
   enabled: 0 | 1;
+  memories: string;
+  skills: string;
+}
+
+export interface SourceContextItemRow {
+  source: string;
+  kind: "memory" | "skill";
+  slug: string;
+  name: string;
+  description: string;
 }
 
 export interface SourceStatusUpdate {

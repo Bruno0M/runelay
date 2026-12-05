@@ -1,6 +1,9 @@
 import type { z } from "zod";
 import type { CatalogAuth } from "../catalog/catalog.types";
+import type { Visibility } from "../visibility/visibility.types";
 import type {
+  bulkSourceContextSchema,
+  bulkSourceVisibilitySchema,
   createSourceSchema,
   detectSourceAuthSchema,
   googleConfigSchema,
@@ -36,6 +39,17 @@ export type ImportedOAuthInput = z.infer<typeof importedOAuthSchema>;
 export type ListSourcesInput = z.infer<typeof listSourcesSchema>;
 export type SourceAuthKind = z.infer<typeof sourceAuthKindSchema>;
 export type DetectSourceAuthInput = z.infer<typeof detectSourceAuthSchema>;
+export type BulkSourceVisibilityInput = z.infer<typeof bulkSourceVisibilitySchema>;
+export type BulkSourceContextInput = z.infer<typeof bulkSourceContextSchema>;
+
+export interface SourceContextView {
+  memories: string[];
+  skills: string[];
+}
+
+export interface BulkUpdateView {
+  updated: number;
+}
 
 export interface SourceView {
   name: string;
@@ -51,6 +65,9 @@ export interface SourceView {
   tokenUrl: string | null;
   oauthClientId: string | null;
   oauthClientScopes: string[];
+  visibility: Visibility;
+  ownerId: string | null;
+  context: SourceContextView;
   google?: GoogleAccountView;
 }
 

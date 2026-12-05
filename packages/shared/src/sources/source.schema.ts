@@ -1,4 +1,7 @@
 import { z } from "zod";
+import { memorySlugSchema } from "../memories/memory.schema";
+import { skillSlugSchema } from "../skills/skill.schema";
+import { visibilitySchema } from "../visibility/visibility.schema";
 
 const RESERVED_SOURCE_NAMES = ["summary", "import", "reconnect"];
 
@@ -72,6 +75,7 @@ export const createSourceSchema = z.object({
   name: sourceNameSchema,
   config: sourceConfigSchema,
   oauthClient: oauthClientSchema.optional(),
+  visibility: visibilitySchema.optional(),
 });
 
 export const updateSourceSchema = z
@@ -80,14 +84,16 @@ export const updateSourceSchema = z
     config: sourceConfigSchema.optional(),
     enabled: z.boolean().optional(),
     oauthClient: oauthClientSchema.nullable().optional(),
+    visibility: visibilitySchema.optional(),
   })
   .refine(
     (body) =>
       body.name !== undefined ||
       body.config !== undefined ||
       body.enabled !== undefined ||
-      body.oauthClient !== undefined,
-    "Envie name, config, enabled ou oauthClient",
+      body.oauthClient !== undefined ||
+      body.visibility !== undefined,
+    "Envie name, config, enabled, oauthClient ou visibility",
   );
 
 export const importedOAuthSchema = z
@@ -103,7 +109,7 @@ export const importedOAuthSchema = z
   .refine((oauth) => Boolean(oauth.accessToken || oauth.refreshToken), "Envie accessToken ou refreshToken");
 
 export const importSourceSchema = createSourceSchema
-  .omit({ oauthClient: true })
+  .omit({ oauthClient: true, visibility: true })
   .extend({ oauth: importedOAuthSchema.optional() });
 
 export const sourceAuthKindSchema = z.enum(["oauth", "header", "none", "unknown"]);
@@ -116,3 +122,17 @@ export const importSourcesSchema = z.union([
   z.object({ sources: z.array(importSourceSchema) }),
   z.object({ config: z.string().min(1) }),
 ]);
+
+const bulkSourceNamesSchema = z.array(z.string().min(1)).min(1).max(200);
+
+export const bulkSourceVisibilitySchema = z.object({
+  names: bulkSourceNamesSchema,
+  visibility: visibilitySchema,
+});
+
+export const bulkSourceContextSchema = z.object({
+  names: bulkSourceNamesSchema,
+  memories: z.array(memorySlugSchema).max(200).default([]),
+  skills: z.array(skillSlugSchema).max(200).default([]),
+  mode: z.enum(["add", "replace", "remove"]).default("add"),
+});

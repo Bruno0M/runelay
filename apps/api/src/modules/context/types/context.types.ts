@@ -1,4 +1,4 @@
-import type { MemoryType } from "@runelay/shared";
+import type { MemoryFolderView, MemoryType } from "@runelay/shared";
 
 export interface PinnedMemoryRow {
   slug: string;
@@ -11,6 +11,7 @@ export interface MemoryIndexRow {
   name: string;
   description: string;
   type: MemoryType;
+  folderId: string | null;
 }
 
 export interface SkillIndexRow {
@@ -20,6 +21,7 @@ export interface SkillIndexRow {
 }
 
 export interface BriefSources {
+  folders: MemoryFolderView[];
   pinned: PinnedMemoryRow[];
   memories: MemoryIndexRow[];
   skills: SkillIndexRow[];

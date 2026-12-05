@@ -19,6 +19,8 @@ import {
   updateOrganizationRow,
 } from "@/modules/auth/repositories/membership.repository";
 import { disconnectSource } from "@/modules/connectors/services/connection.service";
+import { ORGANIZATION_SETTINGS_FORBIDDEN_MESSAGE } from "@/modules/organizations/constants/role.constants";
+import { ensurePermission, permissionsOf } from "@/modules/organizations/services/permission.service";
 import { listSources } from "@/modules/sources/repositories/source.repository";
 
 export { listMemberships as listOrganizations } from "@/modules/auth/repositories/membership.repository";
@@ -28,7 +30,13 @@ export const describeMe = (user: AuthUser, organizationId: string): Result<MeVie
   if (organizations.error) return organizations;
   const organization = organizations.data.find((candidate) => candidate.id === organizationId);
   if (!organization) return fail("FORBIDDEN");
-  return ok({ user, organization, organizations: organizations.data });
+  const permissions = permissionsOf(organizationId, user.id);
+  if (permissions.error) return permissions;
+  return ok({
+    user,
+    organization: { ...organization, permissions: permissions.data },
+    organizations: organizations.data,
+  });
 };
 
 export const createOrganization = async (
@@ -70,7 +78,14 @@ export const updateOrganization = (
 ): Result<OrganizationView> => {
   const membership = findMembership(userId, organizationId);
   if (membership.error) return membership;
-  if (!membership.data || membership.data.role === "member") return fail("FORBIDDEN");
+  if (!membership.data) return fail("FORBIDDEN");
+  const allowed = ensurePermission(
+    organizationId,
+    userId,
+    "organization.settings",
+    ORGANIZATION_SETTINGS_FORBIDDEN_MESSAGE,
+  );
+  if (allowed.error) return allowed;
   const updated = updateOrganizationRow(organizationId, input);
   if (updated.error) return updated;
   return ok({ ...membership.data, ...input });

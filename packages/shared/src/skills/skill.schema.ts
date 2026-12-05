@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { pushedAtSchema } from "../memories/memory.schema";
 import { paginationSchema } from "../pagination/pagination.schema";
+import { visibilitySchema } from "../visibility/visibility.schema";
 
 export const skillSlugSchema = z
   .string()
@@ -46,10 +47,11 @@ export const createSkillSchema = z.object({
   description: skillFields.description.default(""),
   enabled: skillFields.enabled.default(true),
   files: skillFields.files.default([]),
+  visibility: visibilitySchema.optional(),
 });
 
 export const updateSkillSchema = z
-  .object(skillFields)
+  .object({ ...skillFields, visibility: visibilitySchema })
   .partial()
   .refine((body) => Object.keys(body).length > 0, "Envie ao menos um campo");
 
@@ -59,6 +61,7 @@ export const listSkillsSchema = paginationSchema.extend({
     .enum(["true", "false"])
     .transform((value) => value === "true")
     .optional(),
+  visibility: visibilitySchema.optional(),
 });
 
 export const SKILL_EXPORT_LIMIT = 50;
@@ -78,6 +81,7 @@ export const skillWriteSchema = z.object({
   body: skillFields.body,
   name: skillFields.name.optional(),
   description: skillFields.description.optional(),
+  visibility: visibilitySchema.optional(),
 });
 
 export const githubSkillSourceSchema = z.object({ source: z.string().trim().min(1).max(500) });

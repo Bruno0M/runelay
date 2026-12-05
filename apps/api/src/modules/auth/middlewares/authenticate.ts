@@ -27,6 +27,7 @@ export const requireSession = createMiddleware<SessionEnv>(async (c, next) => {
   c.set("userId", session.user.id);
   c.set("sessionOrganizationId", organization.data);
   c.set("organizationId", organization.data);
+  c.set("viewerId", session.user.id);
   c.set("apiKeyId", null);
   c.set("authMethod", "session");
   c.set("role", findMembershipRole(session.user.id, organization.data).data ?? null);
@@ -43,6 +44,7 @@ export const requireOrganization = createMiddleware<AppEnv>(async (c, next) => {
     }
     c.set("organizationId", principal.organizationId);
     c.set("userId", null);
+    c.set("viewerId", principal.viewerId);
     c.set("apiKeyId", principal.apiKeyId);
     c.set("authMethod", "api_key");
     c.set("role", null);
@@ -65,6 +67,7 @@ export const requireOrganization = createMiddleware<AppEnv>(async (c, next) => {
   if (organization.error) return respondError(c, organization.error.code);
   c.set("organizationId", organization.data);
   c.set("userId", session.user.id);
+  c.set("viewerId", session.user.id);
   c.set("apiKeyId", null);
   c.set("authMethod", "session");
   c.set("role", findMembershipRole(session.user.id, organization.data).data ?? null);

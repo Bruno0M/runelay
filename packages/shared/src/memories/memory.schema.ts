@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { paginationSchema } from "../pagination/pagination.schema";
+import { visibilitySchema } from "../visibility/visibility.schema";
+import { MEMORY_BULK_LIMIT, memoryFolderIdSchema, memoryFolderNameSchema } from "./memory-folder.schema";
 
 export const memoryTypeSchema = z.enum(["user", "feedback", "project", "reference"]);
 
@@ -16,6 +18,7 @@ const memoryFields = {
   type: memoryTypeSchema,
   body: z.string().max(100_000),
   pinned: z.boolean(),
+  folderId: memoryFolderIdSchema.nullable(),
 };
 
 export const createMemorySchema = z.object({
@@ -23,10 +26,12 @@ export const createMemorySchema = z.object({
   slug: memorySlugSchema,
   description: memoryFields.description.default(""),
   pinned: memoryFields.pinned.default(false),
+  folderId: memoryFields.folderId.optional(),
+  visibility: visibilitySchema.optional(),
 });
 
 export const updateMemorySchema = z
-  .object(memoryFields)
+  .object({ ...memoryFields, visibility: visibilitySchema })
   .partial()
   .refine((body) => Object.keys(body).length > 0, "Envie ao menos um campo");
 
@@ -34,6 +39,13 @@ export const listMemoriesSchema = paginationSchema.extend({
   query: z.string().trim().max(200).optional(),
   type: memoryTypeSchema.optional(),
   pinned: z.enum(["true", "false"]).optional(),
+  visibility: visibilitySchema.optional(),
+  folder: memoryFolderIdSchema.optional(),
+});
+
+export const bulkMemoryFolderSchema = z.object({
+  slugs: z.array(memorySlugSchema).min(1).max(MEMORY_BULK_LIMIT),
+  folderId: memoryFolderIdSchema.nullable(),
 });
 
 export const pushedAtSchema = z.iso.datetime({ offset: true });
@@ -50,6 +62,9 @@ export const memoryWriteSchema = z.object({
   name: memoryFields.name.optional(),
   description: memoryFields.description.optional(),
   type: memoryTypeSchema.optional(),
+  visibility: visibilitySchema.optional(),
+  folderId: memoryFields.folderId.optional(),
+  folder: memoryFolderNameSchema.optional(),
 });
 
 export const MEMORY_IMPORT_TOOL_LIMIT = 200;
