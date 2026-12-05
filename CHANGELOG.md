@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Web
+
+- Memories can change visibility in bulk: select them, or a whole folder with Select all, and share them with the team or make them only yours.
+
 ## v1.1.1
 
 ### Security

@@ -1,6 +1,7 @@
 import {
   activityRangeSchema,
   bulkMemoryFolderSchema,
+  bulkMemoryVisibilitySchema,
   createMemorySchema,
   importMemoriesSchema,
   listMemoriesSchema,
@@ -18,6 +19,7 @@ import {
   listMemories,
   listMemoryVersions,
   moveMemories,
+  setMemoriesVisibility,
   updateMemory,
 } from "@/modules/memories/services/memory.service";
 import { requirePermission } from "@/modules/organizations/middlewares/require-permission";
@@ -43,6 +45,17 @@ export const memoriesRoutes = new Hono<AppEnv>()
   .get("/graph", (c) => respond(c, describeMemoryGraph(c.var.organizationId, c.var.viewerId)))
   .post("/bulk/folder", requirePermission("memories.write"), validate("json", bulkMemoryFolderSchema), (c) =>
     respond(c, moveMemories(c.var.organizationId, c.req.valid("json"), c.var.viewerId)),
+  )
+  .patch(
+    "/bulk/visibility",
+    requirePermission("memories.write"),
+    validate("json", bulkMemoryVisibilitySchema),
+    async (c) => {
+      const input = c.req.valid("json");
+      const allowed = await allowVisibility(input.visibility, c.var.viewerId);
+      if (allowed.error) return respond(c, allowed);
+      return respond(c, setMemoriesVisibility(c.var.organizationId, input, c.var.viewerId));
+    },
   )
   .post("/import", requirePermission("memories.write"), validate("json", importMemoriesSchema), (c) =>
     respond(c, importMemories(c.var.organizationId, c.req.valid("json"), c.var.viewerId)),
