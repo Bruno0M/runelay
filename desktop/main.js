@@ -222,7 +222,10 @@ const autostartEntry = () =>
     "",
   ].join("\n");
 
+const loginItemSupported = () => app.isPackaged || process.platform !== "darwin";
+
 const readOpenAtLogin = () => {
+  if (!loginItemSupported()) return false;
   try {
     if (process.platform === "linux") return existsSync(autostartPath());
     return app.getLoginItemSettings({ args: launchArgs() }).openAtLogin;
@@ -232,6 +235,7 @@ const readOpenAtLogin = () => {
 };
 
 const writeOpenAtLogin = (enabled) => {
+  if (!loginItemSupported()) throw new Error("login item needs the packaged app on macOS");
   if (process.platform !== "linux") return app.setLoginItemSettings({ openAtLogin: enabled, args: launchArgs() });
   const file = autostartPath();
   if (!enabled) return rmSync(file, { force: true });
@@ -876,7 +880,7 @@ const registerBridge = () => {
   );
   ipcMain.handle(
     "runelay:get-startup",
-    guard(() => ({ supported: Boolean(config), local: isLocalActive(), openAtLogin: readOpenAtLogin() })),
+    guard(() => ({ supported: Boolean(config) && loginItemSupported(), local: isLocalActive(), openAtLogin: readOpenAtLogin() })),
   );
   ipcMain.handle(
     "runelay:agent-key-status",
@@ -2046,7 +2050,10 @@ app.on("web-contents-created", (_event, contents) => {
 
 app.whenReady().then(async () => {
   denyPermissions(session.defaultSession);
-  if (!app.isPackaged && process.platform === "darwin") app.dock?.setIcon(devIcon());
+  if (!app.isPackaged && process.platform === "darwin") {
+    app.dock?.setIcon(devIcon());
+    app.setLoginItemSettings({ openAtLogin: false });
+  }
   Menu.setApplicationMenu(buildMenu());
   registerBridge();
   registerPanelBridge();
