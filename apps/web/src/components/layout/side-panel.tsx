@@ -3,6 +3,7 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { AnimatePresence, m } from "motion/react";
 import { IconAction } from "@/components/ui/action/icon-action";
 import { useT } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 import { meQuery } from "@/modules/auth/api/session.api";
 import { GettingStartedCard } from "@/modules/onboarding/components/getting-started-card";
 import { OrganizationSwitcher } from "@/modules/organizations/components/organization-switcher";
@@ -29,7 +30,12 @@ export function SidePanel({ scope, onCollapse, onNavigate }: SidePanelProps) {
         : [activeCategory, ...NAV_CATEGORIES];
 
   return (
-    <div className="flex h-full w-full flex-col gap-4 bg-panel px-2 py-3">
+    <div
+      className={cn(
+        "flex h-full w-full flex-col gap-4 bg-panel px-2 py-3",
+        scope === "desktop" && "mac-window:bg-background",
+      )}
+    >
       <div className="flex items-center gap-1">
         <OrganizationSwitcher me={me} />
         {onCollapse && (

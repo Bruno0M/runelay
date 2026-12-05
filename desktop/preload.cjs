@@ -11,6 +11,7 @@ const setupAgents = (onProgress) => {
 };
 
 contextBridge.exposeInMainWorld("runelayDesktop", {
+  platform: process.platform,
   listServers: () => ipcRenderer.invoke("runelay:list-servers"),
   addServer: (input) => ipcRenderer.invoke("runelay:add-server", input),
   switchServer: (id) => ipcRenderer.invoke("runelay:switch-server", id),

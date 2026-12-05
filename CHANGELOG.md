@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.1.3
+
+### Desktop
+
+- On macOS the title bar is gone: the window buttons sit on the app itself, over a top strip you can drag the window from.
+- The side panel and the page join into one surface below that strip, and only the page content scrolls.
+
+### Web
+
+- The sign-in art is drawn live instead of a video: sharp on any screen, and it follows the light and dark theme.
+
 ## v1.1.2
 
 ### Web

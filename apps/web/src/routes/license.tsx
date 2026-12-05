@@ -27,7 +27,12 @@ function LicensePage() {
   const key = new URLSearchParams(window.location.hash.slice(1)).get("key") ?? "";
   return (
     <main className="relative flex min-h-dvh items-center justify-center px-4 py-10">
-      <Button variant="ghost" size="sm" className="absolute top-4 left-4" onClick={() => setSigningOut(true)}>
+      <Button
+        variant="ghost"
+        size="sm"
+        className="absolute top-4 left-4 mac-window:top-11"
+        onClick={() => setSigningOut(true)}
+      >
         <HugeiconsIcon icon={Logout03Icon} />
         {t("layout.account.signOut")}
       </Button>

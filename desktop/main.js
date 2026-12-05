@@ -1227,6 +1227,7 @@ const createWindow = async (url) => {
     minWidth: 900,
     minHeight: 600,
     title: "runelay",
+    ...(process.platform === "darwin" && { titleBarStyle: "hiddenInset", trafficLightPosition: { x: 14, y: 14 } }),
     backgroundColor: "#0c0d0f",
     show: false,
     icon: windowIcon(),

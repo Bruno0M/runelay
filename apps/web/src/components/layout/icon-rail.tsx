@@ -25,8 +25,9 @@ export function IconRail({ user, collapsed, onExpand, onSearch }: IconRailProps)
   return (
     <nav
       aria-label={t("layout.shell.categories")}
-      className="sticky top-0 hidden h-dvh w-14 shrink-0 flex-col items-center gap-1 border-r border-border/60 bg-rail py-3 lg:flex"
+      className="sticky top-0 hidden h-dvh w-14 shrink-0 flex-col items-center gap-1 border-r border-border/60 bg-rail py-3 mac-window:border-r-0 mac-window:bg-panel lg:flex"
     >
+      <div aria-hidden className="hidden h-8 shrink-0 self-stretch [-webkit-app-region:drag] mac-window:block" />
       <RailLogo />
       <div className="mt-3 flex flex-col items-center gap-1.5">
         <RailButton icon={Search01Icon} label={t("layout.shell.searchShortcut")} onClick={onSearch} />
