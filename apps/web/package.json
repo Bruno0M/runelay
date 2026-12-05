@@ -14,25 +14,25 @@
     "@runelay/shared": "workspace:*",
     "@tanstack/react-query": "^5.108.4",
     "@tanstack/react-router": "^1.170.27",
-    "better-auth": "1.7.28",
+    "better-auth": "1.7.29",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "force-graph": "^1.52.0",
+    "force-graph": "^1.52.1",
     "motion": "^14.14.0",
     "radix-ui": "^1.6.7",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "slot-text": "0.3.4",
-    "tailwind-merge": "^3.7.1",
+    "tailwind-merge": "^3.7.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.3",
-    "@tanstack/router-plugin": "^1.168.30",
-    "@types/react": "^19.3.1",
+    "@tanstack/router-plugin": "^1.170.0",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.2.2",
     "@vitejs/plugin-react": "^6.0.5",
     "tailwindcss": "^4.3.3",
-    "vite": "^8.2.1"
+    "vite": "^8.4.0"
   }
 }
