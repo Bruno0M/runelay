@@ -37,10 +37,6 @@
         "zod": "^4.6.7",
       },
     },
-    "apps/oauth-broker": {
-      "name": "@runelay/oauth-broker",
-      "version": "1.1.0",
-    },
     "apps/web": {
       "name": "@runelay/web",
       "version": "1.1.0",
@@ -366,8 +362,6 @@
     "@runelay/api": ["@runelay/api@workspace:apps/api"],
 
     "@runelay/cli": ["@runelay/cli@workspace:apps/cli"],
-
-    "@runelay/oauth-broker": ["@runelay/oauth-broker@workspace:apps/oauth-broker"],
 
     "@runelay/shared": ["@runelay/shared@workspace:packages/shared"],
 

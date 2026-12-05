@@ -4,7 +4,6 @@ COPY package.json bun.lock tsconfig.base.json ./
 COPY apps/api/package.json apps/api/
 COPY apps/cli/package.json apps/cli/
 COPY apps/web/package.json apps/web/
-COPY apps/oauth-broker/package.json apps/oauth-broker/
 COPY packages/shared/package.json packages/shared/
 RUN bun install --frozen-lockfile
 COPY packages/shared packages/shared
