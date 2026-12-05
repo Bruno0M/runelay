@@ -2,6 +2,7 @@
 @import "tailwindcss";
 
 @custom-variant dark (&:is(.dark *));
+@custom-variant mac-window (&:is([data-mac-window] *));
 
 @theme inline {
   --color-background: var(--background);

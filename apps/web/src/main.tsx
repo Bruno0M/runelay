@@ -28,6 +28,8 @@ declare module "@tanstack/react-router" {
 
 startSound();
 
+if (window.runelayDesktop?.platform === "darwin") document.documentElement.dataset.macWindow = "";
+
 const root = document.getElementById("root");
 if (root) {
   await loadDictionary(getLocale());

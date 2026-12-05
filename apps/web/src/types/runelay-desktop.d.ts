@@ -79,6 +79,7 @@ export interface RunelayDesktopBridge {
   setupAgents?(onProgress: (event: DesktopSetupEvent) => void): Promise<DesktopSetupResult>;
   doctor?(): Promise<DesktopDoctorResult>;
   openPath?(path: string): Promise<{ error: string | null }>;
+  platform?: string;
 }
 
 declare global {
