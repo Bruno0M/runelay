@@ -2,6 +2,42 @@
 
 ## Unreleased
 
+## v1.1.0
+
+### Teams
+
+- Invite people with a link (optional label, 7-day expiry). A valid invite allows signup even when signup is closed.
+- Built-in roles (owner, admin, member) plus custom roles with grouped permissions. These permissions apply to the panel and to the agent gateway.
+- Sources, memories and skills can be shared with the team or kept private.
+- Bulk visibility changes, and bulk linking of memories and skills to connections.
+- Memory folders: colored folders, a folder filter, bulk move, and a `folder` filter for agents.
+- Team features require an active license. Members can no longer delete memories or skills by default.
+
+### Agents
+
+- The MCP gateway follows Code Mode. Agents get a single `execute` tool that chains searches, reads, writes and connector calls inside runelay, and only the final result returns to the agent. This means fewer round trips and fewer tokens.
+- Setup instructions now tell agents to call runelay through the `execute` tool.
+- Set `RUNELAY_ENABLE_EXECUTE=false` to keep the previous tools. They are now marked read-only where they only read, and `read_memory` accepts up to 10 slugs.
+
+### Desktop
+
+- Clicking the menu bar icon opens a quick panel:
+  - search or save a memory;
+  - today's agent calls and a 7-day trend;
+  - connected accounts and recent calls;
+  - an "Explore connectors" link;
+  - Copy URL.
+- Right click keeps the menu.
+- Server and CLI ship as one binary, and only English and Portuguese Chromium locales are bundled, which makes the app smaller.
+- The window opens as soon as the local server is ready.
+- Dependency updates patch the `tar`, `cross-spawn` and `glob` advisories.
+
+### Web
+
+- The initial JavaScript is smaller (501 KB → 230 KB): motion features load lazily, translations load per language, and route search parsing no longer pulls zod.
+- Hashed assets are served with an immutable cache.
+- The license page has a sign-out button.
+
 ## v1.0.2
 
 ### Connectors
