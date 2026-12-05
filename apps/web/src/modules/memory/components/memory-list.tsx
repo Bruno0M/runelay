@@ -72,30 +72,32 @@ export function MemoryList({ filter, selecting: selectingProp, onSelectingChange
 
   return (
     <FadeIn className={cn("-mx-3 flex flex-col transition-opacity duration-200", isPlaceholderData && "opacity-60")}>
-      {(selecting || !onSelectingChange) && <div className="flex min-h-9 items-center gap-3 px-3">
-        {selecting ? (
-          <>
-            <div className="flex min-w-0 flex-1 items-center gap-3">
-              <Checkbox
-                checked={allChosen ? true : chosen.length > 0 ? "indeterminate" : false}
-                onCheckedChange={(next) => setSelected(next ? memories.map((memory) => memory.slug) : [])}
-                label={t("teams.bulk.selectAll")}
-              />
-              <span className="truncate text-[13px] text-muted-foreground tabular-nums">
-                {chosen.length > 0 ? t.plural("teams.bulk.selected", chosen.length) : t("teams.bulk.selectAll")}
-              </span>
-            </div>
-            <Button variant="ghost" size="sm" onClick={stop}>
-              {t("common.actions.cancel")}
+      {(selecting || !onSelectingChange) && (
+        <div className="flex min-h-9 items-center gap-3 px-3">
+          {selecting ? (
+            <>
+              <div className="flex min-w-0 flex-1 items-center gap-3">
+                <Checkbox
+                  checked={allChosen ? true : chosen.length > 0 ? "indeterminate" : false}
+                  onCheckedChange={(next) => setSelected(next ? memories.map((memory) => memory.slug) : [])}
+                  label={t("teams.bulk.selectAll")}
+                />
+                <span className="truncate text-[13px] text-muted-foreground tabular-nums">
+                  {chosen.length > 0 ? t.plural("teams.bulk.selected", chosen.length) : t("teams.bulk.selectAll")}
+                </span>
+              </div>
+              <Button variant="ghost" size="sm" onClick={stop}>
+                {t("common.actions.cancel")}
+              </Button>
+            </>
+          ) : (
+            <Button variant="ghost" size="sm" className="ml-auto" onClick={() => setSelecting(true)}>
+              <HugeiconsIcon icon={CheckmarkSquare02Icon} strokeWidth={1.6} />
+              {t("teams.bulk.select")}
             </Button>
-          </>
-        ) : (
-          <Button variant="ghost" size="sm" className="ml-auto" onClick={() => setSelecting(true)}>
-            <HugeiconsIcon icon={CheckmarkSquare02Icon} strokeWidth={1.6} />
-            {t("teams.bulk.select")}
-          </Button>
-        )}
-      </div>}
+          )}
+        </div>
+      )}
       <ul className="flex flex-col">
         <AnimatePresence initial={false}>
           {memories.map((memory) => (
