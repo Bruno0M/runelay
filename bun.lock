@@ -12,7 +12,7 @@
     },
     "apps/api": {
       "name": "@runelay/api",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "dependencies": {
         "@better-auth/api-key": "1.7.29",
         "@hono/bun": "^1.0.1",
@@ -28,7 +28,7 @@
     },
     "apps/cli": {
       "name": "@runelay/cli",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "bin": {
         "runelay": "src/index.ts",
       },
@@ -39,7 +39,7 @@
     },
     "apps/web": {
       "name": "@runelay/web",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "dependencies": {
         "@hugeicons/core-free-icons": "^4.2.3",
         "@hugeicons/react": "^1.1.9",
@@ -70,7 +70,7 @@
     },
     "packages/shared": {
       "name": "@runelay/shared",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "dependencies": {
         "zod": "^4.6.7",
       },

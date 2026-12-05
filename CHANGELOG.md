@@ -2,6 +2,37 @@
 
 ## Unreleased
 
+## v1.1.1
+
+### Security
+
+- Sign-in and signup are rate limited per IP and per account, and repeated wrong passwords lock the account for a growing interval. Behind a reverse proxy, set `RUNELAY_TRUSTED_PROXY` (the number of proxies, or `cloudflare`) so each visitor is counted separately; without it every request shares the proxy's limit.
+- CLI keys expire after 90 days. Run `runelay login` again when one expires. Keys created for agents inherit the remaining lifetime of the key that created them.
+- An API key is shown once, when it is created. It can no longer be revealed later; create a new key if you lost it.
+- `runelay login` shows a code you type on the approval page, which also shows where the request came from.
+- Changing the address, credentials or name of a shared connection needs the permission to manage shared connections. Members keep editing their own private connections.
+- Secrets in connection headers, environment variables and query parameters are hidden in every listing, for people and for agents.
+- Removing a member also removes their private connections. Their pending invites stop working.
+- Invite links work once, and only while the person who created them can still invite.
+- The activity log no longer shows calls to other people's private memories, skills and connections.
+- Request bodies are limited to 1 MB (25 MB for imports), and the gateway limits requests per key, per person and per organization. Tune them with `RUNELAY_BODY_LIMIT_BYTES`, `RUNELAY_IMPORT_BODY_LIMIT_BYTES` and the `RUNELAY_*_RATE_LIMIT_PER_MINUTE` variables.
+- The data directory and database files are created readable only by their owner, and stored credentials are bound to the organization and connection they belong to.
+- Only instance admins can check for and install server updates.
+
+### Desktop
+
+- The app asks for confirmation, naming the organization, before it saves an agent key.
+- Updates install only when the download matches a signed checksum list.
+
+### Web
+
+- The sign-in page has a new look.
+
+### Maintenance
+
+- The OAuth broker moved out of this repository.
+- Dependency updates.
+
 ## v1.1.0
 
 ### Teams
