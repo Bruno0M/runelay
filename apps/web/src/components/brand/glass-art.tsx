@@ -1,5 +1,5 @@
-import { LogoMark } from "./logo-mark";
 import { GLASS_FRAGMENT } from "./glass-shader";
+import { LogoMark } from "./logo-mark";
 
 const LOOP_SECONDS = 6;
 
@@ -38,17 +38,22 @@ const compile = (gl: WebGLRenderingContext, type: number, source: string) => {
   return shader;
 };
 
-const startGlass = (canvas: HTMLCanvasElement) => {
-  const gl = canvas.getContext("webgl", { antialias: false });
-  if (!gl) return;
+const link = (gl: WebGLRenderingContext, vertex: WebGLShader, fragment: WebGLShader) => {
   const program = gl.createProgram();
-  const vertex = compile(gl, gl.VERTEX_SHADER, "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}");
-  const fragment = compile(gl, gl.FRAGMENT_SHADER, GLASS_FRAGMENT);
-  if (!vertex || !fragment) return;
   gl.attachShader(program, vertex);
   gl.attachShader(program, fragment);
   gl.linkProgram(program);
-  gl.useProgram(program);
+  gl.useProgram.call(gl, program);
+  return program;
+};
+
+const startGlass = (canvas: HTMLCanvasElement) => {
+  const gl = canvas.getContext("webgl", { antialias: false });
+  if (!gl) return;
+  const vertex = compile(gl, gl.VERTEX_SHADER, "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}");
+  const fragment = compile(gl, gl.FRAGMENT_SHADER, GLASS_FRAGMENT);
+  if (!vertex || !fragment) return;
+  const program = link(gl, vertex, fragment);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   const position = gl.getAttribLocation(program, "p");

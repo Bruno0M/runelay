@@ -4,8 +4,8 @@ import { useCallback, useState } from "react";
 import { UI_SPRING } from "@/components/ui/display/spring";
 import { Sheet } from "@/components/ui/overlay/sheet";
 import { useT } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
 import { readStorage, writeStorage } from "@/lib/storage";
+import { cn } from "@/lib/utils";
 import { meQuery } from "@/modules/auth/api/session.api";
 import { CommandDialog } from "@/modules/search/components/command-dialog";
 import { SetupCelebrationDialog } from "@/modules/setup/components/setup-celebration-dialog";
@@ -42,7 +42,10 @@ export function AppShell() {
   }, []);
 
   return (
-    <div ref={listenShortcut} className="flex min-h-dvh flex-col bg-panel lg:flex-row mac-window:lg:h-dvh mac-window:lg:overflow-hidden">
+    <div
+      ref={listenShortcut}
+      className="flex min-h-dvh flex-col bg-panel lg:flex-row mac-window:lg:h-dvh mac-window:lg:overflow-hidden"
+    >
       <IconRail
         user={me.user}
         collapsed={collapsed}
@@ -70,7 +73,10 @@ export function AppShell() {
         </div>
       </m.aside>
 
-      <div aria-hidden className="fixed inset-x-0 top-0 z-10 hidden h-9 [-webkit-app-region:drag] mac-window:lg:block" />
+      <div
+        aria-hidden
+        className="fixed inset-x-0 top-0 z-10 hidden h-9 [-webkit-app-region:drag] mac-window:lg:block"
+      />
 
       <MobileTopBar onMenu={() => setDrawerOpen(true)} onSearch={() => setSearching(true)} />
 
