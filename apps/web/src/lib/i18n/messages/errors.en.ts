@@ -9,6 +9,7 @@ export const errorMessages: MessagesShape<typeof ptBR> = {
     INVALID_INPUT: "Invalid data.",
     NOT_FOUND: "Route not found. The API lives at /v1.",
     API_KEY_NOT_FOUND: "API key not found.",
+    API_KEY_EXPIRING: "This key expires in less than a day. Run `runelay login` again.",
     SOURCE_NOT_FOUND: "Connection not found.",
     ORGANIZATION_REQUIRED: "Pick an organization to continue.",
     FORBIDDEN: "You don't have access to this organization.",

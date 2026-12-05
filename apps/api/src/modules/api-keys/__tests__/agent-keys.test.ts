@@ -115,7 +115,9 @@ test("an organization without members or a key without owner cannot issue keys",
   expect((await issueAgentApiKey("missing-org", "ghost", computerKeyId, "Cursor · ghost")).error?.code).toBe(
     "API_KEY_NOT_FOUND",
   );
-  expect((await issueAgentApiKey(account.organizationId, null, computerKeyId, "Cursor · ghost")).error?.code).toBe("FORBIDDEN");
+  expect((await issueAgentApiKey(account.organizationId, null, computerKeyId, "Cursor · ghost")).error?.code).toBe(
+    "FORBIDDEN",
+  );
 });
 
 test("a member's key issues agent keys owned by the member, never by the owner", async () => {
@@ -176,9 +178,9 @@ test("the service propagates lookup, owner and create failures", async () => {
   expect(owner.error?.code).toBe("STORAGE_FAILED");
   const rejected = spyOn(auth.api, "createApiKey").mockRejectedValueOnce(new Error("boom"));
   try {
-    expect((await issueAgentApiKey(account.organizationId, account.userId, computerKeyId, "OpenCode · laptop")).error?.code).toBe(
-      "STORAGE_FAILED",
-    );
+    expect(
+      (await issueAgentApiKey(account.organizationId, account.userId, computerKeyId, "OpenCode · laptop")).error?.code,
+    ).toBe("STORAGE_FAILED");
   } finally {
     rejected.mockRestore();
   }

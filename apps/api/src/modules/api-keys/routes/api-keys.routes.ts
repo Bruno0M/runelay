@@ -17,7 +17,11 @@ const agentKeyRoutes = new Hono<AppEnv>()
   .use(requireOrganization)
   .post("/", validate("json", createApiKeySchema), async (c) => {
     if (!c.var.apiKeyId) return respondError(c, "API_KEY_REQUIRED");
-    return respond(c, await issueAgentApiKey(c.var.organizationId, c.var.viewerId, c.var.apiKeyId, c.req.valid("json").name), 201);
+    return respond(
+      c,
+      await issueAgentApiKey(c.var.organizationId, c.var.viewerId, c.var.apiKeyId, c.req.valid("json").name),
+      201,
+    );
   })
   .post("/check", validate("json", checkAgentKeySchema), async (c) => {
     if (!c.var.apiKeyId) return respondError(c, "API_KEY_REQUIRED");

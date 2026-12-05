@@ -6,6 +6,7 @@ export const errorMessages = {
     INVALID_INPUT: "Dados inválidos.",
     NOT_FOUND: "Rota não encontrada. A API fica em /v1.",
     API_KEY_NOT_FOUND: "Chave de API não encontrada.",
+    API_KEY_EXPIRING: "Essa chave expira em menos de um dia. Rode `runelay login` de novo.",
     SOURCE_NOT_FOUND: "Conexão não encontrada.",
     ORGANIZATION_REQUIRED: "Escolha uma organização para continuar.",
     FORBIDDEN: "Você não tem acesso a esta organização.",

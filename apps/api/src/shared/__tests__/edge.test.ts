@@ -168,13 +168,17 @@ describe("rate limits", () => {
   test("ipv6 clients in the same /64 share one bucket", async () => {
     env.RUNELAY_AUTH_RATE_LIMIT_PER_MINUTE = 2;
     const prefix = uniqueIpv6Prefix();
-    expect((await signIn("ipv6-a@runelay.test", "wrong-password", { "x-forwarded-for": `${prefix}::1` })).status).toBe(401);
-    expect((await signIn("ipv6-b@runelay.test", "wrong-password", { "x-forwarded-for": `${prefix}:0:0:0:2` })).status).toBe(
+    expect((await signIn("ipv6-a@runelay.test", "wrong-password", { "x-forwarded-for": `${prefix}::1` })).status).toBe(
       401,
     );
+    expect(
+      (await signIn("ipv6-b@runelay.test", "wrong-password", { "x-forwarded-for": `${prefix}:0:0:0:2` })).status,
+    ).toBe(401);
     const blocked = await signIn("ipv6-c@runelay.test", "wrong-password", { "x-forwarded-for": `${prefix}:ffff::3` });
     expect(blocked.status).toBe(429);
-    const other = await signIn("ipv6-d@runelay.test", "wrong-password", { "x-forwarded-for": `${uniqueIpv6Prefix()}::1` });
+    const other = await signIn("ipv6-d@runelay.test", "wrong-password", {
+      "x-forwarded-for": `${uniqueIpv6Prefix()}::1`,
+    });
     expect(other.status).toBe(401);
   });
 
@@ -243,7 +247,11 @@ describe("login lockout", () => {
     expect(signedIn.status).toBe(415);
     expect(await signedIn.json()).toMatchObject({ code: "INVALID_INPUT" });
     expect(signedIn.headers.getSetCookie()).toHaveLength(0);
-    const signedUp = await formPost("/v1/auth/sign-up/email", { email: "form@runelay.test", password: PASSWORD, name: "x" });
+    const signedUp = await formPost("/v1/auth/sign-up/email", {
+      email: "form@runelay.test",
+      password: PASSWORD,
+      name: "x",
+    });
     expect(signedUp.status).toBe(415);
     const multipart = new FormData();
     multipart.set("email", user.email);

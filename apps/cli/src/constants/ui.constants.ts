@@ -18,6 +18,7 @@ export const ERROR_HINTS: Partial<Record<ErrorCode, ErrorHint>> = {
   UNAUTHORIZED: SIGN_IN_AGAIN,
   API_KEY_REQUIRED: SIGN_IN_AGAIN,
   API_KEY_NOT_FOUND: SIGN_IN_AGAIN,
+  API_KEY_EXPIRING: SIGN_IN_AGAIN,
   SESSION_REQUIRED: SIGN_IN_AGAIN,
   FORBIDDEN: { why: "This key isn't allowed to do that.", fix: "runelay login" },
   CLI_AUTH_NOT_FOUND: { why: "The sign-in code expired before it was approved.", fix: "runelay login" },
