@@ -1,4 +1,6 @@
 import type {
+  BulkMemoryVisibilityInput,
+  BulkUpdateView,
   CreateMemoryInput,
   MemoryGraphView,
   MemoryHealthView,
@@ -71,3 +73,6 @@ export const updateMemory = (slug: string, input: UpdateMemoryInput) =>
   api.patch<MemoryView>(`/memories/${encodeURIComponent(slug)}`, input);
 
 export const deleteMemory = (slug: string) => api.delete<null>(`/memories/${encodeURIComponent(slug)}`);
+
+export const updateMemoriesVisibility = (input: BulkMemoryVisibilityInput) =>
+  api.patch<BulkUpdateView>("/memories/bulk/visibility", input);
