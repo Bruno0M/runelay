@@ -1,5 +1,5 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { basename, join, relative } from "node:path";
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { basename, join, relative, sep } from "node:path";
 import {
   type ImportedMemoryInput,
   type ImportedSkillInput,
@@ -80,8 +80,8 @@ const collectFiles = (root: string, directory: string): SkillFileInput[] =>
   readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const path = join(directory, entry.name);
     if (SKIPPED_DIRECTORIES.has(entry.name) || entry.name.startsWith(".")) return [];
-    const stats = statSync(path, { throwIfNoEntry: false });
-    if (!stats) return [];
+    const stats = lstatSync(path, { throwIfNoEntry: false });
+    if (!stats || stats.isSymbolicLink()) return [];
     if (stats.isDirectory()) return collectFiles(root, path);
     const relativePath = relative(root, path);
     if (relativePath === SKILL_ENTRY_FILE || relativePath.length > LIMITS.filePath) return [];
@@ -89,12 +89,22 @@ const collectFiles = (root: string, directory: string): SkillFileInput[] =>
     return [{ path: relativePath, content: readFileSync(path, "utf8") }];
   });
 
+const isEntryInside = (root: string, entry: string) => {
+  if (lstatSync(entry).isSymbolicLink()) {
+    const realRoot = realpathSync(root);
+    const realEntry = realpathSync(entry);
+    if (!realEntry.startsWith(`${realRoot}${sep}`)) return false;
+  }
+  return statSync(entry).isFile();
+};
+
 export const readSkills = (directory: string): ImportedSkillInput[] => {
   if (!existsSync(directory)) return [];
   return readdirSync(directory).flatMap((name) => {
     const root = join(directory, name);
     const entry = join(root, SKILL_ENTRY_FILE);
     if (name.startsWith(".") || !existsSync(entry) || existsSync(join(root, SKILL_MARKER_FILE))) return [];
+    if (!isEntryInside(root, entry)) return [];
     const slug = skillSlugSchema.safeParse(toSlug(name));
     if (!slug.success) return [];
     const { meta, body } = splitFrontmatter(readFileSync(entry, "utf8"));

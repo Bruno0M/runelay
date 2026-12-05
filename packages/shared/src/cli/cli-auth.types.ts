@@ -24,9 +24,13 @@ export interface CliAuthRequestView {
   code: string;
   device: string;
   expiresAt: string;
+  ip: string | null;
+  userAgent: string | null;
+  createdAt: string;
 }
 
 export interface CliStatusView {
+  organizationId: string;
   organizationName: string;
   sources: number;
   memories: number;

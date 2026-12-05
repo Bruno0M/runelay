@@ -1,4 +1,4 @@
-import type { BuiltInRole, TeamPermission } from "@runelay/shared";
+import type { BuiltInRole } from "@runelay/shared";
 
 export const CUSTOM_ROLE_PREFIX = "role_";
 
@@ -9,17 +9,6 @@ export const BUILT_IN_ROLE_NAMES: Record<BuiltInRole, string> = {
 };
 
 export const UNRESTRICTED_ROLES: readonly BuiltInRole[] = ["owner", "admin"];
-
-export const LEGACY_API_KEY_PERMISSIONS: readonly TeamPermission[] = [
-  "connections.create",
-  "connections.edit",
-  "connections.context",
-  "memories.write",
-  "memories.delete",
-  "folders.manage",
-  "skills.write",
-  "skills.delete",
-];
 
 export const ROLE_FORBIDDEN_MESSAGE = "Seu cargo não tem permissão para isso.";
 

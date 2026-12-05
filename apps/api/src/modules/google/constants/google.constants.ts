@@ -82,7 +82,9 @@ export const DRIVE_READ_DEFAULT_BYTES = 5 * 1024 * 1024;
 
 export const DRIVE_READ_MAX_BYTES = 20 * 1024 * 1024;
 
-export const DRIVE_LINK_TTL_MS = 60 * 60 * 1000;
+export const DRIVE_LINK_TTL_MS = 10 * 60 * 1000;
+
+export const DRIVE_LINK_PURPOSE = "google-drive-link:v1";
 
 export const DRIVE_FILES_PATH = "/v1/google/files";
 

@@ -4,13 +4,12 @@ COPY package.json bun.lock tsconfig.base.json ./
 COPY apps/api/package.json apps/api/
 COPY apps/cli/package.json apps/cli/
 COPY apps/web/package.json apps/web/
-COPY apps/oauth-broker/package.json apps/oauth-broker/
 COPY packages/shared/package.json packages/shared/
 RUN bun install --frozen-lockfile
 COPY packages/shared packages/shared
 COPY apps/api apps/api
 COPY apps/web apps/web
-RUN bun run build && bun build --compile --minify apps/api/src/index.ts --outfile /out/runelay-server
+RUN bun run build && bun build --compile --minify apps/api/src/index.ts apps/api/src/modules/gateway/sandbox/sandbox.worker.ts --outfile /out/runelay-server
 
 FROM debian:bookworm-slim
 RUN groupadd --gid 1000 node && useradd --uid 1000 --gid node --no-create-home --shell /usr/sbin/nologin node

@@ -3,15 +3,16 @@ import type { ApiKeyView, AuditEventView, Page } from "@runelay/shared";
 import { db } from "@/db/connection";
 import {
   deleteApiKeyRow,
-  findApiKeySecret,
   findApiKeyView,
   listApiKeyViews,
-  saveApiKeySecret,
+  ownedKeyMatches,
+  saveApiKeyOwner,
 } from "@/modules/api-keys/repositories/api-key.repository";
 import { listKeyActivity, recordAuditEvent } from "@/modules/api-keys/repositories/audit.repository";
 import { createApiKey as createApiKeyService } from "@/modules/api-keys/services/api-key.service";
 import { auth } from "@/modules/auth/lib/better-auth";
 import { body, call, createApiKey, signUp, type TestAccount } from "../../../../test/helpers";
+import { joinTeam } from "../../../../test/team-helpers";
 
 let account: TestAccount;
 
@@ -19,15 +20,22 @@ beforeAll(async () => {
   account = await signUp("Chaves");
 });
 
-test("creates an api key and lists it as recoverable", async () => {
+test("creates an api key, shows the secret once and stores only its hash", async () => {
   const response = await call("/v1/api-keys", { method: "POST", cookie: account.cookie, json: { name: "primeira" } });
   expect(response.status).toBe(201);
   const created = (await body<ApiKeyView & { key: string }>(response)).data;
   expect(created.key.startsWith("rnl_")).toBe(true);
-  expect(created.recoverable).toBe(true);
   const list = await call("/v1/api-keys", { cookie: account.cookie });
   const keys = (await body<ApiKeyView[]>(list)).data;
-  expect(keys.find((key) => key.id === created.id)).toMatchObject({ name: "primeira", recoverable: true });
+  const listed = keys.find((key) => key.id === created.id);
+  expect(listed).toMatchObject({ name: "primeira", ownerId: account.userId, expiresAt: null });
+  expect(listed).not.toHaveProperty("key");
+  const stored = db.query<{ key: string }, [string]>("SELECT key FROM apikey WHERE id = ?").get(created.id);
+  expect(stored?.key).not.toBe(created.key);
+  const tables = db.query("SELECT name FROM sqlite_master WHERE name = 'api_key_secrets'").all();
+  expect(tables).toHaveLength(0);
+  const reveal = await call(`/v1/api-keys/${created.id}/secret`, { cookie: account.cookie });
+  expect(reveal.status).toBe(404);
 });
 
 test("rejects an empty key name", async () => {
@@ -36,36 +44,11 @@ test("rejects an empty key name", async () => {
   expect((await body(response)).error?.code).toBe("INVALID_INPUT");
 });
 
-test("reveals the secret of a key created through the vault", async () => {
-  const created = await createApiKey(account, "revelar");
-  const response = await call(`/v1/api-keys/${created.id}/secret`, { cookie: account.cookie });
-  expect((await body<{ key: string }>(response)).data.key).toBe(created.key);
-});
-
-test("keys created outside the vault are listed as not recoverable and cannot be revealed", async () => {
-  const legacy = await auth.api.createApiKey({
-    body: { name: "antiga", organizationId: account.organizationId, userId: account.userId },
-  });
-  const list = await body<ApiKeyView[]>(await call("/v1/api-keys", { cookie: account.cookie }));
-  expect(list.data.find((key) => key.id === legacy.id)?.recoverable).toBe(false);
-  const response = await call(`/v1/api-keys/${legacy.id}/secret`, { cookie: account.cookie });
-  expect(response.status).toBe(404);
-  expect((await body(response)).error?.code).toBe("API_KEY_NOT_FOUND");
-});
-
-test("a corrupted sealed secret fails with STORAGE_FAILED", async () => {
-  const created = await createApiKey(account, "corrompida");
-  db.query("UPDATE api_key_secrets SET sealed = ? WHERE key_id = ?").run("bm9wZQ==", created.id);
-  const response = await call(`/v1/api-keys/${created.id}/secret`, { cookie: account.cookie });
-  expect(response.status).toBe(500);
-  expect((await body(response)).error?.code).toBe("STORAGE_FAILED");
-});
-
-test("deletes a key and its secret, then reports it as missing", async () => {
+test("deletes a key and its owner row, then reports it as missing", async () => {
   const created = await createApiKey(account, "apagar");
   const deleted = await call(`/v1/api-keys/${created.id}`, { method: "DELETE", cookie: account.cookie });
   expect(deleted.status).toBe(200);
-  expect(db.query("SELECT 1 FROM api_key_secrets WHERE key_id = ?").get(created.id)).toBeNull();
+  expect(db.query("SELECT 1 FROM api_key_owners WHERE key_id = ?").get(created.id)).toBeNull();
   const again = await call(`/v1/api-keys/${created.id}`, { method: "DELETE", cookie: account.cookie });
   expect(again.status).toBe(404);
   expect((await body(again)).error?.code).toBe("API_KEY_NOT_FOUND");
@@ -74,7 +57,7 @@ test("deletes a key and its secret, then reports it as missing", async () => {
 test("keys of another organization are invisible", async () => {
   const other = await signUp("Outra Org");
   const created = await createApiKey(other, "alheia");
-  const response = await call(`/v1/api-keys/${created.id}/secret`, { cookie: account.cookie });
+  const response = await call(`/v1/api-keys/${created.id}/activity`, { cookie: account.cookie });
   expect(response.status).toBe(404);
   expect(findApiKeyView(account.organizationId, created.id).error?.code).toBe("API_KEY_NOT_FOUND");
 });
@@ -113,8 +96,8 @@ test("repositories report storage failures", async () => {
   try {
     expect(listApiKeyViews(account.organizationId).error?.code).toBe("STORAGE_FAILED");
     expect(findApiKeyView(account.organizationId, "x").error?.code).toBe("STORAGE_FAILED");
-    expect(saveApiKeySecret(account.organizationId, "x", "y").error?.code).toBe("STORAGE_FAILED");
-    expect(findApiKeySecret(account.organizationId, "x").error?.code).toBe("STORAGE_FAILED");
+    expect(saveApiKeyOwner(account.organizationId, "x", "y").error?.code).toBe("STORAGE_FAILED");
+    expect(ownedKeyMatches(account.organizationId, "u", "x", "h").error?.code).toBe("STORAGE_FAILED");
     expect(deleteApiKeyRow(account.organizationId, "x").error?.code).toBe("STORAGE_FAILED");
     expect(listKeyActivity(account.organizationId, "x", 0, 10).error?.code).toBe("STORAGE_FAILED");
     expect(
@@ -134,11 +117,25 @@ test("createApiKey service propagates failures", async () => {
   } finally {
     rejected.mockRestore();
   }
-  db.run("CREATE TEMP TRIGGER block_secret BEFORE INSERT ON api_key_secrets BEGIN SELECT RAISE(ABORT, 'blocked'); END");
+  db.run("CREATE TEMP TRIGGER block_owner BEFORE INSERT ON api_key_owners BEGIN SELECT RAISE(ABORT, 'blocked'); END");
   try {
-    const result = await createApiKeyService(account.organizationId, account.userId, "sem-cofre");
+    const result = await createApiKeyService(account.organizationId, account.userId, "sem-dono");
     expect(result.error?.code).toBe("STORAGE_FAILED");
+    const orphan = db
+      .query("SELECT 1 FROM apikey WHERE referenceId = ? AND name = ?")
+      .get(account.organizationId, "sem-dono");
+    expect(orphan).toBeNull();
   } finally {
-    db.run("DROP TRIGGER IF EXISTS temp.block_secret");
+    db.run("DROP TRIGGER IF EXISTS temp.block_owner");
   }
+});
+
+test("activity of another member's key needs apiKeys.manage", async () => {
+  const member = await joinTeam(account, "Curioso");
+  const ownerKey = await createApiKey(account, "do-dono");
+  const own = await createApiKey(member, "minha");
+  const denied = await call(`/v1/api-keys/${ownerKey.id}/activity`, { cookie: member.cookie });
+  expect(denied.status).toBe(403);
+  expect((await call(`/v1/api-keys/${own.id}/activity`, { cookie: member.cookie })).status).toBe(200);
+  expect((await call(`/v1/api-keys/${own.id}/activity`, { cookie: account.cookie })).status).toBe(200);
 });

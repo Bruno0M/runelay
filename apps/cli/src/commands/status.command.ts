@@ -3,6 +3,7 @@ import { countWarnings } from "@/commands/doctor.command";
 import { cliEnv } from "@/config/env";
 import { CONFIG_FILE } from "@/constants/cli.constants";
 import { maskKey, plural, relativeTime, shortPath } from "@/lib/format";
+import { terminalText } from "@/lib/sanitize";
 import { dim, glyphs, green, hyperlink, yellow } from "@/lib/terminal";
 import { printCard, startStep } from "@/lib/ui";
 import { buildAgentReports } from "@/services/agent-report.service";
@@ -32,7 +33,7 @@ export const statusCommand = async (): Promise<Result<null>> => {
     checks.find((check) => check.status === "warn" && check.fix)?.fix ??
     (connected < agents.length ? "runelay connect" : !lastPush ? "runelay push" : "runelay open");
   printCard({
-    title: organizationName,
+    title: terminalText(organizationName, 120),
     stats: [
       ["Server", hyperlink(url, url)],
       [

@@ -11,6 +11,13 @@ export interface OAuthState {
   broker?: OAuthBroker;
   google?: GoogleOAuthState;
   customClient?: OAuthClientInput;
+  login?: OAuthLoginState;
+}
+
+export interface OAuthLoginState {
+  nonce: string;
+  userId: string | null;
+  expiresAt: number;
 }
 
 export interface SourceKey {

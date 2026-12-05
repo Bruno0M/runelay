@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import type { OAuthStartView } from "@runelay/shared";
 import { createOAuthProvider } from "@/modules/oauth/providers/oauth-client.provider";
-import { encodeBrokerState } from "@/modules/oauth/utils/oauth-broker";
 import { findSource, findSourceView } from "@/modules/sources/repositories/source.repository";
 import { body, call, signUp, type TestAccount } from "../../../../../test/helpers";
 import { type FakeMcpServer, GOOD_CODE, startFakeMcp, withEnv } from "../../../../../test/sources-helpers";
@@ -46,6 +45,8 @@ afterAll(() => {
   openCimd.stop();
 });
 
+let relayedState = "";
+
 test("a refused redirect falls back to the client metadata document without registering again", async () => {
   const before = registrations(lockedCimd);
   const { data } = await start("vercel");
@@ -56,7 +57,9 @@ test("a refused redirect falls back to the client metadata document without regi
   expect(url.searchParams.get("redirect_uri")).toBe(RELAY_CALLBACK);
   expect(url.searchParams.get("code_challenge_method")).toBe("S256");
   expect(url.searchParams.get("code_challenge")).toBeTruthy();
-  expect(url.searchParams.get("state")).toBe(encodeBrokerState("vercel"));
+  const state = JSON.parse(Buffer.from(url.searchParams.get("state") ?? "", "base64url").toString());
+  expect(state.s).toMatch(/^vercel\./);
+  relayedState = state.s;
   expect(findSource(key("vercel")).data?.oauth.client).toEqual({
     client_id: CLIENT_METADATA_URL,
     issuer: lockedCimd.base,
@@ -64,7 +67,7 @@ test("a refused redirect falls back to the client metadata document without regi
 });
 
 test("the code is exchanged with the server as a public client using the relay redirect", async () => {
-  const response = await call(`/v1/oauth/callback?state=${encodeBrokerState("vercel")}&code=${GOOD_CODE}`, {
+  const response = await call(`/v1/oauth/callback?state=${relayedState}&code=${GOOD_CODE}`, {
     cookie: account.cookie,
   });
   expect(response.headers.get("location")).toBe("/connectors/vercel?oauth=done");
@@ -99,7 +102,7 @@ test("servers that accept the instance redirect keep dynamic registration even w
   const url = new URL(data.authorizationUrl ?? "");
   expect(url.searchParams.get("client_id")).toBe("fake-client");
   expect(url.searchParams.get("redirect_uri")).toBe(DIRECT_CALLBACK);
-  expect(url.searchParams.get("state")).toBe("linear");
+  expect(url.searchParams.get("state")).toMatch(/^linear\./);
   expect(createOAuthProvider(key("linear")).clientMetadataUrl).toBeUndefined();
 });
 

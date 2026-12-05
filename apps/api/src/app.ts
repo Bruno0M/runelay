@@ -1,6 +1,5 @@
 import { serveStatic } from "@hono/bun";
 import { Hono } from "hono";
-import { logger } from "hono/logger";
 import { env } from "@/config/env";
 import { activityRoutes, onboardingRoutes, toolsRoutes } from "@/modules/activity/routes/activity.routes";
 import { apiKeysRoutes } from "@/modules/api-keys/routes/api-keys.routes";
@@ -19,7 +18,13 @@ import { invitationsRoutes, membersRoutes, teamInvitationsRoutes } from "@/modul
 import { skillsRoutes } from "@/modules/skills/routes/skills.routes";
 import { sourcesRoutes } from "@/modules/sources/routes/sources.routes";
 import { systemRoutes } from "@/modules/system/routes/system.routes";
+import { AUTH_PATH_PREFIX, SIGN_IN_PATH } from "@/shared/constants/edge.constants";
 import { respondError } from "@/shared/http";
+import { accessLog } from "@/shared/middlewares/access-log";
+import { requestBodyLimit } from "@/shared/middlewares/body-limit";
+import { credentialJsonOnly, loginLockout } from "@/shared/middlewares/login-lockout";
+import { publicRateLimit } from "@/shared/middlewares/rate-limit";
+import { securityHeaders } from "@/shared/middlewares/security-headers";
 
 const v1 = new Hono()
   .route("/", authRoutes)
@@ -46,8 +51,13 @@ const v1 = new Hono()
   .route("/mcp", gatewayRoutes);
 
 export const app = new Hono()
-  .use(logger())
+  .use(accessLog)
+  .use(securityHeaders)
   .get("/health", (c) => c.text("ok"))
+  .use("/v1/*", publicRateLimit)
+  .use("/v1/*", requestBodyLimit)
+  .use(`${AUTH_PATH_PREFIX}*`, credentialJsonOnly)
+  .use(SIGN_IN_PATH, loginLockout)
   .route("/v1", v1)
   .all("/v1/*", (c) => respondError(c, "NOT_FOUND"))
   .use("/assets/*", async (c, next) => {
@@ -58,6 +68,9 @@ export const app = new Hono()
   .use("*", serveStatic({ root: env.WEB_DIST }))
   .get("*", serveStatic({ root: env.WEB_DIST, path: "index.html" }))
   .notFound((c) => respondError(c, "NOT_FOUND"))
-  .onError((error, c) => respondError(c, "INTERNAL", error.message));
+  .onError((error, c) => {
+    console.error(error);
+    return respondError(c, "INTERNAL");
+  });
 
 export type AppType = typeof app;

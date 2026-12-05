@@ -23,7 +23,7 @@ import type {
 } from "@/modules/sources/types/source.types";
 import { hashUrl } from "@/modules/sources/utils/url-hash";
 import { SQL_NOW } from "@/shared/constants/sql.constants";
-import { seal, unseal } from "@/shared/crypto";
+import { type SealContext, seal, unseal } from "@/shared/crypto";
 import { visibilityColumn, visibleTo } from "@/shared/utils/visibility";
 
 const COLUMNS =
@@ -45,10 +45,19 @@ const VIEW_SELECT = `SELECT s.name, s.config, s.oauth, s.status, s.error, s.tool
       ORDER BY sc.slug)) AS skills
   FROM sources s LEFT JOIN json_each(?) catalog ON catalog.key = s.url_hash`;
 
-const decryptView = ({ oauth: sealedOAuth, memories, skills, ...row }: SourceViewRow): Result<SourceView> => {
-  const config = unseal<SourceConfig>(row.config);
+const sealedAt = (organizationId: string, name: string, column: "config" | "oauth"): SealContext => ({
+  table: `sources.${column}`,
+  row: name,
+  organizationId,
+});
+
+const decryptView = (
+  organizationId: string,
+  { oauth: sealedOAuth, memories, skills, ...row }: SourceViewRow,
+): Result<SourceView> => {
+  const config = unseal<SourceConfig>(row.config, sealedAt(organizationId, row.name, "config"));
   if (config.error) return config;
-  const oauth = unseal<OAuthState>(sealedOAuth);
+  const oauth = unseal<OAuthState>(sealedOAuth, sealedAt(organizationId, row.name, "oauth"));
   if (oauth.error) return oauth;
   const view = {
     ...row,
@@ -72,9 +81,9 @@ const urlHashOf = (config: SourceConfig) => {
 };
 
 const decrypt = (row: SourceRow): Result<Source> => {
-  const config = unseal<SourceConfig>(row.config);
+  const config = unseal<SourceConfig>(row.config, sealedAt(row.organizationId, row.name, "config"));
   if (config.error) return config;
-  const oauth = unseal<OAuthState>(row.oauth);
+  const oauth = unseal<OAuthState>(row.oauth, sealedAt(row.organizationId, row.name, "oauth"));
   if (oauth.error) return oauth;
   return ok({ ...row, config: config.data, oauth: oauth.data, enabled: row.enabled === 1 });
 };
@@ -125,7 +134,7 @@ export const listSourceViews = (
   if (rows.error) return rows;
   const views: SourceView[] = [];
   for (const row of rows.data) {
-    const view = decryptView(row);
+    const view = decryptView(organizationId, row);
     if (view.error) return view;
     views.push(view.data);
   }
@@ -167,7 +176,7 @@ export const findSourceView = (
   );
   if (row.error) return row;
   if (!row.data) return fail("SOURCE_NOT_FOUND", `Conexão "${name}" não encontrada.`);
-  return decryptView(row.data);
+  return decryptView(organizationId, row.data);
 };
 
 export const findSource = ({ organizationId, name }: SourceKey): Result<Source> => {
@@ -230,7 +239,13 @@ export const insertSource = (organizationId: string, { name, config }: CreateSou
     () =>
       db
         .query(`${INSERT_SQL} ON CONFLICT(organization_id, name) DO NOTHING`)
-        .run(organizationId, name, seal(config), seal({}), urlHashOf(config)),
+        .run(
+          organizationId,
+          name,
+          seal(config, sealedAt(organizationId, name, "config")),
+          seal({}, sealedAt(organizationId, name, "oauth")),
+          urlHashOf(config),
+        ),
     "STORAGE_FAILED",
   );
   if (saved.error) return saved;
@@ -246,7 +261,13 @@ export const upsertSources = (organizationId: string, inputs: CreateSourceInput[
     db.transaction(() => {
       const statement = db.query(UPSERT_SQL);
       for (const { name, config } of inputs) {
-        statement.run(organizationId, name, seal(config), seal({}), urlHashOf(config));
+        statement.run(
+          organizationId,
+          name,
+          seal(config, sealedAt(organizationId, name, "config")),
+          seal({}, sealedAt(organizationId, name, "oauth")),
+          urlHashOf(config),
+        );
       }
     }),
   );
@@ -262,7 +283,11 @@ export const updateOAuth = (key: SourceKey, patch: Partial<OAuthState>): Result<
   return write(() =>
     db
       .query("UPDATE sources SET oauth = ? WHERE organization_id = ? AND name = ?")
-      .run(seal({ ...current.data.oauth, ...patch }), key.organizationId, key.name),
+      .run(
+        seal({ ...current.data.oauth, ...patch }, sealedAt(key.organizationId, key.name, "oauth")),
+        key.organizationId,
+        key.name,
+      ),
   );
 };
 
@@ -290,11 +315,27 @@ export const updateEnabled = ({ organizationId, name }: SourceKey, enabled: bool
       .run(enabled ? 1 : 0, organizationId, name),
   );
 
+const resealAs = (organizationId: string, name: string, nextName: string, column: "config" | "oauth", blob: string) => {
+  const value = unseal<unknown>(blob, sealedAt(organizationId, name, column));
+  if (value.error) throw new Error(value.error.message);
+  return seal(value.data, sealedAt(organizationId, nextName, column));
+};
+
 export const renameSource = ({ organizationId, name }: SourceKey, nextName: string) =>
   write(
     db.transaction(() => {
-      db.query(`UPDATE sources SET name = ?, updated_at = ${SQL_NOW} WHERE organization_id = ? AND name = ?`).run(
+      const sealed = db
+        .query<{ config: string; oauth: string }, [string, string]>(
+          "SELECT config, oauth FROM sources WHERE organization_id = ? AND name = ?",
+        )
+        .get(organizationId, name);
+      db.query(
+        `UPDATE sources SET name = ?, config = COALESCE(?, config), oauth = COALESCE(?, oauth), updated_at = ${SQL_NOW}
+         WHERE organization_id = ? AND name = ?`,
+      ).run(
         nextName,
+        sealed ? resealAs(organizationId, name, nextName, "config", sealed.config) : null,
+        sealed ? resealAs(organizationId, name, nextName, "oauth", sealed.oauth) : null,
         organizationId,
         name,
       );
@@ -330,7 +371,7 @@ export const rehashSourceUrls = (): Result<number> =>
     let changed = 0;
     db.transaction(() => {
       for (const row of rows) {
-        const config = unseal<SourceConfig>(row.config);
+        const config = unseal<SourceConfig>(row.config, sealedAt(row.organizationId, row.name, "config"));
         if (config.error) continue;
         const urlHash = urlHashOf(config.data);
         if (urlHash === row.urlHash) continue;

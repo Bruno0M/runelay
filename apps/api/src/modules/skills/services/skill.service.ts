@@ -14,10 +14,12 @@ import {
   findSkill,
   insertSkill,
   skillExists,
+  skillFileQuota,
   updateSkillRow,
   upsertSkillFile,
   upsertSkills,
 } from "@/modules/skills/repositories/skill.repository";
+import { importSizeQuota } from "@/shared/quota";
 import { allowPrivatize, ownerFor } from "@/shared/utils/visibility";
 
 export {
@@ -117,5 +119,14 @@ export const writeSkillFile = (
   return written.error ? written : findSkill(organizationId, slug, viewerId);
 };
 
-export const importSkills = (organizationId: string, { skills }: ImportSkillsInput, viewerId: string | null = null) =>
-  upsertSkills(organizationId, skills, viewerId);
+export const importSkills = (organizationId: string, { skills }: ImportSkillsInput, viewerId: string | null = null) => {
+  const size = importSizeQuota(skills.length);
+  if (size.error) return size;
+  const adding = skills.reduce((total, { files }) => total + files.length, 0);
+  const quota = skillFileQuota(
+    organizationId,
+    adding,
+    skills.map(({ slug }) => slug),
+  );
+  return quota.error ? quota : upsertSkills(organizationId, skills, viewerId);
+};

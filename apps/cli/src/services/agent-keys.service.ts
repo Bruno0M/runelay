@@ -1,6 +1,6 @@
 import { hostname } from "node:os";
 import type { AgentApiKeyView, Result } from "@runelay/shared";
-import { AGENT_KEY_NAME_MAX } from "@/constants/cli.constants";
+import { AGENT_KEY_NAME_MAX, API_KEY_PATTERN } from "@/constants/cli.constants";
 import { checkAgentKey, issueAgentKey } from "@/services/runelay-api.service";
 import type { Connection } from "@/types/config.types";
 
@@ -20,8 +20,12 @@ export const hostLabel = (name = hostname()) => name.replace(/\.local$/, "") || 
 export const agentKeyName = (agent: string, host = hostLabel()) =>
   `${agent} · ${host}`.slice(0, AGENT_KEY_NAME_MAX).trim();
 
-export const bearerKey = (authorization: unknown) =>
-  typeof authorization === "string" ? (authorization.match(/^Bearer\s+(\S+)$/)?.[1] ?? null) : null;
+export const isApiKey = (value: unknown): value is string => typeof value === "string" && API_KEY_PATTERN.test(value);
+
+export const bearerKey = (authorization: unknown) => {
+  const key = typeof authorization === "string" ? authorization.match(/^Bearer\s+(\S+)$/)?.[1] : undefined;
+  return isApiKey(key) ? key : null;
+};
 
 export const resolveAgentKey = async (
   connection: Connection,
@@ -33,7 +37,7 @@ export const resolveAgentKey = async (
   if (currentKey && currentKey !== connection.apiKey && (await works(keyName, currentKey)))
     return { apiKey: currentKey, keyName };
   const issued = await issue(keyName);
-  if (issued.error) return { apiKey: connection.apiKey, keyName: null };
+  if (issued.error || !isApiKey(issued.data.key)) return { apiKey: connection.apiKey, keyName: null };
   return { apiKey: issued.data.key, keyName: issued.data.name ?? keyName };
 };
 

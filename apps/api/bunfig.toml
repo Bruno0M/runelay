@@ -1,5 +1,5 @@
 [test]
 preload = ["./test/setup.ts"]
 coverageSkipTestFiles = true
-coveragePathIgnorePatterns = ["../../packages/**", "test/**", "src/index.ts", "src/scripts/**"]
+coveragePathIgnorePatterns = ["../../packages/**", "test/**", "src/index.ts", "src/scripts/**", "src/modules/gateway/sandbox/**"]
 coverageThreshold = { lines = 0.99, functions = 0.99 }

@@ -1,5 +1,5 @@
 import { beforeEach, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -254,4 +254,15 @@ test("report marks the new agents as supported and reads their entry", () => {
   expect(byId.kimi).toMatchObject({ detected: true, mcpSupported: true, mcpRegistered: false });
   expect(byId.mausbot).toMatchObject({ detected: true, mcpSupported: true, mcpRegistered: true });
   expect(byId.opencode).toMatchObject({ detected: false, mcpSupported: true, mcpRegistered: false });
+});
+
+test.skipIf(process.platform === "win32")("files that receive the key are private to the user", () => {
+  const target = targetOf("cursor");
+  const fresh = target.files[0] ?? "";
+  expect(registerMcpTarget(target, URL, AUTH).data).toEqual([fresh]);
+  expect(statSync(fresh).mode & 0o777).toBe(0o600);
+  write(fresh, "{}");
+  chmodSync(fresh, 0o644);
+  registerMcpTarget(target, URL, AUTH);
+  expect(statSync(fresh).mode & 0o777).toBe(0o600);
 });

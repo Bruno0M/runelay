@@ -102,7 +102,10 @@ test("installs a token connector with the token as a bearer header", async () =>
   });
   const { data } = await body<SourceView>(response);
   expect(response.status).toBe(201);
-  expect(data.config).toMatchObject({ kind: "mcp", headers: { Authorization: "Bearer buf_test" } });
+  expect(data.config).toMatchObject({ kind: "mcp", headers: { Authorization: "••••••" } });
+  expect(findSource({ organizationId: account.organizationId, name: "buffer" }).data?.config).toMatchObject({
+    headers: { Authorization: "Bearer buf_test" },
+  });
   expect(data).toMatchObject({ auth: "api_key", tokenUrl: "https://publish.buffer.com/settings/api" });
 });
 
@@ -137,10 +140,24 @@ test("a pasted GitHub token keeps working without the broker", async () => {
     cookie: account.cookie,
     json: { id: "github", token: "ghp_test" },
   });
-  expect((await body<SourceView>(response)).data.config).toMatchObject({
-    headers: { Authorization: "Bearer ghp_test" },
+  expect((await body<SourceView>(response)).data.config).toMatchObject({ headers: { Authorization: "••••••" } });
+  const stored = findSource({ organizationId: account.organizationId, name: "github" }).data;
+  expect(stored?.config).toMatchObject({ headers: { Authorization: "Bearer ghp_test" } });
+  expect(stored?.oauth.broker).toBeUndefined();
+});
+
+test("a broker item installs without the broker when the broker is disabled", async () => {
+  offline();
+  restores.push(withEnv("RUNELAY_OAUTH_BROKER_DISABLED", true));
+  const response = await call("/v1/catalog/install", {
+    method: "POST",
+    cookie: account.cookie,
+    json: { id: "github", name: "github_direct" },
   });
-  expect(findSource({ organizationId: account.organizationId, name: "github" }).data?.oauth.broker).toBeUndefined();
+  expect(response.status).toBe(201);
+  expect(
+    findSource({ organizationId: account.organizationId, name: "github_direct" }).data?.oauth.broker,
+  ).toBeUndefined();
 });
 
 test("Google is one catalog item per service: Agenda and Gmail are popular, the rest lead the work section", () => {

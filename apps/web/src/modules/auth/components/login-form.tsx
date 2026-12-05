@@ -114,7 +114,7 @@ export function LoginForm({
     >
       {header ?? (
         <div className="flex flex-col items-center gap-4 text-center">
-          <span className="flex size-14 items-center justify-center rounded-xl bg-app-icon shadow-lg">
+          <span className="flex size-14 items-center justify-center rounded-xl bg-app-icon shadow-lg md:hidden">
             <LogoMark className="size-8" entrance />
           </span>
           <div className="grid">

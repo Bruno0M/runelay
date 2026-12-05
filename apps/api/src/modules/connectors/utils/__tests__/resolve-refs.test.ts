@@ -34,3 +34,11 @@ describe("resolveRefs", () => {
     });
   });
 });
+
+test("stops a spec that expands $ref exponentially", () => {
+  const schemas: Record<string, unknown> = { L40: { type: "string" } };
+  for (let level = 39; level >= 0; level -= 1) {
+    schemas[`L${level}`] = { properties: { a: { $ref: `#/s/L${level + 1}` }, b: { $ref: `#/s/L${level + 1}` } } };
+  }
+  expect(() => resolveRefs({ $ref: "#/s/L0" }, { s: schemas })).toThrow("$ref");
+});

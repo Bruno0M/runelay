@@ -81,6 +81,7 @@ export const loadConnection = async (
           source,
           description: tool.description ?? "",
           inputSchema: tool.inputSchema,
+          readOnly: tool.annotations?.readOnlyHint === true,
           call: async (args) => {
             const called = await attempt(
               () => callUpstream({ name: tool.name, arguments: args }) as Promise<CallToolResult>,

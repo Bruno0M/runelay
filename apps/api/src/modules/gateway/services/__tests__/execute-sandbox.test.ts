@@ -1,7 +1,11 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { fail, ok } from "@runelay/shared";
-import { EXECUTE_LIMITS } from "@/modules/gateway/constants/sandbox.constants";
-import { runInSandbox } from "@/modules/gateway/sandbox/run-in-sandbox";
+import { EXECUTE_LIMITS, SANDBOX_MESSAGES } from "@/modules/gateway/constants/sandbox.constants";
+import { findWorker, runInSandbox } from "@/modules/gateway/sandbox/run-in-sandbox";
 import type { ToolNamespace } from "@/modules/gateway/types/gateway.types";
 import type { SandboxLimits } from "@/modules/gateway/types/sandbox.types";
 
@@ -250,5 +254,50 @@ describe("runInSandbox", () => {
     const startedAt = performance.now();
     for (let index = 0; index < runs; index++) await run("return await tools.github.get_user({});");
     console.info(`sandbox run: ${((performance.now() - startedAt) / runs).toFixed(2)}ms`);
+  });
+});
+
+describe("sandbox host", () => {
+  const bundle = (worker: string | null) => {
+    const root = mkdtempSync(join(tmpdir(), "runelay-bundle-"));
+    if (worker) {
+      mkdirSync(dirname(join(root, worker)), { recursive: true });
+      writeFileSync(join(root, worker), "");
+    }
+    return { root, entry: pathToFileURL(join(root, "runelay-server")).href };
+  };
+
+  test("formats the limit messages from the limits in use", () => {
+    expect(SANDBOX_MESSAGES.cpu(limits)).toBe("o código passou de 0.3s de processamento");
+    expect(SANDBOX_MESSAGES.wall(limits)).toBe("execute passou de 2s");
+    expect(SANDBOX_MESSAGES.memory({ ...limits, memoryBytes: 64 * 1024 * 1024 })).toBe(
+      "o código passou do limite de 64 MB de memória",
+    );
+  });
+
+  test("finds the worker beside the host, inside a compiled bundle, or reports it missing", () => {
+    expect(fileURLToPath(findWorker())).toEndWith(join("sandbox", "sandbox.worker.ts"));
+    for (const worker of [
+      "apps/api/src/modules/gateway/sandbox/sandbox.worker.js",
+      "modules/gateway/sandbox/sandbox.worker.js",
+    ]) {
+      const { root, entry } = bundle(worker);
+      expect(fileURLToPath(findWorker(entry))).toBe(join(root, worker));
+    }
+    expect(() => findWorker(bundle(null).entry)).toThrow(SANDBOX_MESSAGES.workerMissing);
+  });
+
+  test("the host gives up on a worker that does not answer in time", async () => {
+    const timer = spyOn(globalThis, "setTimeout").mockImplementation(((callback: () => void) => {
+      queueMicrotask(callback);
+      return 0;
+    }) as unknown as typeof setTimeout);
+    try {
+      const result = await run("return 1;");
+      expect(result.error?.message).toBe(SANDBOX_MESSAGES.wall(limits));
+    } finally {
+      timer.mockRestore();
+    }
+    expect((await run("return 2;")).data?.result).toBe(2);
   });
 });

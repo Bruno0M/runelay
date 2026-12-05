@@ -2,11 +2,18 @@ import type { MessagesShape } from "@/lib/i18n/define-messages";
 import type { cliMessages as ptBR } from "./i18n.pt-BR";
 
 export const cliMessages: MessagesShape<typeof ptBR> = {
-  openLink: "Open the link that runelay login printed in the terminal.",
   authorize: {
     title: "Allow this computer",
     requestFrom: "Request from",
-    checkCode: "Make sure it matches the code in the terminal",
+    typeCode: "Type the code that runelay login shows in your terminal.",
+    codeLabel: "Code from the terminal",
+    continue: "Continue",
+    code: "Code",
+    ip: "Requested from IP",
+    app: "App",
+    requestedAt: "Requested at",
+    unknown: "Unknown",
+    warning: "Only authorize if you just ran runelay login yourself on this computer.",
     scope: "This computer will be able to use your accounts, memories and skills.",
     approve: "Authorize",
     cancel: "Cancel",

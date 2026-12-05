@@ -43,7 +43,7 @@ describe("private skills", () => {
     for (const [auth, deleteStatus] of [
       [{ cookie: teammate.cookie }, 403],
       [{ bearer: teammateKey }, 403],
-      [{ bearer: legacyKey }, 404],
+      [{ bearer: legacyKey }, 403],
     ] as const) {
       expect(await slugs(auth)).toEqual(["team-flow"]);
       expect((await call("/v1/skills/owner-flow", auth)).status).toBe(404);

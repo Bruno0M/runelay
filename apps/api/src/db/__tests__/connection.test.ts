@@ -1,6 +1,6 @@
 import { Database } from "bun:sqlite";
 import { afterEach, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { env } from "@/config/env";
@@ -23,6 +23,32 @@ test("refuses a database that still uses the schema without organizations", asyn
   old.close();
   env.RUNELAY_DATA = dir;
   expect(loadConnection("legacy-schema")).rejects.toThrow(dir);
+});
+
+test("creates the database private to the owner with secure delete on", async () => {
+  const dir = join(freshDir(), "nested");
+  env.RUNELAY_DATA = dir;
+  const module = await loadConnection("private-file");
+  module.db.run("CREATE TABLE marker (id INTEGER)");
+  expect(statSync(dir).mode & 0o777).toBe(0o700);
+  expect(statSync(join(dir, DATABASE_FILE)).mode & 0o777).toBe(0o600);
+  expect(statSync(join(dir, `${DATABASE_FILE}-wal`)).mode & 0o777).toBe(0o600);
+  const pragma = module.db.query<{ secure_delete: number }, []>("PRAGMA secure_delete").get();
+  expect(pragma?.secure_delete).toBe(1);
+  module.db.close();
+});
+
+test("tightens the permissions of an existing database", async () => {
+  const dir = freshDir();
+  const existing = new Database(join(dir, DATABASE_FILE), { create: true });
+  existing.run("PRAGMA journal_mode = WAL");
+  existing.run("CREATE TABLE marker (id INTEGER)");
+  chmodSync(join(dir, DATABASE_FILE), 0o644);
+  env.RUNELAY_DATA = dir;
+  const module = await loadConnection("tighten-existing");
+  expect(statSync(join(dir, DATABASE_FILE)).mode & 0o777).toBe(0o600);
+  module.db.close();
+  existing.close();
 });
 
 test("renames the legacy database file and its wal sidecar", async () => {

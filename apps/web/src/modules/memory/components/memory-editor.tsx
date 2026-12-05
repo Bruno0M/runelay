@@ -11,6 +11,7 @@ import { toast } from "@/lib/toast";
 import { updateMemory } from "@/modules/memory/api/memories.api";
 import { MEMORY_TYPE_OPTIONS } from "@/modules/memory/constants/memory.constants";
 import { useMemoryCache } from "@/modules/memory/hooks/use-memory-cache";
+import { useCan } from "@/modules/teams/hooks/use-can";
 import { MemoryFolderRow } from "./memory-folder-row";
 import { MemoryPinSwitch } from "./memory-pin-switch";
 import { MemoryVisibilityRow } from "./memory-visibility-row";
@@ -22,6 +23,7 @@ interface MemoryEditorProps {
 export function MemoryEditor({ memory }: MemoryEditorProps) {
   const t = useT();
   const storeMemory = useMemoryCache();
+  const canPin = useCan("memories.pin");
   const [draft, setDraft] = useState({
     name: memory.name,
     description: memory.description,
@@ -76,7 +78,7 @@ export function MemoryEditor({ memory }: MemoryEditorProps) {
           onChange={(event) => setDraft({ ...draft, description: event.target.value })}
         />
       </Field>
-      <MemoryPinSwitch memory={memory} />
+      {canPin && <MemoryPinSwitch memory={memory} />}
       <MemoryFolderRow memory={memory} />
       <MemoryVisibilityRow memory={memory} />
       <Field label={t("memory.fields.body")} error={issueFor("body")}>

@@ -60,7 +60,12 @@ export const listLiveTools = async (
   return ok(enabled.flatMap((source) => live.get(liveKey(source))?.tools ?? []));
 };
 
+const disabledSource = (name: string) => fail("TOOL_NOT_FOUND", `A conexão "${name}" está desativada.`);
+
 export const listSourceTools = async (key: SourceKey): Promise<Result<Tool[]>> => {
+  const source = findSource(key);
+  if (source.error) return source;
+  if (!source.data.enabled) return disabledSource(key.name);
   const current = live.get(liveKey(key));
   if (current) return ok(current.tools);
   const connected = await connectSource(key);

@@ -1,17 +1,18 @@
 import { createMiddleware } from "hono/factory";
-import { env } from "@/config/env";
 import { recordAuditEvent } from "@/modules/api-keys/repositories/audit.repository";
 import { MCP_PATH } from "@/modules/auth/constants/auth.constants";
 import { findMembershipRole } from "@/modules/auth/repositories/membership.repository";
 import { activeOrganizationOf, hasBearer, principalFromApiKey, sessionOf } from "@/modules/auth/services/auth.service";
-import { consumeRateLimit } from "@/modules/auth/services/rate-limit.service";
 import { respondError } from "@/shared/http";
+import { limitPrincipal } from "@/shared/middlewares/rate-limit";
 import type { AccountEnv, AppEnv, SessionEnv } from "@/shared/types/app.types";
 import { clientIp } from "@/shared/utils/client-ip";
 
 export const requireAccount = createMiddleware<AccountEnv>(async (c, next) => {
   const session = hasBearer(c.req.raw.headers) ? null : await sessionOf(c.req.raw.headers);
   if (!session) return respondError(c, "SESSION_REQUIRED");
+  const limited = limitPrincipal(c, `user:${session.user.id}`, null);
+  if (limited) return limited;
   c.set("user", session.user);
   c.set("userId", session.user.id);
   c.set("sessionOrganizationId", session.organizationId);
@@ -23,6 +24,8 @@ export const requireSession = createMiddleware<SessionEnv>(async (c, next) => {
   if (!session) return respondError(c, "SESSION_REQUIRED");
   const organization = activeOrganizationOf(session.user.id, session.organizationId);
   if (organization.error) return respondError(c, organization.error.code);
+  const limited = limitPrincipal(c, `user:${session.user.id}`, organization.data);
+  if (limited) return limited;
   c.set("user", session.user);
   c.set("userId", session.user.id);
   c.set("sessionOrganizationId", organization.data);
@@ -37,11 +40,12 @@ export const requireSession = createMiddleware<SessionEnv>(async (c, next) => {
 export const requireOrganization = createMiddleware<AppEnv>(async (c, next) => {
   const principal = hasBearer(c.req.raw.headers) ? await principalFromApiKey(c.req.raw.headers) : null;
   if (principal) {
-    const limit = consumeRateLimit(principal.apiKeyId ?? principal.organizationId, env.RUNELAY_RATE_LIMIT_PER_MINUTE);
-    if (!limit.allowed) {
-      c.header("retry-after", String(limit.retryAfter));
-      return respondError(c, "RATE_LIMITED");
-    }
+    const limited = limitPrincipal(
+      c,
+      `key:${principal.apiKeyId ?? principal.organizationId}`,
+      principal.organizationId,
+    );
+    if (limited) return limited;
     c.set("organizationId", principal.organizationId);
     c.set("userId", null);
     c.set("viewerId", principal.viewerId);
@@ -56,7 +60,7 @@ export const requireOrganization = createMiddleware<AppEnv>(async (c, next) => {
         method: c.req.method,
         path: c.req.path,
         status: c.res.status,
-        ip: clientIp(c.req.raw.headers),
+        ip: clientIp(c),
       });
     }
     return;
@@ -65,6 +69,8 @@ export const requireOrganization = createMiddleware<AppEnv>(async (c, next) => {
   if (!session) return respondError(c, "UNAUTHORIZED");
   const organization = activeOrganizationOf(session.user.id, session.organizationId);
   if (organization.error) return respondError(c, organization.error.code);
+  const limited = limitPrincipal(c, `user:${session.user.id}`, organization.data);
+  if (limited) return limited;
   c.set("organizationId", organization.data);
   c.set("userId", session.user.id);
   c.set("viewerId", session.user.id);

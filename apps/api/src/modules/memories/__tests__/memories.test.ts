@@ -330,7 +330,7 @@ describe("push freshness", () => {
       { ...memory, pinned: true },
     ];
     for (const variant of variants) {
-      expect(upsertMemories(org, [{ ...variant, updatedAt: "2000-01-01T00:00:00Z" }]).data).toEqual({
+      expect(upsertMemories(org, [{ ...variant, updatedAt: "2000-01-01T00:00:00Z" }], null, true).data).toEqual({
         imported: 0,
         written: 0,
         skipped: ["same-note"],

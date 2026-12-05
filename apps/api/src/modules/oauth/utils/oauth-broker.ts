@@ -11,6 +11,8 @@ import {
 import type { BrokerState, OAuthBroker, OAuthBrokerProvider } from "@/modules/oauth/types/oauth.types";
 import { guardedFetch } from "@/modules/sources/utils/guarded-fetch";
 
+export const brokerEnabled = () => !env.RUNELAY_OAUTH_BROKER_DISABLED;
+
 export const brokerCallbackUrl = (provider: OAuthBrokerProvider) =>
   `${env.RUNELAY_OAUTH_BROKER_URL}/${provider}/callback`;
 

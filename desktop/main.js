@@ -30,8 +30,9 @@ import {
   shell,
   Tray,
 } from "electron";
+import { canStoreKey, createConfirmGate, keyApproval, readKeyStatus } from "./agent-key.js";
 import { createSkillSync, skillDirectories } from "./skills-sync.js";
-import { findUpdate } from "./update.js";
+import { fetchExpectedHash, findUpdate, sha256File } from "./update.js";
 
 const PREFERRED_PORT = 4312;
 const PORT_ATTEMPTS = 20;
@@ -51,6 +52,7 @@ const MAX_LICENSE_LENGTH = 4000;
 const PROTOCOL = "runelay";
 const LICENSE_PAGE_PATH = "/license";
 const CLI_TIMEOUT_MS = 10 * 60 * 1000;
+const CONFIRM_COOLDOWN_MS = 60_000;
 const SHELL_PATH_TIMEOUT_MS = 5_000;
 const PLAIN_HTTP_HOSTS = new Set(["localhost", "127.0.0.1"]);
 const LOCAL_SERVER = Object.freeze({ id: "local", name: "Este computador", kind: "local" });
@@ -91,6 +93,9 @@ const NOTE_NAME_LENGTH = 60;
 const NOTE_ATTEMPTS = 4;
 const RESERVED_SOURCES = new Set(["skills", "memories", "runelay"]);
 const SIMPLE_ICONS_URL = "https://cdn.simpleicons.org";
+const EXTERNAL_PROTOCOLS = new Set(["https:", "http:", "mailto:"]);
+const WEB_PROTOCOLS = new Set(["https:", "http:"]);
+const ALLOWED_PERMISSIONS = new Set(["clipboard-sanitized-write"]);
 
 const ERRORS = {
   invalidUrl: "Endereço inválido. Use algo como https://runelay.exemplo.com.",
@@ -107,6 +112,10 @@ const ERRORS = {
   missingKey: "Este computador ainda não tem uma chave para este servidor.",
   invalidKey: "Essa chave não vale neste servidor.",
   cliFailed: "Não consegui conferir os agentes deste computador.",
+  cancelled: "Cancelado.",
+  busy: "Já tem um pedido igual esperando resposta.",
+  cooldown: "Pedido cancelado há pouco. Espere um minuto e tente de novo.",
+  localOnly: "Isso só pode ser feito na tela do runelay deste computador. Troque para Este computador no menu Servidor.",
 };
 
 let server = null;
@@ -264,7 +273,34 @@ const defaultName = (url) => new URL(url).hostname.slice(0, MAX_NAME_LENGTH);
 
 const readId = (value) => (typeof value === "string" && value.length > 0 && value.length <= MAX_ID_LENGTH ? value : null);
 
-const readApiKey = (entry) => (typeof entry?.apiKey === "string" && entry.apiKey.length > 0 ? { apiKey: entry.apiKey } : {});
+const encryptionAvailable = () => {
+  try {
+    if (!safeStorage.isEncryptionAvailable()) return false;
+    return process.platform !== "linux" || safeStorage.getSelectedStorageBackend() !== "basic_text";
+  } catch {
+    return false;
+  }
+};
+
+const plaintextAllowed = () => readPrefs().allowPlaintextSecrets === true;
+
+const unsealKey = (sealed) => {
+  try {
+    return safeStorage.decryptString(Buffer.from(sealed, "base64"));
+  } catch {
+    return null;
+  }
+};
+
+const sealKey = (apiKey) => {
+  if (encryptionAvailable()) return { apiKeySealed: safeStorage.encryptString(apiKey).toString("base64") };
+  return plaintextAllowed() ? { apiKey } : {};
+};
+
+const readApiKey = (entry) => {
+  const apiKey = typeof entry?.apiKeySealed === "string" ? unsealKey(entry.apiKeySealed) : entry?.apiKey;
+  return typeof apiKey === "string" && apiKey.length > 0 ? { apiKey } : {};
+};
 
 const readRemote = (entry) => {
   if (!entry || entry.kind !== "remote" || !readId(entry.id) || entry.id === LOCAL_SERVER.id) return null;
@@ -305,9 +341,25 @@ const migrateConfig = (stored) => {
   return buildConfig(stored.servers.map(readRemote).filter(Boolean), stored.active, { ...options, local });
 };
 
+const persistedConfig = (next) => ({
+  ...next,
+  servers: next.servers.map(({ apiKey, apiKeySealed: _sealed, ...entry }) => ({ ...entry, ...(apiKey ? sealKey(apiKey) : {}) })),
+});
+
+const stripSecrets = (entry) => {
+  if (!entry || typeof entry !== "object") return entry;
+  const { apiKey: _key, apiKeySealed: _sealed, ...rest } = entry;
+  return rest;
+};
+
+const withoutSecrets = (value) => (Array.isArray(value?.servers) ? { ...value, servers: value.servers.map(stripSecrets) } : value);
+
+const hasPlainKey = (stored) => Array.isArray(stored?.servers) && stored.servers.some((entry) => typeof entry?.apiKey === "string");
+
 const writeConfig = (next) => {
   mkdirSync(app.getPath("userData"), { recursive: true });
-  writeFileSync(configPath(), JSON.stringify(next, null, 2), { mode: 0o600 });
+  writeFileSync(configPath(), JSON.stringify(persistedConfig(next), null, 2), { mode: 0o600 });
+  chmodSync(configPath(), 0o600);
 };
 
 const readConfig = () => {
@@ -318,7 +370,8 @@ const readConfig = () => {
     return null;
   }
   const next = migrateConfig(stored);
-  if (next && JSON.stringify(next) !== JSON.stringify(stored)) writeConfig(next);
+  const changed = next && JSON.stringify(withoutSecrets(next)) !== JSON.stringify(withoutSecrets(stored));
+  if (next && (changed || (hasPlainKey(stored) && encryptionAvailable()))) writeConfig(next);
   return next;
 };
 
@@ -379,31 +432,22 @@ const activeUrl = () => {
   return active.kind === "local" ? localOrigin : active.url;
 };
 
-const checkApiKey = async (url, apiKey) => {
-  try {
-    const response = await fetch(`${url}/v1/cli/status`, {
-      headers: { authorization: `Bearer ${apiKey}` },
-      signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
-    });
-    if (response.ok) return "valid";
-    return response.status === 401 || response.status === 403 ? "invalid" : "unreachable";
-  } catch {
-    return "unreachable";
-  }
-};
+const keyStatus = (url, apiKey) => readKeyStatus(url, apiKey, { timeoutMs: PROBE_TIMEOUT_MS });
 
 const agentConnection = async () => {
   const connection = skillConnection();
   if (!connection) return null;
-  return (await checkApiKey(connection.url, connection.apiKey)) === "invalid" ? null : connection;
+  return (await keyStatus(connection.url, connection.apiKey)).status === "invalid" ? null : connection;
 };
 
-const storeApiKey = (apiKey) => {
+const storeApiKey = (apiKey, approval) => {
+  if (!canStoreKey(approval)) return false;
   saveConfig({
     ...config,
     servers: config.servers.map((entry) => (entry.id === config.active ? { ...entry, apiKey } : entry)),
   });
   startSkillSync();
+  return true;
 };
 
 const cliInvocation = () => {
@@ -511,11 +555,11 @@ const runDoctorReport = async (connection) => {
   return { error: null, agents: report.agents, checks: report.checks };
 };
 
-let agentSetup = null;
+const agentKeyGate = createConfirmGate({ cooldownMs: CONFIRM_COOLDOWN_MS });
 
-const setupAgents = async (emit) => {
-  const connection = await agentConnection();
-  if (!connection) return { error: ERRORS.missingKey, code: "missing_key" };
+const setupGate = createConfirmGate({ cooldownMs: CONFIRM_COOLDOWN_MS });
+
+const setupAgents = async (emit, connection) => {
   const step = (id, status, message = null) => emit({ type: "step", step: id, status, message });
 
   step("detect", "running");
@@ -605,13 +649,70 @@ const resolveChoice = async (input) => {
 const isFromWindow = (event, target) =>
   Boolean(target && !target.isDestroyed() && event.sender === target.webContents && event.senderFrame && !event.senderFrame.parent);
 
-const isFromMainWindow = (event) => {
-  if (!config || !isFromWindow(event, window)) return false;
+const senderOrigin = (event) => {
   try {
-    return new URL(event.senderFrame.url).origin === activeOrigin;
+    return new URL(event.senderFrame.url).origin;
   } catch {
-    return false;
+    return null;
   }
+};
+
+const isFromMainWindow = (event) => Boolean(config) && isFromWindow(event, window) && senderOrigin(event) === activeOrigin;
+
+const isFromLocalUi = (event) => isFromMainWindow(event) && isLocalActive() && senderOrigin(event) === localOrigin;
+
+const hostOf = (url) => {
+  try {
+    return new URL(url).host;
+  } catch {
+    return String(url);
+  }
+};
+
+const confirmAction = async ({ message, detail, confirmLabel }) => {
+  const { response } = await messageBox({
+    type: "warning",
+    buttons: ["Cancelar", confirmLabel],
+    defaultId: 0,
+    cancelId: 0,
+    noLink: true,
+    message,
+    detail,
+  });
+  return response === 1;
+};
+
+const organizationText = (organization) =>
+  organization?.name ? `a organização "${organization.name}"` : "uma organização sem nome";
+
+const confirmSetup = (organization) => {
+  const target = organizationText(organization);
+  if (isLocalActive())
+    return confirmAction({
+      message: "Conectar os agentes deste computador ao runelay?",
+      detail: `O runelay vai importar as contas, memórias e skills dos seus agentes para ${target} no servidor deste computador e apontar os agentes para ele.`,
+      confirmLabel: "Conectar",
+    });
+  const host = hostOf(activeUrl());
+  return confirmAction({
+    message: `Enviar as credenciais dos seus agentes para ${target} em ${host}?`,
+    detail: `O runelay vai enviar para ${target} em ${host} os tokens de login (OAuth) do Codex, Claude Code e Grok, as suas memórias, skills e instruções, e apontar os agentes deste computador para essa organização. Quem administra essa organização passa a ver esses dados. Só continue se essa é a sua organização e você confia em ${host}.`,
+    confirmLabel: "Enviar",
+  });
+};
+
+const confirmAgentKey = (organization, changed) => {
+  const target = organizationText(organization);
+  const host = hostOf(activeUrl());
+  return confirmAction({
+    message: changed
+      ? `Trocar a organização deste computador para ${target} em ${host}?`
+      : `Usar a chave de ${target} em ${host} neste computador?`,
+    detail: changed
+      ? `A chave salva hoje é de outra organização. Se continuar, a sincronização de skills e os próximos envios dos seus agentes passam a ir para ${target}. Só continue se foi você que pediu essa troca.`
+      : `A sincronização de skills e os próximos envios dos seus agentes vão para ${target}. Só continue se essa é a sua organização.`,
+    confirmLabel: changed ? "Trocar organização" : "Usar chave",
+  });
 };
 
 const stopServer = () =>
@@ -699,6 +800,12 @@ const guard = (handler) => (event, ...args) => {
   return handler(...args);
 };
 
+const localGuard = (handler) => (event, ...args) => {
+  if (!isFromMainWindow(event)) throw new Error("forbidden");
+  if (!isFromLocalUi(event)) return { error: ERRORS.localOnly };
+  return handler(...args);
+};
+
 const registerBridge = () => {
   ipcMain.handle(
     "runelay:list-servers",
@@ -709,13 +816,19 @@ const registerBridge = () => {
   );
   ipcMain.handle(
     "runelay:add-server",
-    guard(async (input) => {
+    localGuard(async (input) => {
       if (!hasOnlyKeys(input, ["name", "url"])) return { error: ERRORS.invalidRequest, id: null };
       const name = input.name === undefined ? undefined : readName(input.name);
       if (name === null) return { error: ERRORS.invalidName, id: null };
       const result = await resolveRemoteUrl(input.url);
       if (result.error) return { error: result.error, id: null };
       if (findByUrl(result.url)) return { error: ERRORS.duplicate, id: null };
+      const approved = await confirmAction({
+        message: `Adicionar o servidor ${hostOf(result.url)}?`,
+        detail: `Endereço completo: ${result.url}. Só adicione servidores em que você confia: quem controla o servidor vê o que os seus agentes enviam para ele.`,
+        confirmLabel: "Adicionar",
+      });
+      if (!approved) return { error: ERRORS.cancelled, id: null };
       const remote = { id: randomUUID(), name: name ?? defaultName(result.url), kind: "remote", url: result.url };
       saveConfig({ ...config, servers: [...config.servers, remote] });
       return { error: null, id: remote.id };
@@ -723,15 +836,26 @@ const registerBridge = () => {
   );
   ipcMain.handle(
     "runelay:switch-server",
-    guard(async (id) => {
-      if (!readId(id) || !findServer(id)) return { error: ERRORS.notFound };
+    localGuard(async (id) => {
+      const target = readId(id) ? findServer(id) : null;
+      if (!target) return { error: ERRORS.notFound };
+      if (id === config.active) return { error: null };
+      const approved = await confirmAction({
+        message: `Trocar para ${target.name}?`,
+        detail:
+          target.kind === "local"
+            ? "O runelay vai reiniciar usando o servidor deste computador."
+            : `O runelay vai reiniciar conectado a ${target.url}. As páginas desse servidor passam a aparecer nesta janela.`,
+        confirmLabel: "Trocar",
+      });
+      if (!approved) return { error: ERRORS.cancelled };
       await activateServer(id);
       return { error: null };
     }),
   );
   ipcMain.handle(
     "runelay:rename-server",
-    guard((id, rawName) => {
+    localGuard((id, rawName) => {
       if (!readId(id) || !findServer(id)) return { error: ERRORS.notFound };
       if (id === LOCAL_SERVER.id) return { error: ERRORS.renameLocal };
       const name = readName(rawName);
@@ -742,7 +866,7 @@ const registerBridge = () => {
   );
   ipcMain.handle(
     "runelay:remove-server",
-    guard((id) => {
+    localGuard((id) => {
       if (!readId(id) || !findServer(id)) return { error: ERRORS.notFound };
       if (id === LOCAL_SERVER.id) return { error: ERRORS.removeLocal };
       if (id === config.active) return { error: ERRORS.removeActive };
@@ -758,28 +882,60 @@ const registerBridge = () => {
     "runelay:agent-key-status",
     guard(async () => ({ ready: Boolean(await agentConnection()) })),
   );
-  ipcMain.handle(
-    "runelay:save-agent-key",
-    guard(async (apiKey) => {
-      if (typeof apiKey !== "string" || apiKey.length < 8 || apiKey.length > MAX_KEY_LENGTH) {
-        return { error: ERRORS.invalidRequest };
-      }
-      const status = await checkApiKey(activeUrl(), apiKey);
-      if (status !== "valid") return { error: status === "invalid" ? ERRORS.invalidKey : ERRORS.unreachable };
-      storeApiKey(apiKey);
-      return { error: null };
-    }),
-  );
+  ipcMain.handle("runelay:save-agent-key", async (event, apiKey) => {
+    if (!isFromMainWindow(event)) throw new Error("forbidden");
+    if (typeof apiKey !== "string" || apiKey.length < 8 || apiKey.length > MAX_KEY_LENGTH) {
+      return { error: ERRORS.invalidRequest };
+    }
+    const trustedOrigin = isFromLocalUi(event);
+    const origin = activeOrigin;
+    return agentKeyGate.run(
+      async (cancel) => {
+        const url = activeUrl();
+        const next = await keyStatus(url, apiKey);
+        if (next.status !== "valid") return { error: next.status === "invalid" ? ERRORS.invalidKey : ERRORS.unreachable };
+        const stored = skillConnection();
+        if (stored?.apiKey === apiKey) return { error: null };
+        const current = stored ? await keyStatus(stored.url, stored.apiKey) : null;
+        const approval = keyApproval({ trustedOrigin, current, next });
+        if (approval.required) {
+          if (!(await confirmAgentKey(next.organization, approval.organizationChanged))) {
+            cancel();
+            return { error: ERRORS.cancelled, code: "cancelled" };
+          }
+          if (origin !== activeOrigin || activeUrl() !== url) return { error: ERRORS.cancelled, code: "cancelled" };
+          approval.confirmed = true;
+        }
+        return storeApiKey(apiKey, approval) ? { error: null } : { error: ERRORS.cancelled, code: "cancelled" };
+      },
+      { busy: { error: ERRORS.busy, code: "busy" }, cooldown: { error: ERRORS.cooldown, code: "cooldown" } },
+    );
+  });
   ipcMain.handle("runelay:setup-agents", async (event) => {
     if (!isFromMainWindow(event)) throw new Error("forbidden");
     const sender = event.sender;
     const emit = (payload) => {
       if (!sender.isDestroyed()) sender.send("runelay:setup-progress", payload);
     };
-    agentSetup ??= setupAgents(emit).finally(() => {
-      agentSetup = null;
-    });
-    return agentSetup;
+    const origin = activeOrigin;
+    return setupGate.run(
+      async (cancel) => {
+        const connection = skillConnection();
+        const checked = connection ? await keyStatus(connection.url, connection.apiKey) : null;
+        if (!checked || checked.status === "invalid") return { error: ERRORS.missingKey, code: "missing_key" };
+        if (checked.status !== "valid") return { error: ERRORS.unreachable, code: "unreachable" };
+        if (!(await confirmSetup(checked.organization))) {
+          cancel();
+          return { error: ERRORS.cancelled, code: "cancelled" };
+        }
+        const current = skillConnection();
+        if (origin !== activeOrigin || current?.url !== connection.url || current?.apiKey !== connection.apiKey) {
+          return { error: ERRORS.cancelled, code: "cancelled" };
+        }
+        return setupAgents(emit, connection);
+      },
+      { cooldown: { error: ERRORS.cooldown, code: "cooldown" } },
+    );
   });
   ipcMain.handle(
     "runelay:doctor",
@@ -795,7 +951,7 @@ const registerBridge = () => {
   );
   ipcMain.handle(
     "runelay:set-skills-sync",
-    guard((enabled) => {
+    localGuard((enabled) => {
       if (typeof enabled !== "boolean") return { error: ERRORS.invalidRequest, ...skillSyncSnapshot() };
       setSkillSync(enabled);
       return { error: null, ...skillSyncSnapshot() };
@@ -876,15 +1032,32 @@ const generateSecrets = () => ({
   setupToken: randomBytes(18).toString("hex"),
 });
 
-const loadSecrets = () => {
+const askPlaintextSecrets = async () => {
+  if (plaintextAllowed()) return true;
+  const { response } = await dialog.showMessageBox({
+    type: "warning",
+    buttons: ["Sair", "Guardar sem criptografia"],
+    defaultId: 0,
+    cancelId: 0,
+    noLink: true,
+    message: "O cofre de senhas do sistema não está disponível",
+    detail:
+      "Sem um cofre (por exemplo, GNOME Keyring ou KWallet), a chave que protege os seus tokens fica num arquivo sem criptografia, ao lado dos dados. Quem copiar a pasta do runelay leva os dois. Instale ou destrave um cofre e abra de novo, ou continue mesmo assim.",
+  });
+  if (response !== 1) return false;
+  writePrefs({ allowPlaintextSecrets: true });
+  return true;
+};
+
+const loadSecrets = async () => {
   const dir = app.getPath("userData");
   mkdirSync(dir, { recursive: true });
   const sealed = join(dir, "secrets.bin");
   const plain = join(dir, "secrets.json");
-  const encrypt = safeStorage.isEncryptionAvailable();
   if (existsSync(sealed)) return JSON.parse(safeStorage.decryptString(readFileSync(sealed)));
   const secrets = existsSync(plain) ? JSON.parse(readFileSync(plain, "utf8")) : generateSecrets();
-  if (!encrypt) {
+  if (!encryptionAvailable()) {
+    if (!(await askPlaintextSecrets())) return null;
     writeFileSync(plain, JSON.stringify(secrets, null, 2), { mode: 0o600 });
     return secrets;
   }
@@ -957,7 +1130,7 @@ const waitForServer = async () => {
 
 const startServer = (secrets) => {
   const userData = app.getPath("userData");
-  const log = createWriteStream(join(userData, "server.log"), { flags: "a" });
+  const log = createWriteStream(join(userData, "server.log"), { flags: "a", mode: 0o600 });
   server = spawn(resource(SERVER), [], {
     env: {
       HOME: process.env.HOME,
@@ -985,6 +1158,37 @@ const firstScreen = async (secrets) => {
     .then((response) => response.json())
     .catch(() => null);
   return setup?.data?.needsSetup ? `${localOrigin}/login?mode=signup&token=${secrets.setupToken}` : localOrigin;
+};
+
+const isWebUrl = (url) => {
+  try {
+    return WEB_PROTOCOLS.has(new URL(url).protocol);
+  } catch {
+    return false;
+  }
+};
+
+const openExternalSafely = (url) => {
+  try {
+    const parsed = new URL(url);
+    if (!EXTERNAL_PROTOCOLS.has(parsed.protocol) || parsed.username || parsed.password) {
+      log(`link externo bloqueado: ${parsed.protocol}`);
+      return;
+    }
+    shell.openExternal(parsed.href).catch(() => null);
+  } catch {}
+};
+
+const hardenChildWindow = (child) => {
+  child.webContents.setWindowOpenHandler(({ url: target }) => {
+    openExternalSafely(target);
+    return { action: "deny" };
+  });
+  const keepOnWeb = (event, target) => {
+    if (!isWebUrl(target)) event.preventDefault();
+  };
+  child.webContents.on("will-navigate", keepOnWeb);
+  child.webContents.on("will-redirect", keepOnWeb);
 };
 
 const isInternal = (url) => {
@@ -1030,14 +1234,17 @@ const createWindow = async (url) => {
   });
   window.webContents.setWindowOpenHandler(({ url: target }) => {
     if (isInternal(target)) return { action: "allow", overrideBrowserWindowOptions: { width: 560, height: 720 } };
-    shell.openExternal(target);
+    openExternalSafely(target);
     return { action: "deny" };
   });
-  window.webContents.on("will-navigate", (event, target) => {
+  window.webContents.on("did-create-window", hardenChildWindow);
+  const keepInside = (event, target) => {
     if (isInternal(target)) return;
     event.preventDefault();
-    shell.openExternal(target);
-  });
+    openExternalSafely(target);
+  };
+  window.webContents.on("will-navigate", keepInside);
+  window.webContents.on("will-redirect", keepInside);
   window.once("ready-to-show", () => {
     if (handoff) return handoff.ready.resolve();
     window?.show();
@@ -1601,6 +1808,34 @@ const notifyBackground = () => {
 const messageBox = (options) =>
   window && !window.isDestroyed() ? dialog.showMessageBox(window, options) : dialog.showMessageBox(options);
 
+const RELEASES_PAGE = "https://github.com/runelay/runelay/releases/latest";
+
+const UPDATE_ERRORS = {
+  unsigned: "Esta versão do runelay não tem a chave para conferir atualizações.",
+  missing_manifest: "A versão nova não tem o manifesto assinado.",
+  bad_signature: "A assinatura do manifesto da versão nova não confere.",
+  missing_hash: "O manifesto assinado não cita o instalador desta plataforma.",
+  mismatch: "O instalador baixado não confere com o manifesto assinado e foi apagado.",
+};
+
+const openReleasePage = async (update, reason) => {
+  const { response } = await messageBox({
+    type: "warning",
+    message: "Não dá para instalar esta atualização automaticamente",
+    detail: `${UPDATE_ERRORS[reason] ?? reason} Baixe a versão ${update.version} pela página oficial de releases.`,
+    buttons: ["Abrir a página de releases", "Agora não"],
+    defaultId: 0,
+    cancelId: 1,
+  });
+  if (response === 0) openExternalSafely(update.pageUrl ?? RELEASES_PAGE);
+};
+
+const verifyInstaller = async (file, hash) => {
+  if ((await sha256File(file)) === hash) return;
+  rmSync(file, { force: true });
+  throw new Error(UPDATE_ERRORS.mismatch);
+};
+
 const downloadInstaller = async ({ fileName, url }) => {
   const target = join(app.getPath("downloads"), fileName);
   const response = await fetch(url);
@@ -1671,11 +1906,17 @@ const checkForUpdate = async (manual = false) => {
     });
     if (response === 2) writePrefs({ skippedUpdate: update.version });
     if (response !== 0) return;
+    const expected = await fetchExpectedHash(update).catch((error) => ({
+      error: error instanceof Error ? error.message : String(error),
+    }));
+    if (expected.error) return openReleasePage(update, expected.error);
     downloading = true;
     if ((!window || window.isDestroyed()) && Notification.isSupported()) {
       new Notification({ title: `Baixando o runelay ${update.version}…`, body: "O instalador abre quando terminar." }).show();
     }
-    await openInstaller(await downloadInstaller(update));
+    const file = await downloadInstaller(update);
+    await verifyInstaller(file, expected.hash);
+    await openInstaller(file);
   } catch (error) {
     if (manual || downloading) dialog.showErrorBox("Não consegui atualizar", error instanceof Error ? error.message : String(error));
   } finally {
@@ -1713,10 +1954,11 @@ const openLocal = async (hidden) => {
   localOrigin = originFor(port);
   let secrets;
   try {
-    secrets = loadSecrets();
+    secrets = await loadSecrets();
   } catch {
     return fail("Não consegui ler a chave do runelay no cofre do sistema (Keychain). Abra de novo e permita o acesso quando o sistema pedir.");
   }
+  if (!secrets) return app.quit();
   startServer(secrets);
   if (!(await waitForServer())) {
     return fail(`O servidor não subiu. Veja o log em ${join(app.getPath("userData"), "server.log")}.`);
@@ -1791,7 +2033,18 @@ app.on("second-instance", (_event, argv) => {
   target?.focus();
 });
 
+const denyPermissions = (target) => {
+  target.setPermissionRequestHandler((_webContents, permission, callback) => callback(ALLOWED_PERMISSIONS.has(permission)));
+  target.setPermissionCheckHandler((_webContents, permission) => ALLOWED_PERMISSIONS.has(permission));
+  target.setDevicePermissionHandler(() => false);
+};
+
+app.on("web-contents-created", (_event, contents) => {
+  contents.on("will-attach-webview", (event) => event.preventDefault());
+});
+
 app.whenReady().then(async () => {
+  denyPermissions(session.defaultSession);
   if (!app.isPackaged && process.platform === "darwin") app.dock?.setIcon(devIcon());
   Menu.setApplicationMenu(buildMenu());
   registerBridge();

@@ -1,6 +1,7 @@
 import { type CatalogView, fail, ok, type Result, type SourceConfig, type SourceView } from "@runelay/shared";
 import { CATALOG } from "@/modules/catalog/constants/catalog.constants";
 import type { CatalogEntry, CatalogInstallOptions } from "@/modules/catalog/types/catalog.types";
+import { brokerEnabled } from "@/modules/oauth/utils/oauth-broker";
 import { listInstalledByUrlHash } from "@/modules/sources/repositories/source.repository";
 import { createSource } from "@/modules/sources/services/source.service";
 import type { SourceActor } from "@/modules/sources/types/source-policy.types";
@@ -57,6 +58,6 @@ export const installCatalogItem = async (
   if (!item) return fail("CATALOG_ITEM_NOT_FOUND");
   return createSource(organizationId, { name: options.name ?? item.id, config: configOf(item, options) }, actor, {
     createOnly: options.name !== undefined,
-    oauth: item.broker && !options.token ? { broker: item.broker } : undefined,
+    oauth: item.broker && !options.token && brokerEnabled() ? { broker: item.broker } : undefined,
   });
 };

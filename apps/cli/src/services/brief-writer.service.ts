@@ -7,6 +7,7 @@ import {
   CONTEXT_START_MARKER,
   INSTRUCTION_TARGETS,
 } from "@/constants/context.constants";
+import { briefText } from "@/lib/sanitize";
 import type { InstructionTarget } from "@/types/context.types";
 
 export type BriefStatus = "written" | "unchanged" | "skipped" | "failed";
@@ -23,7 +24,7 @@ export type BriefFetcher = (client: ContextClient) => Promise<Result<ContextBrie
 export const withBlock = (current: string, markdown: string) => {
   const block = `${CONTEXT_START_MARKER}\n${markdown.trim()}\n${CONTEXT_END_MARKER}`;
   const start = current.indexOf(CONTEXT_START_MARKER);
-  const end = current.indexOf(CONTEXT_END_MARKER, start);
+  const end = current.lastIndexOf(CONTEXT_END_MARKER);
   if (start >= 0 && end > start)
     return current.slice(0, start) + block + current.slice(end + CONTEXT_END_MARKER.length);
   return `${current}${current && !current.endsWith("\n") ? "\n" : ""}${current ? "\n" : ""}${block}\n`;
@@ -50,7 +51,7 @@ export const writeBriefs = async (
       outcomes.push({ target, status: "failed", message: error.message, pinnedCount: 0 });
       continue;
     }
-    const lead = `${briefLeadFor(target.client)}\n\n${data.markdown.trim()}`;
+    const lead = `${briefLeadFor(target.client)}\n\n${briefText(data.markdown)}`;
     const written = attemptSync(() => {
       const current = existsSync(target.file) ? readFileSync(target.file, "utf8") : "";
       const next = withBlock(current, lead);

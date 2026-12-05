@@ -73,7 +73,14 @@ test("reports unknown tools on a live source", async () => {
 
 test("fails when the source cannot connect", async () => {
   expect((await findTool(account.organizationId, "ghost.tool")).error?.code).toBe("SOURCE_NOT_FOUND");
-  expect((await findTool(account.organizationId, "off.tool")).error?.code).toBe("CONNECTION_FAILED");
+  upsertSource(account.organizationId, { name: "down", config: { kind: "mcp", url: closedUrl(), headers: {} } });
+  expect((await findTool(account.organizationId, "down.tool")).error?.code).toBe("CONNECTION_FAILED");
+});
+
+test("refuses tools of a disabled source without reconnecting it", async () => {
+  const result = await findTool(account.organizationId, "off.tool");
+  expect(result.error?.code).toBe("TOOL_NOT_FOUND");
+  expect(result.error?.message).toContain("desativada");
 });
 
 test("ignores errors while closing a connection", async () => {

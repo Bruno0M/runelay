@@ -123,6 +123,31 @@ Some accounts come connected, others ask for login, and local command servers st
 
 Installer options, Docker Compose by hand, building from source, HTTPS and environment variables: [Self-hosting](https://docs.runelay.com/self-hosting/).
 
+### Security settings
+
+All optional. The defaults fit a self-hosted install behind `127.0.0.1`.
+
+| Variable | Default | What it does |
+|---|---|---|
+| `RUNELAY_TRUSTED_PROXY` | empty | Where the client IP comes from. Empty: the socket address (forwarding headers are ignored). `cloudflare`: `CF-Connecting-IP`. A number `N`: the entry the last `N` proxies appended to `X-Forwarded-For`. Only set it when every request really goes through that proxy. |
+| `RUNELAY_RATE_LIMIT_PER_MINUTE` | `240` | Requests per minute per API key or logged-in user. |
+| `RUNELAY_ORG_RATE_LIMIT_PER_MINUTE` | `1200` | Requests per minute per organization, across all its keys and users. |
+| `RUNELAY_IP_RATE_LIMIT_PER_MINUTE` | `300` | Requests per minute per client IP on public routes (`/v1/auth/*`, `/v1/setup`, `/v1/cli/auth`, invitations, Drive links). |
+| `RUNELAY_AUTH_RATE_LIMIT_PER_MINUTE` | `10` | Sign-in, sign-up and password changes per minute per client IP. Always on, whatever `NODE_ENV` is. |
+| `RUNELAY_LOGIN_MAX_FAILURES` | `5` | Wrong passwords before an account is locked; the lock starts at 30 s and doubles up to 15 min. |
+| `RUNELAY_BODY_LIMIT_BYTES` | `1048576` | Largest request body. |
+| `RUNELAY_IMPORT_BODY_LIMIT_BYTES` | `26214400` | Largest body on `/v1/memories/import`, `/v1/sources/import` and `/v1/skills/*`. |
+| `RUNELAY_IDLE_TIMEOUT_SECONDS` | `120` | Closes connections idle for longer than this (max 255). |
+| `RUNELAY_QUOTAS` | `false` | Turns on the per-organization quotas below. |
+| `RUNELAY_MAX_MEMORIES` | `10000` | Memories per organization. |
+| `RUNELAY_MAX_SKILL_FILES` | `5000` | Skill files per organization. |
+| `RUNELAY_MAX_MEMORY_VERSIONS` | `50` | Versions kept per memory; older ones are deleted. |
+| `RUNELAY_MAX_IMPORT_ITEMS` | `500` | Items accepted in one import. |
+| `RUNELAY_SECRET_PREVIOUS` | empty | The old `RUNELAY_SECRET` during a rotation, so stored tokens still open. |
+| `RUNELAY_CLOUD_MODE` | `false` | Hosted mode: forces stdio connectors off, signup closed, `RUNELAY_TRUSTED_PROXY=cloudflare` and quotas on. |
+
+Stored OAuth tokens and connector configs are sealed with AES-256-GCM under a key derived from `RUNELAY_SECRET` (HKDF, one key per purpose) and bound to their organization and row. The database files are created with mode `0600` and deleted rows are overwritten (`secure_delete`).
+
 ## 🤖 Connect your agents
 
 1. In the panel, open **Acesso → Configurar agentes**. The guide walks you through connecting accounts, creating a key and wiring each client.

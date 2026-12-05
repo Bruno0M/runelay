@@ -4,3 +4,9 @@ export const LEGACY_SCHEMA_MESSAGE =
 export const DATABASE_FILE = "runelay.db";
 
 export const LEGACY_DATABASE_FILE = "runeley.db";
+
+export const DATABASE_SIDECARS = ["", "-wal", "-shm"] as const;
+
+export const DATABASE_FILE_MODE = 0o600;
+
+export const DATA_DIR_MODE = 0o700;

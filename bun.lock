@@ -37,10 +37,6 @@
         "zod": "^4.6.7",
       },
     },
-    "apps/oauth-broker": {
-      "name": "@runelay/oauth-broker",
-      "version": "1.1.0",
-    },
     "apps/web": {
       "name": "@runelay/web",
       "version": "1.1.0",
@@ -79,6 +75,9 @@
         "zod": "^4.6.7",
       },
     },
+  },
+  "overrides": {
+    "cross-spawn": "^7.1.2",
   },
   "packages": {
     "@babel/code-frame": ["@babel/code-frame@7.29.7", "", { "dependencies": { "@babel/helper-validator-identifier": "^7.29.7", "js-tokens": "^4.0.0", "picocolors": "^1.1.1" } }, "sha512-Aup7aUOfpbAUg2ROOJN6Iw5f9DMBlzu0mIkm/malLQFN/YQgO48wCj0Kxa3sEHJvPVFg7siR+qRInwXd2qhQKw=="],
@@ -359,8 +358,6 @@
 
     "@runelay/cli": ["@runelay/cli@workspace:apps/cli"],
 
-    "@runelay/oauth-broker": ["@runelay/oauth-broker@workspace:apps/oauth-broker"],
-
     "@runelay/shared": ["@runelay/shared@workspace:packages/shared"],
 
     "@runelay/web": ["@runelay/web@workspace:apps/web"],
@@ -529,7 +526,7 @@
 
     "cors": ["cors@2.8.6", "", { "dependencies": { "object-assign": "^4", "vary": "^1" } }, "sha512-tJtZBBHA6vjIAaF6EnIaq6laBBP9aq/Y3ouVJjEfoHbRBcHBAHYcMh/w8LDrk2PvIMMq8gmopa5D4V8RmbrxGw=="],
 
-    "cross-spawn": ["cross-spawn@7.0.6", "", { "dependencies": { "path-key": "^3.1.0", "shebang-command": "^2.0.0", "which": "^2.0.1" } }, "sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA=="],
+    "cross-spawn": ["cross-spawn@7.1.2", "", { "dependencies": { "path-key": "^3.1.0", "shebang-command": "^2.0.0", "which": "^2.0.1" } }, "sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg=="],
 
     "csstype": ["csstype@3.2.3", "", {}, "sha512-z1HGKcYy2xA8AGQfwrn0PAy+PB7X/GSj3UVJW9qKyn43xWa+gl5nXmU4qqLMRzWVLFC8KusUX8T/0kCiOYpAIQ=="],
 

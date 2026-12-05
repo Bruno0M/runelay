@@ -1,0 +1,1 @@
+export const UPDATE_PUBLIC_KEY = "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAIPkinX5GAwT6OyiNl4fSsIvLqdXmb0u0KRQNaUuU/Cs=\n-----END PUBLIC KEY-----\n";

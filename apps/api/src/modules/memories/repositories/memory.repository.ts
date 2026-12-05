@@ -21,6 +21,7 @@ import {
   type Result,
   type UpdateMemoryInput,
 } from "@runelay/shared";
+import { env } from "@/config/env";
 import { db } from "@/db/connection";
 import {
   MEMORY_GRAPH_EDGES,
@@ -36,7 +37,9 @@ import type {
 } from "@/modules/memories/types/memory.types";
 import { parseLinks } from "@/modules/memories/utils/parse-links";
 import { FOLDER_LIST_SQL, folderScope } from "@/modules/memory-folders/constants/memory-folder.constants";
+import { QUOTA_MESSAGES } from "@/shared/constants/quota.constants";
 import { SQL_NOW } from "@/shared/constants/sql.constants";
+import { quotasEnabled, withinQuota } from "@/shared/quota";
 import { toFtsQuery } from "@/shared/utils/fts-query";
 import { pageOf } from "@/shared/utils/page";
 import { isStoredNewer } from "@/shared/utils/stored-newer";
@@ -65,14 +68,48 @@ const isSameMemory = (stored: StoredMemoryRow, memory: ImportedMemoryInput) =>
   stored.body === memory.body &&
   stored.pinned === (memory.pinned ? 1 : 0);
 
-const snapshotVersion = (organizationId: string, slug: string, viewerId: string | null) =>
+const pruneVersions = (organizationId: string, slug: string) => {
+  if (!quotasEnabled()) return;
+  db.query(
+    `DELETE FROM memory_versions WHERE organization_id = ? AND slug = ? AND id NOT IN (
+       SELECT id FROM memory_versions WHERE organization_id = ? AND slug = ? ORDER BY id DESC LIMIT ?)`,
+  ).run(organizationId, slug, organizationId, slug, env.RUNELAY_MAX_MEMORY_VERSIONS);
+};
+
+const snapshotVersion = (organizationId: string, slug: string, viewerId: string | null) => {
+  db.query(
+    `INSERT INTO memory_versions (organization_id, slug, name, description, body)
+     SELECT organization_id, slug, name, description, body FROM memories
+     WHERE organization_id = ? AND slug = ? AND ${visibleTo("memories")}`,
+  ).run(organizationId, slug, viewerId);
+  pruneVersions(organizationId, slug);
+};
+
+const countMemories = (organizationId: string) =>
   db
-    .query(
-      `INSERT INTO memory_versions (organization_id, slug, name, description, body)
-       SELECT organization_id, slug, name, description, body FROM memories
-       WHERE organization_id = ? AND slug = ? AND ${visibleTo("memories")}`,
+    .query<{ total: number }, [string]>("SELECT COUNT(*) AS total FROM memories WHERE organization_id = ?")
+    .get(organizationId)?.total ?? 0;
+
+const countExistingSlugs = (organizationId: string, slugs: string[]) =>
+  db
+    .query<{ total: number }, [string, string]>(
+      "SELECT COUNT(*) AS total FROM memories WHERE organization_id = ? AND slug IN (SELECT value FROM json_each(?))",
     )
-    .run(organizationId, slug, viewerId);
+    .get(organizationId, JSON.stringify(slugs))?.total ?? 0;
+
+export const memoryQuota = (organizationId: string, slugs: string[]): Result<null> => {
+  if (!quotasEnabled()) return ok(null);
+  const counted = attemptSync(() => {
+    const unique = [...new Set(slugs)];
+    return {
+      current: countMemories(organizationId),
+      adding: unique.length - countExistingSlugs(organizationId, unique),
+    };
+  }, "STORAGE_FAILED");
+  if (counted.error) return counted;
+  const { current, adding } = counted.data;
+  return withinQuota(current, adding, env.RUNELAY_MAX_MEMORIES, QUOTA_MESSAGES.memories(env.RUNELAY_MAX_MEMORIES));
+};
 
 export const listMemories = (
   organizationId: string,
@@ -115,7 +152,7 @@ export const listMemories = (
       .query<MemoryListRow, SQLQueryBindings[]>(
         `SELECT ${MEMORY_LIST_COLUMNS} FROM ${from} WHERE ${where.join(" AND ")} ORDER BY ${order} LIMIT ? OFFSET ?`,
       )
-      .all(...params, limit, cursor);
+      .all(viewerId, ...params, limit, cursor);
     return pageOf(
       rows.map((row) => ({ ...row, pinned: row.pinned === 1 })),
       total,
@@ -150,7 +187,7 @@ export const findMemory = (
                ORDER BY l.to_slug)) AS brokenLinks
            FROM memories m WHERE m.organization_id = ? AND m.slug = ? AND ${visibleTo("m")}`,
         )
-        .get(viewerId, viewerId, organizationId, slug, viewerId),
+        .get(viewerId, viewerId, viewerId, organizationId, slug, viewerId),
     "STORAGE_FAILED",
   );
   if (row.error) return row;
@@ -185,6 +222,8 @@ export const insertMemory = (
   createdAt: string | null = null,
   ownerId: string | null = null,
 ): Result<null> => {
+  const quota = memoryQuota(organizationId, [input.slug]);
+  if (quota.error) return quota;
   const written = attemptSync(
     db.transaction(() => {
       const inserted = db
@@ -383,6 +422,7 @@ export const upsertMemories = (
   organizationId: string,
   memories: ImportedMemoryInput[],
   viewerId: string | null = null,
+  canPin = false,
 ): Result<ImportResultView> =>
   attemptSync(
     db.transaction(() => {
@@ -403,8 +443,9 @@ export const upsertMemories = (
       );
       const skipped: string[] = [];
       const unchanged: string[] = [];
-      for (const memory of memories) {
-        const current = stored.get(organizationId, memory.slug);
+      for (const incoming of memories) {
+        const current = stored.get(organizationId, incoming.slug);
+        const memory = canPin ? incoming : { ...incoming, pinned: current?.pinned === 1 };
         if (current?.ownerId && current.ownerId !== viewerId) {
           skipped.push(memory.slug);
           continue;
@@ -418,6 +459,7 @@ export const upsertMemories = (
           continue;
         }
         version.run(organizationId, memory.slug, memory.name, memory.description, memory.body);
+        pruneVersions(organizationId, memory.slug);
         upsert.run(
           organizationId,
           memory.slug,

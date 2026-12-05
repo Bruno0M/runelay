@@ -125,7 +125,7 @@ describe("private sources", () => {
     expect((await body<SourceView>(await getSource(as(owner), "secret_docs"))).data.enabled).toBe(true);
   });
 
-  test("a legacy key without owner sees only shared and cannot create private", async () => {
+  test("a legacy key without owner sees only shared and cannot write", async () => {
     const names = await sourceNames({ bearer: legacyKey });
     expect(names).toContain("team_docs");
     expect(names).not.toContain("secret_docs");
@@ -133,8 +133,9 @@ describe("private sources", () => {
     expect(refused.status).toBe(403);
     expect((await body(refused)).error?.code).toBe("FORBIDDEN");
     const shared = await createSource({ bearer: legacyKey }, "legacy_shared", { visibility: "shared" });
-    expect(shared.status).toBe(201);
-    expect((await body<SourceView>(shared)).data.visibility).toBe("shared");
+    expect(shared.status).toBe(403);
+    expect((await body(shared)).error?.code).toBe("FORBIDDEN");
+    expect(await sourceNames(as(owner))).not.toContain("legacy_shared");
   });
 
   test("going private needs a license", async () => {
@@ -206,7 +207,7 @@ describe("bulk visibility", () => {
     expect((await body<SourceView>(await getSource(as(owner), "bulk_a"))).data.visibility).toBe("private");
   });
 
-  test("shares again and refuses private without an owner", async () => {
+  test("shares again and refuses any change without an owner", async () => {
     const shared = await bulkVisibility(as(owner), ["bulk_a", "bulk_b"], "shared");
     expect((await body<BulkUpdateView>(shared)).data).toEqual({ updated: 2 });
     expect(await sourceNames(as(teammate))).toEqual(expect.arrayContaining(["bulk_a", "bulk_b"]));
@@ -214,7 +215,8 @@ describe("bulk visibility", () => {
     expect(refused.status).toBe(403);
     expect((await body(refused)).error?.code).toBe("FORBIDDEN");
     const legacyShared = await bulkVisibility({ bearer: legacyKey }, ["bulk_a"], "shared");
-    expect((await body<BulkUpdateView>(legacyShared)).data).toEqual({ updated: 1 });
+    expect(legacyShared.status).toBe(403);
+    expect((await body(legacyShared)).error?.code).toBe("FORBIDDEN");
   });
 
   test("rejects an empty list", async () => {

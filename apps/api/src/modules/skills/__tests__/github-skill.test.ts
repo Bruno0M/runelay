@@ -1,6 +1,8 @@
 import { afterEach, beforeAll, expect, spyOn, test } from "bun:test";
 import type { GithubSkillCandidate, SkillView } from "@runelay/shared";
+import { consumeGithubQuota, resetGithubQuota } from "@/modules/skills/middlewares/github-rate-limit";
 import { body, call, createApiKey, signUp, type TestAccount } from "../../../../test/helpers";
+import { changeRole, createRole, joinTeam, memberIdOf } from "../../../../test/team-helpers";
 
 const COMMIT = "a".repeat(40);
 const TREE = "b".repeat(40);
@@ -37,6 +39,7 @@ beforeAll(async () => {
 afterEach(() => {
   restore?.();
   restore = undefined;
+  resetGithubQuota();
 });
 
 const fakeGithub = ({
@@ -221,4 +224,24 @@ test("adds a Markdown or text document with the same authentication and slug pro
   });
   expect((await upload("asset.pdf", "unsupported")).status).toBe(400);
   expect((await upload("blank.md", " ")).status).toBe(400);
+});
+
+test("discovery needs skills.write and is rate limited per organization", async () => {
+  const viewer = await joinTeam(account, "Github Viewer");
+  const { data: reader } = await createRole(account, "Leitor de skills", []);
+  await changeRole(account, await memberIdOf(account, viewer), reader.id);
+  const refused = await call("/v1/skills/github/discover", {
+    method: "POST",
+    cookie: viewer.cookie,
+    json: { source: REPOSITORY },
+  });
+  expect(refused.status).toBe(403);
+  for (let index = 0; index < 10; index += 1) consumeGithubQuota(account.organizationId);
+  const limited = await call("/v1/skills/github/discover", {
+    method: "POST",
+    cookie: account.cookie,
+    json: { source: REPOSITORY },
+  });
+  expect(limited.status).toBe(429);
+  expect(limited.headers.get("retry-after")).toBeTruthy();
 });

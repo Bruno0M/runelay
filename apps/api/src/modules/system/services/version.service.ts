@@ -1,10 +1,12 @@
-import { fail, type OrganizationRole, ok, type Result, type VersionView } from "@runelay/shared";
+import { fail, ok, type Result, type VersionView } from "@runelay/shared";
 import { env } from "@/config/env";
 import { GATEWAY_INFO } from "@/modules/gateway/constants/gateway.constants";
+import { isInstanceAdmin } from "@/modules/license/services/license.service";
 import {
   LATEST_RELEASE_TIMEOUT_MS,
   LATEST_RELEASE_TTL_MS,
   LATEST_RELEASE_URL,
+  UPDATE_FORBIDDEN_MESSAGE,
 } from "@/modules/system/constants/system.constants";
 
 interface LatestRelease {
@@ -54,11 +56,10 @@ export const isNewerVersion = (candidate: string, current: string) => {
   return false;
 };
 
-const updaterConfigured = () => Boolean(env.RUNELAY_UPDATER_URL && env.RUNELAY_UPDATER_TOKEN);
+const updaterConfigured = () =>
+  !env.RUNELAY_CLOUD_MODE && Boolean(env.RUNELAY_UPDATER_URL && env.RUNELAY_UPDATER_TOKEN);
 
-export const canManageUpdates = (role: OrganizationRole | null) => role === "owner" || role === "admin";
-
-export const describeVersion = async (role: OrganizationRole | null): Promise<Result<VersionView>> => {
+export const describeVersion = async (userId: string): Promise<Result<VersionView>> => {
   const release = await latestRelease();
   return ok({
     current: GATEWAY_INFO.version,
@@ -66,14 +67,15 @@ export const describeVersion = async (role: OrganizationRole | null): Promise<Re
     notes: release?.notes ?? null,
     releaseUrl: release?.url ?? null,
     updateAvailable: release !== null && isNewerVersion(release.version, GATEWAY_INFO.version),
-    canUpdate: updaterConfigured() && canManageUpdates(role),
+    canUpdate: updaterConfigured() && isInstanceAdmin(userId),
     desktop: env.RUNELAY_DESKTOP,
   });
 };
 
-export const startUpdate = (role: OrganizationRole | null): Result<{ started: true }> => {
-  if (!canManageUpdates(role)) return fail("FORBIDDEN", "Só donos e admins podem atualizar o runelay.");
-  if (!env.RUNELAY_UPDATER_URL || !env.RUNELAY_UPDATER_TOKEN) return fail("UPDATE_UNAVAILABLE");
+export const startUpdate = (userId: string): Result<{ started: true }> => {
+  if (!isInstanceAdmin(userId)) return fail("FORBIDDEN", UPDATE_FORBIDDEN_MESSAGE);
+  if (env.RUNELAY_CLOUD_MODE || !env.RUNELAY_UPDATER_URL || !env.RUNELAY_UPDATER_TOKEN)
+    return fail("UPDATE_UNAVAILABLE");
   void fetch(`${env.RUNELAY_UPDATER_URL.replace(/\/$/, "")}/v1/update`, {
     method: "POST",
     headers: { authorization: `Bearer ${env.RUNELAY_UPDATER_TOKEN}` },

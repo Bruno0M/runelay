@@ -24,11 +24,12 @@ export const useCreateInvitation = (onCreated: (link: string) => void) => {
 
   return useMutation({
     mutationFn: (input: CreateInvitationInput) => createInvitation(input),
-    onMutate: async ({ role, label }) => {
+    onMutate: async ({ role, label, email }) => {
       const now = Date.now();
       const draft: InvitationView = {
         id: `draft-${crypto.randomUUID()}`,
-        label: label?.trim() || null,
+        label: label?.trim() || email || null,
+        email: email ?? null,
         role,
         roleName: queryClient.getQueryData(rolesQuery.queryKey)?.find((item) => item.id === role)?.name ?? role,
         link: "",

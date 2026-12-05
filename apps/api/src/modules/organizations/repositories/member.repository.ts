@@ -53,18 +53,34 @@ export const insertMember = (organizationId: string, userId: string, role: Organ
   return inserted.error ? inserted : ok(null);
 };
 
+export const listPrivateSourceNames = (organizationId: string, userId: string): Result<string[]> => {
+  const rows = attemptSync(
+    () =>
+      db
+        .query<{ name: string }, [string, string]>(
+          "SELECT name FROM sources WHERE organization_id = ? AND owner_user_id = ?",
+        )
+        .all(organizationId, userId),
+    "STORAGE_FAILED",
+  );
+  return rows.error ? rows : ok(rows.data.map(({ name }) => name));
+};
+
 export const deleteMemberRow = (organizationId: string, memberId: string, userId: string): Result<null> =>
   attemptSync(
     db.transaction(() => {
       const ownedKeys = "SELECT key_id FROM api_key_owners WHERE organization_id = ?1 AND user_id = ?2";
-      db.query(`DELETE FROM api_key_secrets WHERE key_id IN (${ownedKeys})`).run(organizationId, userId);
       db.query(`DELETE FROM apikey WHERE referenceId = ?1 AND id IN (${ownedKeys})`).run(organizationId, userId);
       db.query("DELETE FROM api_key_owners WHERE organization_id = ? AND user_id = ?").run(organizationId, userId);
-      for (const table of ["sources", "memories", "skills"])
-        db.query(`UPDATE ${table} SET owner_user_id = NULL WHERE organization_id = ? AND owner_user_id = ?`).run(
-          organizationId,
-          userId,
-        );
+      db.query(
+        `DELETE FROM source_context WHERE organization_id = ?1
+         AND source_name IN (SELECT name FROM sources WHERE organization_id = ?1 AND owner_user_id = ?2)`,
+      ).run(organizationId, userId);
+      db.query("DELETE FROM sources WHERE organization_id = ? AND owner_user_id = ?").run(organizationId, userId);
+      db.query(
+        `UPDATE organization_invites SET revoked_at = ${SQL_NOW}
+         WHERE organization_id = ? AND created_by = ? AND revoked_at IS NULL`,
+      ).run(organizationId, userId);
       db.query("DELETE FROM member WHERE organizationId = ? AND id = ?").run(organizationId, memberId);
       return null;
     }),

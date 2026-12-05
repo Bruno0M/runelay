@@ -17,7 +17,9 @@ import { RESERVED_SOURCES } from "@/modules/activity/constants/activity.constant
 import { recordToolCall } from "@/modules/activity/repositories/activity.repository";
 import { findTool } from "@/modules/connectors/services/connection.service";
 import { pinnedInstructions, searchContextWithBodies } from "@/modules/context/services/context.service";
+import { EXECUTE_WRITE_INTRO } from "@/modules/gateway/constants/codemode.constants";
 import {
+  EXECUTE_CODE_MAX_CHARS,
   GATEWAY_INFO,
   GATEWAY_INSTRUCTIONS,
   GATEWAY_INSTRUCTIONS_MAX_CHARS,
@@ -48,14 +50,25 @@ export const createGatewayServer = (caller: GatewayCaller) => {
   const server = new McpServer(GATEWAY_INFO, { instructions });
 
   if (codeMode) {
+    const description = executeDescription(caller);
+    const codeSchema = z.string().max(EXECUTE_CODE_MAX_CHARS);
     server.registerTool(
       "execute",
       {
-        description: executeDescription(caller),
-        inputSchema: { code: z.string() },
-        annotations: { readOnlyHint: false },
+        description,
+        inputSchema: { code: codeSchema },
+        annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
       },
       async ({ code }) => toToolResponse(await runCode(caller, code)),
+    );
+    server.registerTool(
+      "execute_write",
+      {
+        description: `${EXECUTE_WRITE_INTRO}\n\n${description}`,
+        inputSchema: { code: codeSchema },
+        annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
+      },
+      async ({ code }) => toToolResponse(await runCode(caller, code, { allowWrites: true })),
     );
     return server;
   }
@@ -106,6 +119,7 @@ export const createGatewayServer = (caller: GatewayCaller) => {
     {
       description: TOOL_DESCRIPTIONS.callTool,
       inputSchema: { name: z.string(), args: z.record(z.string(), z.unknown()).optional() },
+      annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
     },
     async ({ name, args }) => {
       const tool = await findTool(organizationId, name, viewerId);

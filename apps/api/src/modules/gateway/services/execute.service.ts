@@ -5,13 +5,32 @@ import { CODEMODE_MESSAGES } from "@/modules/gateway/constants/codemode.constant
 import { EXECUTE_LIMITS } from "@/modules/gateway/constants/sandbox.constants";
 import { runInSandbox } from "@/modules/gateway/sandbox/run-in-sandbox";
 import { codemodeNamespace, connectorSources } from "@/modules/gateway/services/codemode.service";
+import { acquireExecuteSlot } from "@/modules/gateway/services/gateway-limits";
 import { runelayNamespace } from "@/modules/gateway/services/runelay-namespace";
 import { callTrackedTool } from "@/modules/gateway/services/tool-call.service";
 import type { ExecuteOutput, GatewayCaller, LazyToolSet, ToolNamespace } from "@/modules/gateway/types/gateway.types";
 import { toIdentifier } from "@/modules/gateway/utils/schema-to-typescript";
 import { listSources } from "@/modules/sources/repositories/source.repository";
 
-export const runCode = async (caller: GatewayCaller, code: string): Promise<Result<ExecuteOutput>> => {
+export const runCode = async (
+  caller: GatewayCaller,
+  code: string,
+  { allowWrites = false }: { allowWrites?: boolean } = {},
+): Promise<Result<ExecuteOutput>> => {
+  const slot = acquireExecuteSlot(caller.organizationId);
+  if (slot.error) return slot;
+  try {
+    return await runCodeInSlot(caller, code, allowWrites);
+  } finally {
+    slot.data();
+  }
+};
+
+const runCodeInSlot = async (
+  caller: GatewayCaller,
+  code: string,
+  allowWrites: boolean,
+): Promise<Result<ExecuteOutput>> => {
   const { organizationId, viewerId } = caller;
   const listed = listSources(organizationId, viewerId);
   if (listed.error) return listed;
@@ -31,9 +50,11 @@ export const runCode = async (caller: GatewayCaller, code: string): Promise<Resu
       const tool =
         tools.data.find((candidate) => candidate.name === name) ??
         tools.data.find((candidate) => toIdentifier(candidate.name) === name);
-      return tool
-        ? ok((args = {}) => callTrackedTool(caller, tool, args))
-        : fail("TOOL_NOT_FOUND", CODEMODE_MESSAGES.missingTool(source, name));
+      if (!tool) return fail("TOOL_NOT_FOUND", CODEMODE_MESSAGES.missingTool(source, name));
+      if (!allowWrites && tool.readOnly !== true) {
+        return fail("FORBIDDEN", CODEMODE_MESSAGES.writeNeedsApproval(source, tool.name));
+      }
+      return ok((args = {}) => callTrackedTool(caller, tool, args));
     };
 
   const namespace: ToolNamespace = {

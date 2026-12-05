@@ -9,6 +9,18 @@ export const EXECUTE_LIMITS: SandboxLimits = {
   wallMs: EXECUTE_TIMEOUT_MS,
 };
 
+export const SANDBOX_KILL_GRACE_MS = 1_000;
+
+export const SANDBOX_POOL_SIZE = 4;
+
+export const SANDBOX_WORKER_SOURCE = "apps/api/src/modules/gateway/sandbox/sandbox.worker";
+
+export const EXECUTE_CONCURRENCY = { perOrganization: 4, perProcess: 32 };
+
+export const MCP_BATCH_LIMIT = 20;
+
+export const MCP_RATE_WINDOW_MS = 60_000;
+
 export const SANDBOX_FILENAME = "execute.js";
 
 export const SANDBOX_PRELUDE = `(call, log, manifestText) => {
@@ -68,4 +80,8 @@ export const SANDBOX_MESSAGES = {
   invalidToolResult: "a resposta da tool não é JSON",
   invalidResult: "o valor retornado não é JSON",
   missingTool: (source: string, name: string) => `a tool ${source}.${name} não existe`,
+  workerMissing: "o sandbox do execute não foi incluído neste build (falta o entrypoint sandbox.worker.ts)",
+  busyOrganization: "Muitos execute rodando ao mesmo tempo nesta organização. Espere um terminar e tente de novo.",
+  busyServer: "O servidor está com execute demais rodando agora. Tente de novo em instantes.",
+  batchTooLarge: (limit: number) => `Lote JSON-RPC grande demais: o máximo é ${limit} mensagens por requisição.`,
 };

@@ -11,13 +11,16 @@ import {
   type Result,
 } from "@runelay/shared";
 import { env } from "@/config/env";
+import { EMAIL_NOT_VERIFIED_MESSAGE } from "@/modules/auth/constants/auth.constants";
 import { findMembership } from "@/modules/auth/repositories/membership.repository";
+import { isEmailVerified } from "@/modules/auth/repositories/user.repository";
 import { requireTeamsLicense } from "@/modules/license/services/license.service";
 import { MEMBER_INVITE_FORBIDDEN_MESSAGE } from "@/modules/organizations/constants/role.constants";
-import { INVITATION_TTL_MS } from "@/modules/organizations/constants/team.constants";
+import { INVITATION_EMAIL_MISMATCH_MESSAGE, INVITATION_TTL_MS } from "@/modules/organizations/constants/team.constants";
 import {
   findInviteByHash,
   insertInvite,
+  redeemInvite,
   revokeInvite,
 } from "@/modules/organizations/repositories/invitation.repository";
 import { insertMember } from "@/modules/organizations/repositories/member.repository";
@@ -37,7 +40,7 @@ const activeInvite = (token: string): Result<InviteLookupRow> => {
 export const createInvitation = async (
   organizationId: string,
   actor: TeamActor,
-  { role, label }: CreateInvitationInput,
+  { role, label, email }: CreateInvitationInput,
 ): Promise<Result<InvitationView>> => {
   const assigned = assignableRole(
     organizationId,
@@ -58,7 +61,8 @@ export const createInvitation = async (
       role,
       createdBy: actor.userId,
       expiresAt: new Date(Date.now() + INVITATION_TTL_MS).toISOString(),
-      label: label || null,
+      label: label || email || null,
+      email: email ?? null,
     },
     assigned.data.name,
   );
@@ -77,19 +81,26 @@ export const cancelInvitation = (organizationId: string, actor: TeamActor, id: s
 export const previewInvitation = (token: string): Result<InvitationPreviewView> => {
   const invite = activeInvite(token);
   if (invite.error) return invite;
-  const { organizationName, organizationLogo, role, roleName, expiresAt } = invite.data;
-  return ok({ organizationName, organizationLogo, role, roleName, expiresAt });
+  const { organizationName, organizationLogo, email, role, roleName, expiresAt } = invite.data;
+  return ok({ organizationName, organizationLogo, email, role, roleName, expiresAt });
 };
+
+const requiresEmailVerification = () => env.RUNELAY_CLOUD_MODE || env.RUNELAY_REQUIRE_EMAIL_VERIFICATION;
 
 export const acceptInvitation = async (headers: Headers, user: AuthUser, token: string): Promise<Result<MeView>> => {
   const invite = activeInvite(token);
   if (invite.error) return invite;
-  const { organizationId, role } = invite.data;
+  const { organizationId, role, email, createdBy } = invite.data;
   const membership = findMembership(user.id, organizationId);
   if (membership.error) return membership;
   if (!membership.data) {
-    const added = insertMember(organizationId, user.id, role);
-    if (added.error) return added;
+    if (email && email !== user.email.toLowerCase()) return fail("FORBIDDEN", INVITATION_EMAIL_MISMATCH_MESSAGE);
+    if (requiresEmailVerification() && !isEmailVerified(user.id)) return fail("FORBIDDEN", EMAIL_NOT_VERIFIED_MESSAGE);
+    const inviter = assignableRole(organizationId, createdBy, role, "members.invite", MEMBER_INVITE_FORBIDDEN_MESSAGE);
+    if (inviter.error) return fail("INVITATION_NOT_FOUND");
+    const redeemed = redeemInvite(hashToken(token), () => insertMember(organizationId, user.id, role));
+    if (redeemed.error) return redeemed;
+    if (!redeemed.data) return fail("INVITATION_NOT_FOUND");
   }
   return switchOrganization(headers, user, organizationId);
 };

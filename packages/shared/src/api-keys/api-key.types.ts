@@ -9,7 +9,7 @@ export interface ApiKeyView {
   start: string | null;
   createdAt: string;
   lastRequest: string | null;
-  recoverable: boolean;
+  expiresAt: string | null;
   ownerId: string | null;
 }
 
@@ -21,10 +21,6 @@ export interface AuditEventView {
   durationMs: number | null;
   ip: string | null;
   createdAt: string;
-}
-
-export interface ApiKeySecretView {
-  key: string;
 }
 
 export interface CreatedApiKeyView extends ApiKeyView {

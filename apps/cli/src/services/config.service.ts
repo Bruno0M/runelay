@@ -3,12 +3,15 @@ import { attemptSync, fail, ok, type Result } from "@runelay/shared";
 import { z } from "zod";
 import { cliEnv } from "@/config/env";
 import { CONFIG_DIR, CONFIG_FILE } from "@/constants/cli.constants";
+import { parseServerUrl, wantsInsecure } from "@/lib/server-url";
+import { isApiKey } from "@/services/agent-keys.service";
 import type { Connection, StoredConfig } from "@/types/config.types";
 
 const storedConfigSchema = z.object({
   url: z.string().min(1),
   apiKey: z.string().min(1),
   organizationName: z.string(),
+  insecure: z.boolean().optional(),
 });
 
 export const readStoredConfig = (): Result<StoredConfig | null> => {
@@ -36,8 +39,13 @@ export const clearConfig = (): Result<null> =>
 export const resolveConnection = (): Result<Connection> => {
   const stored = readStoredConfig();
   if (stored.error) return stored;
-  const url = cliEnv.RUNELAY_URL ?? stored.data?.url;
+  const rawUrl = cliEnv.RUNELAY_URL ?? stored.data?.url;
   const apiKey = cliEnv.RUNELAY_API_KEY ?? stored.data?.apiKey;
-  if (!url || !apiKey) return fail("UNAUTHORIZED", "You're not logged in. Run runelay login first.");
-  return ok({ url, apiKey, fromEnv: Boolean(cliEnv.RUNELAY_URL || cliEnv.RUNELAY_API_KEY) });
+  if (!rawUrl || !apiKey) return fail("UNAUTHORIZED", "You're not logged in. Run runelay login first.");
+  if (!isApiKey(apiKey))
+    return fail("UNAUTHORIZED", "The saved key has an unexpected format. Run runelay login again.");
+  const insecure = wantsInsecure() || (!cliEnv.RUNELAY_URL && stored.data?.insecure === true);
+  const url = parseServerUrl(rawUrl, { insecure });
+  if (url.error) return url;
+  return ok({ url: url.data, apiKey, fromEnv: Boolean(cliEnv.RUNELAY_URL || cliEnv.RUNELAY_API_KEY) });
 };

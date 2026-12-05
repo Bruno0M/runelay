@@ -16,6 +16,7 @@ export const TEAM_PERMISSIONS = [
   "connections.context",
   "memories.write",
   "memories.delete",
+  "memories.pin",
   "folders.manage",
   "skills.write",
   "skills.delete",
@@ -31,6 +32,7 @@ export const SENSITIVE_PERMISSIONS: readonly TeamPermission[] = [
   "connections.delete",
   "connections.share",
   "memories.delete",
+  "memories.pin",
   "skills.delete",
   "apiKeys.manage",
 ];
@@ -49,7 +51,14 @@ export const TEAM_PERMISSION_GROUPS = [
   },
   {
     id: "context",
-    permissions: ["memories.write", "memories.delete", "folders.manage", "skills.write", "skills.delete"],
+    permissions: [
+      "memories.write",
+      "memories.delete",
+      "memories.pin",
+      "folders.manage",
+      "skills.write",
+      "skills.delete",
+    ],
   },
   { id: "access", permissions: ["apiKeys.manage"] },
 ] as const satisfies readonly { id: string; permissions: readonly TeamPermission[] }[];

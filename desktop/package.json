@@ -36,7 +36,9 @@
     "files": [
       "main.js",
       "update.js",
+      "update-key.js",
       "skills-sync.js",
+      "agent-key.js",
       "preload.cjs",
       "chooser/**/*",
       "tray/**/*",
@@ -52,7 +54,10 @@
         "dmg"
       ],
       "identity": "-",
-      "hardenedRuntime": false,
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
       "extraResources": [
         {
           "from": "resources/${arch}/runelay-server",

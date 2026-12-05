@@ -14,6 +14,7 @@ import {
 import { searchContext } from "@/modules/context/services/context.service";
 import {
   FOLDER_AMBIGUOUS_MESSAGE,
+  MEMORY_PIN_FORBIDDEN_MESSAGE,
   SIMILAR_HINT,
   SIMILAR_LIMIT,
   SIMILAR_TOKEN,
@@ -22,6 +23,7 @@ import {
   findMemory,
   insertMemory,
   memoryExists,
+  memoryQuota,
   moveMemoriesToFolder,
   updateMemoryRow,
   upsertMemories,
@@ -34,6 +36,8 @@ import type {
   SimilarMemoryView,
 } from "@/modules/memories/types/memory.types";
 import { ensureMemoryFolder, resolveMemoryFolder } from "@/modules/memory-folders/services/memory-folder.service";
+import { can, ensurePermission } from "@/modules/organizations/services/permission.service";
+import { importSizeQuota } from "@/shared/quota";
 import { allowPrivatize, ownerFor } from "@/shared/utils/visibility";
 
 export {
@@ -45,12 +49,20 @@ export {
   listVersions as listMemoryVersions,
 } from "@/modules/memories/repositories/memory.repository";
 
+const allowPin = (organizationId: string, viewerId: string | null, pinned: boolean | undefined): Result<null> => {
+  if (pinned === undefined) return ok(null);
+  const allowed = ensurePermission(organizationId, viewerId, "memories.pin", MEMORY_PIN_FORBIDDEN_MESSAGE);
+  return allowed.error ? allowed : ok(null);
+};
+
 export const createMemory = (
   organizationId: string,
   input: CreateMemoryInput,
   createdAt: string | null = null,
   viewerId: string | null = null,
 ): Result<MemoryView> => {
+  const pinAllowed = allowPin(organizationId, viewerId, input.pinned || undefined);
+  if (pinAllowed.error) return pinAllowed;
   const folder = ensureMemoryFolder(organizationId, input.folderId);
   if (folder.error) return folder;
   const created = insertMemory(organizationId, input, createdAt, ownerFor(input.visibility, viewerId) ?? null);
@@ -63,6 +75,8 @@ export const updateMemory = (
   input: UpdateMemoryInput,
   viewerId: string | null = null,
 ): Result<MemoryView> => {
+  const pinAllowed = allowPin(organizationId, viewerId, input.pinned);
+  if (pinAllowed.error) return pinAllowed;
   const allowed = allowPrivatize(organizationId, viewerId, "memories.delete", input.visibility, () =>
     findMemory(organizationId, slug, viewerId),
   );
@@ -167,7 +181,11 @@ export const importMemoryItems = (
   items: RawMemoryImportItem[],
   viewerId: string | null = null,
 ): MemoryImportView => {
-  const results = items.map((item) => importMemoryItem(organizationId, item, viewerId));
+  const results = items.map((item, index): MemoryImportItemView => {
+    const size = importSizeQuota(index + 1);
+    if (size.error) return { slug: item.slug, status: "failed", error: size.error.message };
+    return importMemoryItem(organizationId, item, viewerId);
+  });
   const count = (status: MemoryImportItemView["status"]) => results.filter((item) => item.status === status).length;
   return {
     created: count("created"),
@@ -183,4 +201,14 @@ export const importMemories = (
   organizationId: string,
   { memories }: ImportMemoriesInput,
   viewerId: string | null = null,
-) => upsertMemories(organizationId, memories, viewerId);
+) => {
+  const size = importSizeQuota(memories.length);
+  if (size.error) return size;
+  const quota = memoryQuota(
+    organizationId,
+    memories.map(({ slug }) => slug),
+  );
+  if (quota.error) return quota;
+  const canPin = can(organizationId, viewerId, "memories.pin");
+  return canPin.error ? canPin : upsertMemories(organizationId, memories, viewerId, canPin.data);
+};

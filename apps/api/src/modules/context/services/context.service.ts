@@ -8,11 +8,15 @@ import {
   type Result,
 } from "@runelay/shared";
 import {
+  BRIEF_COMMENT_MARK,
+  BRIEF_DESCRIPTION_MAX_CHARS,
+  BRIEF_FIELD_CONTROL,
   BRIEF_FOLDER_HINT,
   BRIEF_FOOTER,
   BRIEF_MAX_CHARS,
   BRIEF_MEMORY_SHARE,
   BRIEF_MEMORY_TITLE,
+  BRIEF_NAME_MAX_CHARS,
   BRIEF_PINNED_TITLE,
   BRIEF_SKILL_TITLE,
   BRIEF_TITLE,
@@ -57,14 +61,27 @@ export const searchContextWithBodies = (
 
 const firstSentence = (text: string) => (text.split(/(?<=[.!?])\s/)[0] ?? "").trim().slice(0, 200);
 
+const stripCommentMarks = (text: string): string => {
+  const stripped = text.replace(BRIEF_COMMENT_MARK, "");
+  return stripped === text ? text : stripCommentMarks(stripped);
+};
+
+const briefField = (text: string, max: number) =>
+  stripCommentMarks(text.replace(BRIEF_FIELD_CONTROL, " ")).replace(/\s+/g, " ").trim().slice(0, max);
+
+const briefName = (name: string) => briefField(name, BRIEF_NAME_MAX_CHARS);
+
+const briefDescription = (description: string) => briefField(description, BRIEF_DESCRIPTION_MAX_CHARS);
+
 const renderPinned = (pinned: PinnedMemoryRow[]) =>
   pinned.length === 0
     ? ""
     : [
         BRIEF_PINNED_TITLE,
-        ...pinned.map(
-          ({ slug, name, description }) => `- **${name}** (\`${slug}\`)${description ? `: ${description}` : ""}`,
-        ),
+        ...pinned.map(({ slug, name, description }) => {
+          const summary = briefDescription(description);
+          return `- **${briefName(name)}** (\`${slug}\`)${summary ? `: ${summary}` : ""}`;
+        }),
       ].join("\n");
 
 const fitLines = (title: string, lines: string[], budget: number, truncated = BRIEF_TRUNCATED) => {
@@ -81,8 +98,10 @@ const fitLines = (title: string, lines: string[], budget: number, truncated = BR
   return kept.join("\n");
 };
 
-const memoryLine = (memory: MemoryIndexRow) =>
-  `- ${memory.name} (\`${memory.slug}\`)${memory.description ? `: ${memory.description}` : ""}`;
+const memoryLine = (memory: MemoryIndexRow) => {
+  const summary = briefDescription(memory.description);
+  return `- ${briefName(memory.name)} (\`${memory.slug}\`)${summary ? `: ${summary}` : ""}`;
+};
 
 const orderFolders = (folders: MemoryFolderView[]) =>
   folders
@@ -91,7 +110,7 @@ const orderFolders = (folders: MemoryFolderView[]) =>
 
 const folderLabel = (folder: MemoryFolderView, folders: MemoryFolderView[]) => {
   const parent = folders.find((item) => item.id === folder.parentId);
-  return parent ? `${parent.name} / ${folder.name}` : folder.name;
+  return parent ? `${briefName(parent.name)} / ${briefName(folder.name)}` : briefName(folder.name);
 };
 
 const typeLines = (memories: MemoryIndexRow[]) =>
@@ -125,8 +144,8 @@ const folderHint = (folders: MemoryFolderView[], budget: number) => {
 
 const skillLines = (skills: SkillIndexRow[]) =>
   skills.map((skill) => {
-    const summary = firstSentence(skill.description);
-    return `- ${skill.name} (\`${skill.slug}\`)${summary ? `: ${summary}` : ""}`;
+    const summary = firstSentence(briefDescription(skill.description));
+    return `- ${briefName(skill.name)} (\`${skill.slug}\`)${summary ? `: ${summary}` : ""}`;
   });
 
 export const pinnedInstructions = (
@@ -139,7 +158,7 @@ export const pinnedInstructions = (
   const folders = listFolders(organizationId, viewerId);
   if (folders.error) return folders;
   const hint = folderHint(folders.data, budget);
-  const lines = pinned.data.map(({ slug, name }) => `- ${name} (${slug})`);
+  const lines = pinned.data.map(({ slug, name }) => `- ${briefName(name)} (${slug})`);
   const rules = lines.length
     ? fitLines(BRIEF_PINNED_TITLE, lines, budget - (hint ? hint.length + 2 : 0), PINNED_TRUNCATED)
     : "";

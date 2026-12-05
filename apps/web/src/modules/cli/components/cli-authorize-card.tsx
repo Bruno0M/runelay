@@ -5,6 +5,7 @@ import { AnimatePresence, m } from "motion/react";
 import { LogoMark } from "@/components/brand/logo-mark";
 import { Button } from "@/components/ui/action/button";
 import { UI_SPRING } from "@/components/ui/display/spring";
+import { formatDateTime } from "@/lib/format";
 import { translate, translateError, useT } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import { approveCliAuth } from "@/modules/cli/api/cli-auth.api";
@@ -58,10 +59,26 @@ export function CliAuthorizeCard({ request }: CliAuthorizeCardProps) {
             </div>
           </div>
 
-          <div className="flex flex-col items-center gap-2 rounded-xl bg-card px-4 py-5 shadow-xs">
-            <p className="text-[12px] text-muted-foreground">{t("cli.authorize.checkCode")}</p>
-            <p className="font-mono text-3xl font-semibold tracking-[0.14em] tabular-nums">{request.code}</p>
-          </div>
+          <dl className="flex flex-col gap-2 rounded-xl bg-card px-4 py-4 text-[13px] shadow-xs">
+            <div className="flex items-center justify-between gap-3">
+              <dt className="text-muted-foreground">{t("cli.authorize.code")}</dt>
+              <dd className="font-mono font-semibold tracking-[0.08em] tabular-nums">{request.code}</dd>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <dt className="text-muted-foreground">{t("cli.authorize.ip")}</dt>
+              <dd className="truncate font-mono">{request.ip ?? t("cli.authorize.unknown")}</dd>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <dt className="shrink-0 text-muted-foreground">{t("cli.authorize.app")}</dt>
+              <dd className="truncate">{request.userAgent ?? t("cli.authorize.unknown")}</dd>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <dt className="text-muted-foreground">{t("cli.authorize.requestedAt")}</dt>
+              <dd className="tabular-nums">{formatDateTime(request.createdAt)}</dd>
+            </div>
+          </dl>
+
+          <p className="text-center text-[13px] font-medium text-destructive">{t("cli.authorize.warning")}</p>
 
           <p className="text-center text-[13px] text-muted-foreground">{t("cli.authorize.scope")}</p>
 
