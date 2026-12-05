@@ -11,8 +11,11 @@ import { contextRoutes } from "@/modules/context/routes/context.routes";
 import { gatewayRoutes } from "@/modules/gateway/routes/gateway.routes";
 import { googleFilesRoutes } from "@/modules/google/routes/google-files.routes";
 import { memoriesRoutes } from "@/modules/memories/routes/memories.routes";
+import { memoryFoldersRoutes } from "@/modules/memory-folders/routes/memory-folders.routes";
 import { oauthRoutes } from "@/modules/oauth/routes/oauth.routes";
 import { meRoutes, organizationsRoutes } from "@/modules/organizations/routes/organizations.routes";
+import { rolesRoutes } from "@/modules/organizations/routes/role.routes";
+import { invitationsRoutes, membersRoutes, teamInvitationsRoutes } from "@/modules/organizations/routes/team.routes";
 import { skillsRoutes } from "@/modules/skills/routes/skills.routes";
 import { sourcesRoutes } from "@/modules/sources/routes/sources.routes";
 import { systemRoutes } from "@/modules/system/routes/system.routes";
@@ -21,7 +24,11 @@ import { respondError } from "@/shared/http";
 const v1 = new Hono()
   .route("/", authRoutes)
   .route("/me", meRoutes)
+  .route("/organizations/members", membersRoutes)
+  .route("/organizations/invitations", teamInvitationsRoutes)
+  .route("/organizations/roles", rolesRoutes)
   .route("/organizations", organizationsRoutes)
+  .route("/invitations", invitationsRoutes)
   .route("/sources", sourcesRoutes)
   .route("/catalog", catalogRoutes)
   .route("/api-keys", apiKeysRoutes)
@@ -29,6 +36,7 @@ const v1 = new Hono()
   .route("/oauth", oauthRoutes)
   .route("/google", googleFilesRoutes)
   .route("/memories", memoriesRoutes)
+  .route("/memory-folders", memoryFoldersRoutes)
   .route("/skills", skillsRoutes)
   .route("/context", contextRoutes)
   .route("/activity", activityRoutes)

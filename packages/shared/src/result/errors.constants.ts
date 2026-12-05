@@ -14,6 +14,7 @@ export const ERROR_CATALOG = {
     message: "Alguns membros não têm outra organização. Remova-os antes de excluir.",
   },
   MEMORY_NOT_FOUND: { status: 404, message: "Memória não encontrada." },
+  MEMORY_FOLDER_NOT_FOUND: { status: 404, message: "Pasta não encontrada." },
   SKILL_NOT_FOUND: { status: 404, message: "Habilidade não encontrada." },
   SKILL_FILE_NOT_FOUND: { status: 404, message: "Arquivo da habilidade não encontrado." },
   CATALOG_ITEM_NOT_FOUND: { status: 404, message: "Conector não está no catálogo." },
@@ -37,4 +38,9 @@ export const ERROR_CATALOG = {
   UPSTREAM_FAILED: { status: 502, message: "O servidor do runelay respondeu com erro." },
   LICENSE_REQUIRED: { status: 402, message: "Este runelay ainda não tem licença ativa." },
   LICENSE_INVALID: { status: 400, message: "Essa chave de licença não é válida para o runelay." },
+  MEMBER_NOT_FOUND: { status: 404, message: "Membro não encontrado nesta organização." },
+  OWNER_LOCKED: { status: 403, message: "O dono da organização não pode ser alterado nem removido." },
+  INVITATION_NOT_FOUND: { status: 404, message: "Convite não encontrado ou revogado." },
+  ROLE_NOT_FOUND: { status: 404, message: "Cargo não encontrado neste time." },
+  INVITATION_EXPIRED: { status: 410, message: "Este convite expirou. Peça um link novo a quem administra o time." },
 } as const satisfies Record<string, { status: number; message: string }>;

@@ -1,14 +1,21 @@
-import { Brain02Icon } from "@hugeicons/core-free-icons";
-import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
+import { Brain02Icon, CheckmarkSquare02Icon } from "@hugeicons/core-free-icons";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { AnimatePresence, m } from "motion/react";
+import { useState } from "react";
+import { Button } from "@/components/ui/action/button";
 import { LoadMoreSentinel } from "@/components/ui/data/load-more-sentinel";
 import { EmptyState } from "@/components/ui/display/empty-state";
 import { FadeIn } from "@/components/ui/display/fade-in";
 import { Skeleton } from "@/components/ui/display/skeleton";
 import { UI_SPRING } from "@/components/ui/display/spring";
+import { Checkbox } from "@/components/ui/form/checkbox";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { type MemoryListFilter, memoriesQuery } from "@/modules/memory/api/memories.api";
+import { memoryFoldersQuery } from "@/modules/memory/api/memory-folders.api";
+import { findFolder } from "@/modules/memory/utils/memory-folders";
+import { MemoryBulkBar } from "./memory-bulk-bar";
 import { MemoryRow } from "./memory-row";
 
 const PLACEHOLDERS = [0, 1, 2, 3, 4, 5];
@@ -19,6 +26,9 @@ interface MemoryListProps {
 
 export function MemoryList({ filter }: MemoryListProps) {
   const t = useT();
+  const { data: folders = [] } = useQuery(memoryFoldersQuery);
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
   const { data, isPending, isPlaceholderData, hasNextPage, isFetchingNextPage, fetchNextPage } = useInfiniteQuery({
     ...memoriesQuery(filter),
     placeholderData: keepPreviousData,
@@ -35,6 +45,16 @@ export function MemoryList({ filter }: MemoryListProps) {
   }
 
   const memories = data?.pages.flatMap((page) => page.items) ?? [];
+  const chosen = selected.filter((slug) => memories.some((memory) => memory.slug === slug));
+  const allChosen = chosen.length === memories.length;
+
+  const stop = () => {
+    setSelecting(false);
+    setSelected([]);
+  };
+
+  const toggle = (slug: string, next: boolean) =>
+    setSelected((current) => (next ? [...current, slug] : current.filter((item) => item !== slug)));
 
   if (memories.length === 0) {
     return (
@@ -48,6 +68,30 @@ export function MemoryList({ filter }: MemoryListProps) {
 
   return (
     <FadeIn className={cn("-mx-3 flex flex-col transition-opacity duration-200", isPlaceholderData && "opacity-60")}>
+      <div className="flex min-h-9 items-center gap-3 px-3">
+        {selecting ? (
+          <>
+            <div className="flex min-w-0 flex-1 items-center gap-3">
+              <Checkbox
+                checked={allChosen ? true : chosen.length > 0 ? "indeterminate" : false}
+                onCheckedChange={(next) => setSelected(next ? memories.map((memory) => memory.slug) : [])}
+                label={t("teams.bulk.selectAll")}
+              />
+              <span className="truncate text-[13px] text-muted-foreground tabular-nums">
+                {chosen.length > 0 ? t.plural("teams.bulk.selected", chosen.length) : t("teams.bulk.selectAll")}
+              </span>
+            </div>
+            <Button variant="ghost" size="sm" onClick={stop}>
+              {t("common.actions.cancel")}
+            </Button>
+          </>
+        ) : (
+          <Button variant="ghost" size="sm" className="ml-auto" onClick={() => setSelecting(true)}>
+            <HugeiconsIcon icon={CheckmarkSquare02Icon} strokeWidth={1.6} />
+            {t("teams.bulk.select")}
+          </Button>
+        )}
+      </div>
       <ul className="flex flex-col">
         <AnimatePresence initial={false}>
           {memories.map((memory) => (
@@ -60,12 +104,20 @@ export function MemoryList({ filter }: MemoryListProps) {
               transition={{ ...UI_SPRING, mass: 0.7 }}
               className="overflow-hidden"
             >
-              <MemoryRow memory={memory} />
+              <MemoryRow
+                memory={memory}
+                folder={findFolder(folders, memory.folderId)}
+                selected={chosen.includes(memory.slug)}
+                onSelectedChange={selecting ? (next) => toggle(memory.slug, next) : undefined}
+              />
             </m.li>
           ))}
         </AnimatePresence>
       </ul>
       <LoadMoreSentinel active={Boolean(hasNextPage)} busy={isFetchingNextPage} onReach={() => fetchNextPage()} />
+      <AnimatePresence>
+        {selecting && chosen.length > 0 && <MemoryBulkBar key="bulk" slugs={chosen} folders={folders} onDone={stop} />}
+      </AnimatePresence>
     </FadeIn>
   );
 }

@@ -3,18 +3,20 @@ import { FadeIn } from "@/components/ui/display/fade-in";
 import { PageHeader } from "@/components/ui/display/page-header";
 import { SearchField } from "@/components/ui/form/search-field";
 import { useT } from "@/lib/i18n";
-import { type RawSearch, searchEnum, searchString } from "@/lib/search-params";
+import { type RawSearch, searchEnum, searchString, searchValidator } from "@/lib/search-params";
 import { AddConnectorMenu } from "@/modules/catalog/components/add-connector-menu";
 import { CatalogView } from "@/modules/catalog/components/catalog-view";
 import { InstalledView } from "@/modules/catalog/components/installed-view";
 import { RefreshSourcesButton } from "@/modules/catalog/components/refresh-sources-button";
 import { CONNECTOR_TITLE } from "@/modules/catalog/constants/catalog.constants";
 
+const validateSearch = searchValidator((search: RawSearch) => ({
+  tab: searchEnum(["catalog", "installed"], search.tab),
+  query: searchString(search.query),
+}));
+
 export const Route = createFileRoute("/_app/connectors/")({
-  validateSearch: (search: RawSearch) => ({
-    tab: searchEnum(["catalog", "installed"], search.tab),
-    query: searchString(search.query),
-  }),
+  validateSearch,
   component: ConnectorsPage,
 });
 

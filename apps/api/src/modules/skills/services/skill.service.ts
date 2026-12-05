@@ -18,6 +18,7 @@ import {
   upsertSkillFile,
   upsertSkills,
 } from "@/modules/skills/repositories/skill.repository";
+import { allowPrivatize, ownerFor } from "@/shared/utils/visibility";
 
 export {
   deleteSkillRow as deleteSkill,
@@ -27,9 +28,13 @@ export {
   listSkills,
 } from "@/modules/skills/repositories/skill.repository";
 
-export const createSkill = (organizationId: string, input: CreateSkillInput): Result<SkillView> => {
-  const created = insertSkill(organizationId, input);
-  return created.error ? created : findSkill(organizationId, input.slug);
+export const createSkill = (
+  organizationId: string,
+  input: CreateSkillInput,
+  viewerId: string | null = null,
+): Result<SkillView> => {
+  const created = insertSkill(organizationId, input, ownerFor(input.visibility, viewerId) ?? null);
+  return created.error ? created : findSkill(organizationId, input.slug, viewerId);
 };
 
 export const installSkillDocument = (
@@ -65,29 +70,52 @@ export const installSkillDocument = (
   return createSkill(organizationId, parsed.data);
 };
 
-export const updateSkill = (organizationId: string, slug: string, input: UpdateSkillInput): Result<SkillView> => {
-  const updated = updateSkillRow(organizationId, slug, input);
-  return updated.error ? updated : findSkill(organizationId, slug);
+export const updateSkill = (
+  organizationId: string,
+  slug: string,
+  input: UpdateSkillInput,
+  viewerId: string | null = null,
+): Result<SkillView> => {
+  const allowed = allowPrivatize(organizationId, viewerId, "skills.delete", input.visibility, () =>
+    findSkill(organizationId, slug, viewerId),
+  );
+  if (allowed.error) return allowed;
+  const updated = updateSkillRow(organizationId, slug, input, viewerId);
+  return updated.error ? updated : findSkill(organizationId, slug, viewerId);
 };
 
-export const writeSkill = (organizationId: string, { slug, ...fields }: SkillWriteInput): Result<SkillView> => {
-  const exists = skillExists(organizationId, slug);
+export const writeSkill = (
+  organizationId: string,
+  { slug, ...fields }: SkillWriteInput,
+  viewerId: string | null = null,
+): Result<SkillView> => {
+  const exists = skillExists(organizationId, slug, viewerId);
   if (exists.error) return exists;
-  if (exists.data) return updateSkill(organizationId, slug, fields);
-  return createSkill(organizationId, {
-    slug,
-    name: fields.name ?? slug,
-    description: fields.description ?? "",
-    body: fields.body,
-    enabled: true,
-    files: [],
-  });
+  if (exists.data) return updateSkill(organizationId, slug, fields, viewerId);
+  return createSkill(
+    organizationId,
+    {
+      slug,
+      name: fields.name ?? slug,
+      description: fields.description ?? "",
+      body: fields.body,
+      enabled: true,
+      files: [],
+      visibility: fields.visibility,
+    },
+    viewerId,
+  );
 };
 
-export const writeSkillFile = (organizationId: string, slug: string, file: SkillFileInput): Result<SkillView> => {
-  const written = upsertSkillFile(organizationId, slug, file);
-  return written.error ? written : findSkill(organizationId, slug);
+export const writeSkillFile = (
+  organizationId: string,
+  slug: string,
+  file: SkillFileInput,
+  viewerId: string | null = null,
+): Result<SkillView> => {
+  const written = upsertSkillFile(organizationId, slug, file, viewerId);
+  return written.error ? written : findSkill(organizationId, slug, viewerId);
 };
 
-export const importSkills = (organizationId: string, { skills }: ImportSkillsInput) =>
-  upsertSkills(organizationId, skills);
+export const importSkills = (organizationId: string, { skills }: ImportSkillsInput, viewerId: string | null = null) =>
+  upsertSkills(organizationId, skills, viewerId);

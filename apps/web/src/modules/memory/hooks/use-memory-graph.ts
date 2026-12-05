@@ -1,4 +1,4 @@
-import type { MemoryGraphView } from "@runelay/shared";
+import { MEMORY_FOLDER_COLORS, type MemoryFolderColor, type MemoryGraphView } from "@runelay/shared";
 import { useRouter } from "@tanstack/react-router";
 import ForceGraph from "force-graph";
 import { useCallback, useRef } from "react";
@@ -14,6 +14,7 @@ import {
   mix,
   readPalette,
   rgba,
+  spotlightFolders,
 } from "@/modules/memory/utils/memory-graph";
 
 const TAU = Math.PI * 2;
@@ -24,14 +25,24 @@ interface GraphControls {
   focus: (query: string) => void;
   zoomBy: (factor: number) => void;
   fit: () => void;
+  spotlight: (folderId: string | null) => void;
 }
 
-const idleControls: GraphControls = { focus: () => undefined, zoomBy: () => undefined, fit: () => undefined };
+const idleControls: GraphControls = {
+  focus: () => undefined,
+  zoomBy: () => undefined,
+  fit: () => undefined,
+  spotlight: () => undefined,
+};
+
+const folderColors = (from: (color: MemoryFolderColor) => string) =>
+  Object.fromEntries(MEMORY_FOLDER_COLORS.map((color) => [color, from(color)])) as Record<MemoryFolderColor, string>;
 
 export const useMemoryGraph = (data: MemoryGraphView | undefined, initialQuery: string) => {
   const router = useRouter();
   const queryRef = useRef(initialQuery);
   const controlsRef = useRef<GraphControls>(idleControls);
+  const spotRef = useRef<string | null>(null);
 
   const attach = useCallback(
     (container: HTMLDivElement | null) => {
@@ -46,22 +57,48 @@ export const useMemoryGraph = (data: MemoryGraphView | undefined, initialQuery: 
       let lit: string | null = null;
       let fade = 0;
       let fitted = false;
-      let colors = { node: "", strong: "", lifted: "", pinned: "", pinnedLit: "", surface: "", link: "", linkLit: "" };
+      let spot = spotlightFolders(data, spotRef.current);
+      let colors = {
+        node: "",
+        strong: "",
+        lifted: "",
+        pinned: "",
+        pinnedLit: "",
+        surface: "",
+        link: "",
+        linkLit: "",
+        linkDim: "",
+        folder: folderColors(() => ""),
+        folderLit: folderColors(() => ""),
+      };
 
       const isLit = (slug: string) => lit !== null && (slug === lit || Boolean(neighbors.get(lit)?.has(slug)));
       const touches = (link: GraphLink) =>
         lit !== null && (endSlug(link.source) === lit || endSlug(link.target) === lit);
       const dimmed = () => 1 - fade * GRAPH.dim;
+      const inSpot = (node: GraphNode) => spot === null || (node.folderId !== null && spot.has(node.folderId));
+      const spotAlpha = (node: GraphNode) => (inSpot(node) ? 1 : 1 - GRAPH.dim);
+      const spotted = (link: GraphLink) =>
+        spot === null || [link.source, link.target].some((end) => typeof end === "object" && inSpot(end));
 
       const drawNode = (node: GraphNode, ctx: CanvasRenderingContext2D) => {
         const glowing = isLit(node.slug);
-        ctx.globalAlpha = lit && !glowing ? dimmed() : 1;
+        ctx.globalAlpha = (lit && !glowing ? dimmed() : 1) * spotAlpha(node);
         const lifted = glowing && fade > 0;
-        if (node.pinned) ctx.fillStyle = lifted ? colors.pinnedLit : colors.pinned;
+        const x = node.x ?? 0;
+        const y = node.y ?? 0;
+        if (node.color) ctx.fillStyle = (lifted ? colors.folderLit : colors.folder)[node.color];
         else ctx.fillStyle = lifted ? colors.lifted : colors.node;
         ctx.beginPath();
-        ctx.arc(node.x ?? 0, node.y ?? 0, node.radius, 0, TAU);
+        ctx.arc(x, y, node.radius, 0, TAU);
         ctx.fill();
+        if (node.pinned) {
+          ctx.strokeStyle = lifted ? colors.pinnedLit : colors.pinned;
+          ctx.lineWidth = GRAPH.pinnedRing;
+          ctx.beginPath();
+          ctx.arc(x, y, node.radius + GRAPH.pinnedRingGap, 0, TAU);
+          ctx.stroke();
+        }
         ctx.globalAlpha = 1;
       };
 
@@ -90,7 +127,8 @@ export const useMemoryGraph = (data: MemoryGraphView | undefined, initialQuery: 
           const y = node.y ?? 0;
           if (x < start.x || x > end.x || y < start.y || y > end.y) continue;
           const glowing = isLit(node.slug);
-          const alpha = lit ? (glowing ? Math.max(zoomAlpha, fade) : zoomAlpha * dimmed()) : zoomAlpha;
+          const alpha =
+            (lit ? (glowing ? Math.max(zoomAlpha, fade) : zoomAlpha * dimmed()) : zoomAlpha) * spotAlpha(node);
           if (alpha < 0.02) continue;
           const text = hidden ? maskName(node.name) : node.name;
           const half = ctx.measureText(text).width / 2 + gap;
@@ -124,6 +162,9 @@ export const useMemoryGraph = (data: MemoryGraphView | undefined, initialQuery: 
           surface: rgba(palette.surface, 1),
           link: rgba(palette.strong, GRAPH.linkAlpha * (lit ? dimmed() : 1)),
           linkLit: rgba(palette.strong, GRAPH.linkAlpha + (GRAPH.linkLitAlpha - GRAPH.linkAlpha) * fade),
+          linkDim: rgba(palette.strong, GRAPH.linkAlpha * (1 - GRAPH.dim)),
+          folder: folderColors((color) => rgba(palette.folders[color], GRAPH.folderAlpha)),
+          folderLit: folderColors((color) => rgba(palette.folders[color], 1)),
         };
       };
 
@@ -141,6 +182,10 @@ export const useMemoryGraph = (data: MemoryGraphView | undefined, initialQuery: 
         focus,
         fit,
         zoomBy: (factor) => graph.zoom(graph.zoom() * factor, GRAPH.zoomMs),
+        spotlight: (folderId) => {
+          spot = spotlightFolders(data, folderId);
+          redraw();
+        },
       };
 
       graph
@@ -155,7 +200,7 @@ export const useMemoryGraph = (data: MemoryGraphView | undefined, initialQuery: 
           ctx.arc(node.x ?? 0, node.y ?? 0, node.radius + GRAPH.hitPadding, 0, TAU);
           ctx.fill();
         })
-        .linkColor((link) => (touches(link) ? colors.linkLit : colors.link))
+        .linkColor((link) => (touches(link) ? colors.linkLit : spotted(link) ? colors.link : colors.linkDim))
         .linkWidth((link) => (touches(link) ? GRAPH.linkLitWidth : GRAPH.linkWidth))
         .autoPauseRedraw(true)
         .minZoom(GRAPH.minZoom)
@@ -220,6 +265,10 @@ export const useMemoryGraph = (data: MemoryGraphView | undefined, initialQuery: 
     attach,
     focus,
     fit: () => controlsRef.current.fit(),
+    spotlight: (folderId: string | null) => {
+      spotRef.current = folderId;
+      controlsRef.current.spotlight(folderId);
+    },
     zoomIn: () => controlsRef.current.zoomBy(GRAPH.zoomStep),
     zoomOut: () => controlsRef.current.zoomBy(1 / GRAPH.zoomStep),
   };

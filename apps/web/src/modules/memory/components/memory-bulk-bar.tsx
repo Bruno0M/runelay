@@ -1,0 +1,47 @@
+import { FolderTransferIcon } from "@hugeicons/core-free-icons";
+import { HugeiconsIcon } from "@hugeicons/react";
+import type { MemoryFolderView } from "@runelay/shared";
+import { m } from "motion/react";
+import { Button } from "@/components/ui/action/button";
+import { UI_SPRING } from "@/components/ui/display/spring";
+import { useT } from "@/lib/i18n";
+import { useMoveMemories } from "@/modules/memory/hooks/use-move-memories";
+import { MemoryFolderPicker } from "./memory-folder-picker";
+
+interface MemoryBulkBarProps {
+  slugs: string[];
+  folders: MemoryFolderView[];
+  onDone: () => void;
+}
+
+export function MemoryBulkBar({ slugs, folders, onDone }: MemoryBulkBarProps) {
+  const t = useT();
+  const move = useMoveMemories();
+
+  return (
+    <m.div
+      initial={{ opacity: 0, y: 12, scale: 0.98 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={{ opacity: 0, y: 12, scale: 0.98 }}
+      transition={UI_SPRING}
+      className="sticky bottom-4 z-10 mx-auto flex max-w-full flex-wrap items-center justify-center gap-1 rounded-xl bg-popover p-1.5 text-popover-foreground shadow-xl"
+    >
+      <span className="px-2 text-[13px] font-medium tabular-nums">{t.plural("teams.bulk.selected", slugs.length)}</span>
+      <MemoryFolderPicker
+        folders={folders}
+        side="top"
+        align="center"
+        onChange={(folderId) => {
+          move.mutate({ slugs, folderId });
+          onDone();
+        }}
+        trigger={
+          <Button variant="ghost" size="sm">
+            <HugeiconsIcon icon={FolderTransferIcon} strokeWidth={1.6} />
+            {t("memory.folders.move")}
+          </Button>
+        }
+      />
+    </m.div>
+  );
+}

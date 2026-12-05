@@ -25,6 +25,8 @@ export const layoutMessages = {
     setupAgents: "Configurar agentes",
     organization: "Organização",
     members: "Membros",
+    roles: "Cargos",
+    team: "Time",
     settings: "Configurações",
     server: "Servidor",
     profile: "Perfil",

@@ -17,6 +17,8 @@ import {
   Store01Icon,
   UserGroupIcon,
   UserIcon,
+  UserMultipleIcon,
+  UserShield01Icon,
 } from "@hugeicons/core-free-icons";
 import { linkOptions } from "@tanstack/react-router";
 import type { NavCategory } from "./nav.types";
@@ -97,9 +99,21 @@ export const NAV_CATEGORIES: NavCategory[] = [
           { label: "layout.nav.setupAgents", icon: ComputerTerminal01Icon, link: linkOptions({ to: "/setup" }) },
         ],
       },
+    ],
+  },
+  {
+    id: "team",
+    label: "layout.nav.team",
+    icon: UserGroupIcon,
+    link: linkOptions({ to: "/members" }),
+    paths: ["/members"],
+    sections: [
       {
-        label: "layout.nav.organization",
-        items: [{ label: "layout.nav.members", icon: UserGroupIcon, soon: true }],
+        label: "layout.nav.team",
+        items: [
+          { label: "layout.nav.members", icon: UserMultipleIcon, link: linkOptions({ to: "/members" }), exact: true },
+          { label: "layout.nav.roles", icon: UserShield01Icon, link: linkOptions({ to: "/members/roles" }) },
+        ],
       },
     ],
   },

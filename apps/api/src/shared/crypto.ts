@@ -4,6 +4,8 @@ import { env } from "@/config/env";
 
 const key = createHash("sha256").update(`runeley:sources:${env.RUNELAY_SECRET}`).digest();
 
+export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
+
 export const seal = (value: unknown): string => {
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", key, iv);

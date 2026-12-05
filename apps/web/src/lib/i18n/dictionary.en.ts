@@ -17,6 +17,7 @@ import { setupMessages } from "@/modules/setup/i18n.en";
 import { skillsMessages } from "@/modules/skills/i18n.en";
 import { sourcesMessages } from "@/modules/sources/i18n.en";
 import { systemMessages } from "@/modules/system/i18n.en";
+import { teamsMessages } from "@/modules/teams/i18n.en";
 
 export const dictionary = {
   common: commonMessages,
@@ -38,4 +39,5 @@ export const dictionary = {
   skills: skillsMessages,
   sources: sourcesMessages,
   system: systemMessages,
+  teams: teamsMessages,
 };

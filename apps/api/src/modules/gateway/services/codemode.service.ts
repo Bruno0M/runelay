@@ -17,7 +17,7 @@ import {
 } from "@/modules/gateway/constants/codemode.constants";
 import { SEARCH_PREVIEW_LENGTH } from "@/modules/gateway/constants/gateway.constants";
 import { trackedMethod } from "@/modules/gateway/services/runelay-namespace";
-import { rankByQuery } from "@/modules/gateway/services/search.service";
+import { loadSourceContexts, rankByQuery } from "@/modules/gateway/services/search.service";
 import type { CodemodeEntry, ConnectorCatalog, GatewayCaller, ToolSet } from "@/modules/gateway/types/gateway.types";
 import {
   hasRequiredArgs,
@@ -72,16 +72,30 @@ export const codemodeNamespace = (caller: GatewayCaller, { sources, toolsOf }: C
       const connectorEntries = loaded
         .flatMap(({ data }) => data ?? [])
         .map(({ source, name, description }) => ({
+          source,
           path: `${toIdentifier(source)}.${toIdentifier(name)}`,
           description: description.replace(/\s+/g, " ").trim().slice(0, SEARCH_PREVIEW_LENGTH),
         }));
+      const ranked = rankByQuery<CodemodeEntry & { source?: string }>(
+        [...BUILTIN_ENTRIES, ...connectorEntries],
+        ({ path, description }) => `${path} ${description}`,
+        query,
+        limit,
+      );
+      const contexts = loadSourceContexts(
+        caller.organizationId,
+        ranked.flatMap(({ source }) => (source ? [source] : [])),
+        caller.viewerId,
+      );
+      if (contexts.error) return contexts;
+      const described = new Set<string>();
       return ok(
-        rankByQuery(
-          [...BUILTIN_ENTRIES, ...connectorEntries],
-          ({ path, description }) => `${path} ${description}`,
-          query,
-          limit,
-        ),
+        ranked.map(({ source, ...entry }): CodemodeEntry => {
+          if (!source || described.has(source)) return entry;
+          described.add(source);
+          const context = contexts.data.get(source);
+          return context ? { ...entry, context } : entry;
+        }),
       );
     },
   ),
@@ -111,8 +125,8 @@ export const codemodeNamespace = (caller: GatewayCaller, { sources, toolsOf }: C
   ),
 });
 
-export const executeDescription = (organizationId: string) => {
-  const views = listSourceViews(organizationId);
+export const executeDescription = ({ organizationId, viewerId }: GatewayCaller) => {
+  const views = listSourceViews(organizationId, undefined, viewerId);
   const sourceLines = connectorSources(views.data ?? []).map(
     ({ name, status, toolCount }) =>
       `- ${toIdentifier(name)}: ${SOURCE_STATUS_LINES[status]}${status === "ok" ? `, ${toolCount} tools` : ""}`,

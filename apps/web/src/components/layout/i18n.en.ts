@@ -28,6 +28,8 @@ export const layoutMessages: MessagesShape<typeof ptBR> = {
     setupAgents: "Set up agents",
     organization: "Organization",
     members: "Members",
+    roles: "Roles",
+    team: "Team",
     settings: "Settings",
     server: "Server",
     profile: "Profile",

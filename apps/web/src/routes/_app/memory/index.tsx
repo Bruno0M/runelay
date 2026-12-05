@@ -1,5 +1,7 @@
 import { Add01Icon, ListViewIcon, NeuralNetworkIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
+import { MEMORY_FOLDER_NONE } from "@runelay/shared";
+import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { lazy, Suspense, useState } from "react";
 import { Button } from "@/components/ui/action/button";
@@ -9,34 +11,45 @@ import { SegmentedControl } from "@/components/ui/display/segmented-control";
 import { Skeleton } from "@/components/ui/display/skeleton";
 import { SearchField } from "@/components/ui/form/search-field";
 import { useT } from "@/lib/i18n";
-import { type RawSearch, searchBoolean, searchEnum, searchString } from "@/lib/search-params";
+import { type RawSearch, searchBoolean, searchEnum, searchString, searchValidator } from "@/lib/search-params";
 import type { MemoryListFilter } from "@/modules/memory/api/memories.api";
+import { memoryFoldersQuery } from "@/modules/memory/api/memory-folders.api";
 import { CreateMemoryDialog } from "@/modules/memory/components/create-memory-dialog";
 import { MemoryFilterPopover } from "@/modules/memory/components/memory-filter-popover";
+import { MemoryFolderStrip } from "@/modules/memory/components/memory-folder-strip";
 import { MemoryHealthCard } from "@/modules/memory/components/memory-health-card";
 import { MemoryList } from "@/modules/memory/components/memory-list";
 import { MemoryTotal } from "@/modules/memory/components/memory-total";
 import { MEMORY_FILTER_TITLE, MEMORY_FILTER_VALUES, MEMORY_VIEWS } from "@/modules/memory/constants/memory.constants";
+import { VISIBILITY_VALUES } from "@/modules/teams/constants/teams.constants";
+import { useCan } from "@/modules/teams/hooks/use-can";
 
 const MemoryGraph = lazy(() =>
   import("@/modules/memory/components/memory-graph").then((module) => ({ default: module.MemoryGraph })),
 );
 
+const validateSearch = searchValidator((search: RawSearch) => ({
+  query: searchString(search.query),
+  filter: searchEnum(MEMORY_FILTER_VALUES, search.filter),
+  pinned: searchBoolean(search.pinned),
+  view: searchEnum(MEMORY_VIEWS, search.view),
+  visibility: searchEnum(VISIBILITY_VALUES, search.visibility),
+  folder: searchString(search.folder),
+}));
+
 export const Route = createFileRoute("/_app/memory/")({
-  validateSearch: (search: RawSearch) => ({
-    query: searchString(search.query),
-    filter: searchEnum(MEMORY_FILTER_VALUES, search.filter),
-    pinned: searchBoolean(search.pinned),
-    view: searchEnum(MEMORY_VIEWS, search.view),
-  }),
+  validateSearch,
   component: MemoryPage,
 });
 
 function MemoryPage() {
   const t = useT();
-  const { query = "", filter = "all", pinned, view = "list" } = Route.useSearch();
+  const { query = "", filter = "all", pinned, view = "list", visibility, folder } = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
+  const { data: folders = [] } = useQuery(memoryFoldersQuery);
+  const createFolderId = folder && folder !== MEMORY_FOLDER_NONE ? folder : null;
   const [creating, setCreating] = useState(false);
+  const canWrite = useCan("memories.write");
   const search = (value: string) =>
     navigate({ search: (prev) => ({ ...prev, query: value || undefined }), replace: true });
   const type = filter === "pinned" ? "all" : filter;
@@ -45,6 +58,8 @@ function MemoryPage() {
     query,
     type: type === "all" ? undefined : type,
     pinned: onlyPinned || undefined,
+    visibility,
+    folder,
   };
   const title = t(MEMORY_FILTER_TITLE[type === "all" && onlyPinned ? "pinned" : type]);
 
@@ -62,10 +77,12 @@ function MemoryPage() {
         ]}
       />
       <HideNamesToggle />
-      <Button onClick={() => setCreating(true)} size={view === "graph" ? "default" : "sm"}>
-        <HugeiconsIcon icon={Add01Icon} strokeWidth={1.8} />
-        {t("memory.page.create")}
-      </Button>
+      {canWrite && (
+        <Button onClick={() => setCreating(true)} size={view === "graph" ? "default" : "sm"}>
+          <HugeiconsIcon icon={Add01Icon} strokeWidth={1.8} />
+          {t("memory.page.create")}
+        </Button>
+      )}
     </>
   );
 
@@ -78,7 +95,7 @@ function MemoryPage() {
         <Suspense fallback={<Skeleton className="absolute inset-0 rounded-none bg-muted/40" />}>
           <MemoryGraph title={title} query={query} onQueryChange={search} actions={actions} />
         </Suspense>
-        <CreateMemoryDialog open={creating} onOpenChange={setCreating} />
+        <CreateMemoryDialog open={creating} onOpenChange={setCreating} folders={folders} />
       </section>
     );
   }
@@ -108,15 +125,30 @@ function MemoryPage() {
                   replace: true,
                 })
               }
+              visibility={visibility}
+              onVisibilityChange={(next) =>
+                navigate({ search: (prev) => ({ ...prev, visibility: next }), replace: true })
+              }
             />
           </div>
+          <MemoryFolderStrip
+            folders={folders}
+            value={folder}
+            onChange={(next) => navigate({ search: (prev) => ({ ...prev, folder: next }), replace: true })}
+          />
           <MemoryList filter={listFilter} />
         </div>
         <aside className="order-1 lg:sticky lg:top-8 lg:order-2">
           <MemoryHealthCard />
         </aside>
       </div>
-      <CreateMemoryDialog open={creating} onOpenChange={setCreating} />
+      <CreateMemoryDialog
+        key={createFolderId ?? "unfiled"}
+        open={creating}
+        onOpenChange={setCreating}
+        folders={folders}
+        defaultFolderId={createFolderId}
+      />
     </section>
   );
 }

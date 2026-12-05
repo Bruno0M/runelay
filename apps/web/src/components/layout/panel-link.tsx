@@ -15,7 +15,7 @@ interface PanelLinkProps {
 
 export function PanelLink({ item, scope, onNavigate }: PanelLinkProps) {
   const t = useT();
-  const active = useLinkActive(item.link);
+  const active = useLinkActive(item.link, item.exact);
 
   return (
     <Link

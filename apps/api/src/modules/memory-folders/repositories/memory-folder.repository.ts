@@ -1,0 +1,146 @@
+import type { SQLQueryBindings } from "bun:sqlite";
+import {
+  attemptSync,
+  type CreateMemoryFolderInput,
+  type MemoryFolderView,
+  type Result,
+  type UpdateMemoryFolderInput,
+} from "@runelay/shared";
+import { db } from "@/db/connection";
+import {
+  FOLDER_COLUMNS,
+  FOLDER_LIST_SQL,
+  FOLDER_VIEW_SELECT,
+} from "@/modules/memory-folders/constants/memory-folder.constants";
+import type { MemoryFolderRow } from "@/modules/memory-folders/types/memory-folder.types";
+import { SQL_NOW } from "@/shared/constants/sql.constants";
+
+export const listFolders = (organizationId: string, viewerId: string | null = null): Result<MemoryFolderView[]> =>
+  attemptSync(
+    () => db.query<MemoryFolderView, (string | null)[]>(FOLDER_LIST_SQL).all(viewerId, organizationId),
+    "STORAGE_FAILED",
+  );
+
+export const findFolderView = (
+  organizationId: string,
+  id: string,
+  viewerId: string | null = null,
+): Result<MemoryFolderView | null> =>
+  attemptSync(
+    () =>
+      db
+        .query<MemoryFolderView, (string | null)[]>(`${FOLDER_VIEW_SELECT} WHERE f.organization_id = ? AND f.id = ?`)
+        .get(viewerId, organizationId, id),
+    "STORAGE_FAILED",
+  );
+
+export const findFolderByRef = (organizationId: string, ref: string): Result<MemoryFolderRow | null> =>
+  attemptSync(
+    () =>
+      db
+        .query<MemoryFolderRow, string[]>(
+          `SELECT ${FOLDER_COLUMNS} FROM memory_folders f
+           WHERE f.organization_id = ?1 AND (f.id = ?2 OR f.name = ?2 COLLATE NOCASE)
+           ORDER BY f.id = ?2 DESC, f.parent_id IS NOT NULL, f.position LIMIT 1`,
+        )
+        .get(organizationId, ref),
+    "STORAGE_FAILED",
+  );
+
+export const findFolder = (organizationId: string, id: string): Result<MemoryFolderRow | null> =>
+  attemptSync(
+    () =>
+      db
+        .query<MemoryFolderRow, string[]>(
+          `SELECT ${FOLDER_COLUMNS} FROM memory_folders f WHERE f.organization_id = ? AND f.id = ?`,
+        )
+        .get(organizationId, id),
+    "STORAGE_FAILED",
+  );
+
+export const describeFolderSlot = (
+  organizationId: string,
+  id: string,
+  parentId: string | null,
+  name: string,
+): Result<{ taken: boolean; children: number }> =>
+  attemptSync(
+    () => ({
+      taken:
+        db
+          .query(
+            `SELECT 1 FROM memory_folders WHERE organization_id = ? AND COALESCE(parent_id, '') = ?
+               AND name = ? COLLATE NOCASE AND id <> ?`,
+          )
+          .get(organizationId, parentId ?? "", name, id) !== null,
+      children:
+        db
+          .query<{ total: number }, string[]>(
+            "SELECT COUNT(*) AS total FROM memory_folders WHERE organization_id = ? AND parent_id = ?",
+          )
+          .get(organizationId, id)?.total ?? 0,
+    }),
+    "STORAGE_FAILED",
+  );
+
+export const insertFolder = (
+  organizationId: string,
+  id: string,
+  { name, color, parentId, position }: CreateMemoryFolderInput,
+): Result<null> =>
+  attemptSync(() => {
+    db.query(
+      `INSERT INTO memory_folders (organization_id, id, name, color, parent_id, position)
+       VALUES (?1, ?2, ?3, ?4, ?5, COALESCE(?6, (SELECT COALESCE(MAX(position) + 1, 0) FROM memory_folders
+         WHERE organization_id = ?1 AND COALESCE(parent_id, '') = COALESCE(?5, ''))))`,
+    ).run(organizationId, id, name, color, parentId ?? null, position ?? null);
+    return null;
+  }, "STORAGE_FAILED");
+
+export const updateFolderRow = (
+  organizationId: string,
+  id: string,
+  { name, color, parentId, position }: UpdateMemoryFolderInput,
+): Result<null> =>
+  attemptSync(() => {
+    db.query<null, SQLQueryBindings[]>(
+      `UPDATE memory_folders SET name = COALESCE(?, name), color = COALESCE(?, color),
+         parent_id = CASE WHEN ? THEN ? ELSE parent_id END, position = COALESCE(?, position), updated_at = ${SQL_NOW}
+       WHERE organization_id = ? AND id = ?`,
+    ).run(
+      name ?? null,
+      color ?? null,
+      parentId === undefined ? 0 : 1,
+      parentId ?? null,
+      position ?? null,
+      organizationId,
+      id,
+    );
+    return null;
+  }, "STORAGE_FAILED");
+
+export const deleteFolderRow = (organizationId: string, id: string): Result<boolean> =>
+  attemptSync(
+    db.transaction(() => {
+      const folder = db
+        .query<{ name: string }, string[]>("SELECT name FROM memory_folders WHERE organization_id = ? AND id = ?")
+        .get(organizationId, id);
+      if (!folder) return false;
+      db.query("UPDATE memories SET folder_id = NULL WHERE organization_id = ? AND folder_id = ?").run(
+        organizationId,
+        id,
+      );
+      db.query(
+        `UPDATE memory_folders SET name = ?3 || ' / ' || name WHERE organization_id = ?1 AND parent_id = ?2
+           AND EXISTS (SELECT 1 FROM memory_folders r WHERE r.organization_id = ?1 AND r.parent_id IS NULL
+             AND r.name = memory_folders.name COLLATE NOCASE)`,
+      ).run(organizationId, id, folder.name);
+      db.query("UPDATE memory_folders SET parent_id = NULL WHERE organization_id = ? AND parent_id = ?").run(
+        organizationId,
+        id,
+      );
+      db.query("DELETE FROM memory_folders WHERE organization_id = ? AND id = ?").run(organizationId, id);
+      return true;
+    }),
+    "STORAGE_FAILED",
+  );

@@ -28,6 +28,14 @@ export const BRIEF_FOOTER = [
   "- Fato, decisão ou regra nova vira memória com `runelay.write_memory`, nunca em arquivo local: o runelay é a fonte da verdade e todos os agentes leem dele.",
 ].join("\n");
 
+export const BRIEF_UNFILED_TITLE = "Sem pasta";
+
+export const BRIEF_FOLDER_HINT =
+  '- Para carregar só um assunto, passe `folder` (nome da pasta) no `runelay.search_context`; com `query: "*"` ele lista a pasta inteira.';
+
+export const FOLDER_INSTRUCTIONS =
+  'Memory folders (pass `folder` to runelay.search_context inside execute to load one; query "*" lists the whole folder)';
+
 export const MEMORY_TYPE_TITLES: Record<MemoryType, string> = {
   user: "Sobre a pessoa",
   feedback: "Como trabalhar",

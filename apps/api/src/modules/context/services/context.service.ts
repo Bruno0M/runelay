@@ -3,10 +3,12 @@ import {
   type ContextClient,
   type ContextHitView,
   type ContextSearchInput,
+  type MemoryFolderView,
   ok,
   type Result,
 } from "@runelay/shared";
 import {
+  BRIEF_FOLDER_HINT,
   BRIEF_FOOTER,
   BRIEF_MAX_CHARS,
   BRIEF_MEMORY_SHARE,
@@ -15,6 +17,8 @@ import {
   BRIEF_SKILL_TITLE,
   BRIEF_TITLE,
   BRIEF_TRUNCATED,
+  BRIEF_UNFILED_TITLE,
+  FOLDER_INSTRUCTIONS,
   MEMORY_TYPE_TITLES,
   PINNED_TRUNCATED,
   SEARCH_BODY_HITS,
@@ -26,14 +30,16 @@ import {
   searchContext,
 } from "@/modules/context/repositories/context.repository";
 import type { MemoryIndexRow, PinnedMemoryRow, SkillIndexRow } from "@/modules/context/types/context.types";
+import { listFolders } from "@/modules/memory-folders/repositories/memory-folder.repository";
 
 export { searchContext };
 
 export const searchContextWithBodies = (
   organizationId: string,
   input: ContextSearchInput,
+  viewerId: string | null = null,
 ): Result<(ContextHitView & { body?: string })[]> => {
-  const hits = searchContext(organizationId, input);
+  const hits = searchContext(organizationId, input, viewerId);
   if (hits.error) return hits;
   const top = hits.data
     .filter((hit) => hit.kind === "memory")
@@ -75,11 +81,47 @@ const fitLines = (title: string, lines: string[], budget: number, truncated = BR
   return kept.join("\n");
 };
 
-const memoryLines = (memories: MemoryIndexRow[]) =>
-  memories.flatMap((memory, index) => {
-    const line = `- ${memory.name} (\`${memory.slug}\`)${memory.description ? `: ${memory.description}` : ""}`;
-    return memories[index - 1]?.type === memory.type ? [line] : [`### ${MEMORY_TYPE_TITLES[memory.type]}`, line];
-  });
+const memoryLine = (memory: MemoryIndexRow) =>
+  `- ${memory.name} (\`${memory.slug}\`)${memory.description ? `: ${memory.description}` : ""}`;
+
+const orderFolders = (folders: MemoryFolderView[]) =>
+  folders
+    .filter((folder) => folder.parentId === null)
+    .flatMap((root) => [root, ...folders.filter((folder) => folder.parentId === root.id)]);
+
+const folderLabel = (folder: MemoryFolderView, folders: MemoryFolderView[]) => {
+  const parent = folders.find((item) => item.id === folder.parentId);
+  return parent ? `${parent.name} / ${folder.name}` : folder.name;
+};
+
+const typeLines = (memories: MemoryIndexRow[]) =>
+  memories.flatMap((memory, index) =>
+    memories[index - 1]?.type === memory.type
+      ? [memoryLine(memory)]
+      : [`### ${MEMORY_TYPE_TITLES[memory.type]}`, memoryLine(memory)],
+  );
+
+const folderLines = (memories: MemoryIndexRow[], folders: MemoryFolderView[]) =>
+  [
+    ...orderFolders(folders).map((folder) => ({
+      title: folderLabel(folder, folders),
+      items: memories.filter((memory) => memory.folderId === folder.id),
+    })),
+    { title: BRIEF_UNFILED_TITLE, items: memories.filter((memory) => memory.folderId === null) },
+  ]
+    .filter((group) => group.items.length > 0)
+    .flatMap((group) => [`### ${group.title} (${group.items.length})`, ...group.items.map(memoryLine)]);
+
+const memoryLines = (memories: MemoryIndexRow[], folders: MemoryFolderView[]) =>
+  folders.length ? folderLines(memories, folders) : typeLines(memories);
+
+const folderHint = (folders: MemoryFolderView[], budget: number) => {
+  if (folders.length === 0) return "";
+  const list = orderFolders(folders).map((folder) => `${folderLabel(folder, folders)} (${folder.memoryCount})`);
+  const hint = `${FOLDER_INSTRUCTIONS}: ${list.join(", ")}.`;
+  const limit = Math.floor(budget / 2);
+  return hint.length > limit ? `${hint.slice(0, Math.max(0, limit - 3))}...` : hint;
+};
 
 const skillLines = (skills: SkillIndexRow[]) =>
   skills.map((skill) => {
@@ -87,24 +129,40 @@ const skillLines = (skills: SkillIndexRow[]) =>
     return `- ${skill.name} (\`${skill.slug}\`)${summary ? `: ${summary}` : ""}`;
   });
 
-export const pinnedInstructions = (organizationId: string, budget: number): Result<string> => {
-  const pinned = listPinnedMemories(organizationId);
+export const pinnedInstructions = (
+  organizationId: string,
+  budget: number,
+  viewerId: string | null = null,
+): Result<string> => {
+  const pinned = listPinnedMemories(organizationId, viewerId);
   if (pinned.error) return pinned;
-  if (pinned.data.length === 0) return ok("");
+  const folders = listFolders(organizationId, viewerId);
+  if (folders.error) return folders;
+  const hint = folderHint(folders.data, budget);
   const lines = pinned.data.map(({ slug, name }) => `- ${name} (${slug})`);
-  return ok(fitLines(BRIEF_PINNED_TITLE, lines, budget, PINNED_TRUNCATED));
+  const rules = lines.length
+    ? fitLines(BRIEF_PINNED_TITLE, lines, budget - (hint ? hint.length + 2 : 0), PINNED_TRUNCATED)
+    : "";
+  return ok([rules, hint].filter(Boolean).join("\n\n"));
 };
 
-export const buildBrief = (organizationId: string, client: ContextClient): Result<ContextBriefView> => {
-  const sources = loadBriefSources(organizationId);
+export const buildBrief = (
+  organizationId: string,
+  client: ContextClient,
+  viewerId: string | null = null,
+): Result<ContextBriefView> => {
+  const sources = loadBriefSources(organizationId, viewerId);
   if (sources.error) return sources;
-  const { pinned, memories, skills } = sources.data;
+  const { pinned, memories, skills, folders } = sources.data;
   const head = [BRIEF_TITLE, renderPinned(pinned)].filter(Boolean).join("\n\n");
-  const budget = Math.max(0, BRIEF_MAX_CHARS - head.length - BRIEF_FOOTER.length - 8);
+  const footer = folders.length ? `${BRIEF_FOOTER}\n${BRIEF_FOLDER_HINT}` : BRIEF_FOOTER;
+  const budget = Math.max(0, BRIEF_MAX_CHARS - head.length - footer.length - 8);
   const memoryBudget = Math.floor(budget * (skills.length ? BRIEF_MEMORY_SHARE : 1));
-  const memorySection = memories.length ? fitLines(BRIEF_MEMORY_TITLE, memoryLines(memories), memoryBudget) : "";
+  const memorySection = memories.length
+    ? fitLines(BRIEF_MEMORY_TITLE, memoryLines(memories, folders), memoryBudget)
+    : "";
   const skillBudget = budget - memorySection.length;
   const skillSection = skills.length ? fitLines(BRIEF_SKILL_TITLE, skillLines(skills), skillBudget) : "";
-  const markdown = [head, memorySection, skillSection, BRIEF_FOOTER].filter(Boolean).join("\n\n");
+  const markdown = [head, memorySection, skillSection, footer].filter(Boolean).join("\n\n");
   return ok({ client, markdown, pinnedCount: pinned.length, skillCount: skills.length });
 };

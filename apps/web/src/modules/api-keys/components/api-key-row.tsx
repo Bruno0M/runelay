@@ -1,6 +1,6 @@
 import { Activity01Icon, Delete02Icon } from "@hugeicons/core-free-icons";
 import type { ApiKeyView } from "@runelay/shared";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { IconAction } from "@/components/ui/action/icon-action";
 import { ConfirmPopover } from "@/components/ui/overlay/confirm-popover";
@@ -8,6 +8,8 @@ import { formatDate } from "@/lib/format";
 import { translate, translateError, useT } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import { apiKeysQuery, deleteApiKey } from "@/modules/api-keys/api/api-keys.api";
+import { meQuery } from "@/modules/auth/api/session.api";
+import { useCan } from "@/modules/teams/hooks/use-can";
 import { KeyActivityDialog } from "./key-activity-dialog";
 
 interface ApiKeyRowProps {
@@ -19,6 +21,9 @@ export function ApiKeyRow({ apiKey }: ApiKeyRowProps) {
   const queryClient = useQueryClient();
   const [confirming, setConfirming] = useState(false);
   const [inspecting, setInspecting] = useState(false);
+  const { data: me } = useQuery(meQuery);
+  const canManageAll = useCan("apiKeys.manage");
+  const canRevoke = canManageAll || (apiKey.ownerId !== null && apiKey.ownerId === me?.user.id);
   const label = apiKey.name ?? t("apiKeys.unnamed");
 
   const revoke = useMutation({
@@ -45,15 +50,17 @@ export function ApiKeyRow({ apiKey }: ApiKeyRowProps) {
         </span>
       </div>
       <IconAction icon={Activity01Icon} label={t("apiKeys.activity")} onClick={() => setInspecting(true)} />
-      <ConfirmPopover
-        open={confirming}
-        onOpenChange={setConfirming}
-        trigger={<IconAction icon={Delete02Icon} label={t("apiKeys.revoke")} tone="destructive" />}
-        title={t("apiKeys.revokeTitle", { name: label })}
-        description={t("apiKeys.revokeDescription")}
-        confirmLabel={t("apiKeys.revoke")}
-        onConfirm={() => revoke.mutate()}
-      />
+      {canRevoke && (
+        <ConfirmPopover
+          open={confirming}
+          onOpenChange={setConfirming}
+          trigger={<IconAction icon={Delete02Icon} label={t("apiKeys.revoke")} tone="destructive" />}
+          title={t("apiKeys.revokeTitle", { name: label })}
+          description={t("apiKeys.revokeDescription")}
+          confirmLabel={t("apiKeys.revoke")}
+          onConfirm={() => revoke.mutate()}
+        />
+      )}
       <KeyActivityDialog keyId={apiKey.id} label={label} open={inspecting} onOpenChange={setInspecting} />
     </div>
   );

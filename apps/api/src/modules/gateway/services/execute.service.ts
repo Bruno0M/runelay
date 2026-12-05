@@ -12,8 +12,8 @@ import { toIdentifier } from "@/modules/gateway/utils/schema-to-typescript";
 import { listSources } from "@/modules/sources/repositories/source.repository";
 
 export const runCode = async (caller: GatewayCaller, code: string): Promise<Result<ExecuteOutput>> => {
-  const { organizationId } = caller;
-  const listed = listSources(organizationId);
+  const { organizationId, viewerId } = caller;
+  const listed = listSources(organizationId, viewerId);
   if (listed.error) return listed;
   const sources = connectorSources(listed.data);
   const loaded = new Map<string, Promise<Result<Tool[]>>>();

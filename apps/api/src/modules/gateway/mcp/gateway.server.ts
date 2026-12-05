@@ -28,6 +28,7 @@ import {
 import { toToolResponse } from "@/modules/gateway/mcp/tool-response";
 import { executeDescription } from "@/modules/gateway/services/codemode.service";
 import { runCode } from "@/modules/gateway/services/execute.service";
+import { permitted, permittedWrite } from "@/modules/gateway/services/runelay-namespace";
 import { searchTools } from "@/modules/gateway/services/search.service";
 import { callTrackedTool } from "@/modules/gateway/services/tool-call.service";
 import type { GatewayCaller } from "@/modules/gateway/types/gateway.types";
@@ -39,10 +40,10 @@ import { redactView } from "@/modules/sources/utils/redact-config";
 const READ_ONLY = { readOnlyHint: true, openWorldHint: false } as const;
 
 export const createGatewayServer = (caller: GatewayCaller) => {
-  const { organizationId } = caller;
+  const { organizationId, viewerId } = caller;
   const codeMode = env.RUNELAY_ENABLE_EXECUTE;
   const lead = codeMode ? GATEWAY_INSTRUCTIONS : LEGACY_GATEWAY_INSTRUCTIONS;
-  const pinned = pinnedInstructions(organizationId, GATEWAY_INSTRUCTIONS_MAX_CHARS - lead.length - 2);
+  const pinned = pinnedInstructions(organizationId, GATEWAY_INSTRUCTIONS_MAX_CHARS - lead.length - 2, viewerId);
   const instructions = [lead, pinned.data ?? ""].filter(Boolean).join("\n\n");
   const server = new McpServer(GATEWAY_INFO, { instructions });
 
@@ -50,7 +51,7 @@ export const createGatewayServer = (caller: GatewayCaller) => {
     server.registerTool(
       "execute",
       {
-        description: executeDescription(organizationId),
+        description: executeDescription(caller),
         inputSchema: { code: z.string() },
         annotations: { readOnlyHint: false },
       },
@@ -78,7 +79,7 @@ export const createGatewayServer = (caller: GatewayCaller) => {
     { description: TOOL_DESCRIPTIONS.listConnections, inputSchema: {}, annotations: READ_ONLY },
     () =>
       track(RESERVED_SOURCES.runelay, "list_connections", () => {
-        const views = listSourceViews(organizationId);
+        const views = listSourceViews(organizationId, undefined, viewerId);
         return toToolResponse(views.error ? views : ok(views.data.map(redactView)));
       }),
   );
@@ -96,7 +97,7 @@ export const createGatewayServer = (caller: GatewayCaller) => {
     },
     (input) =>
       track(RESERVED_SOURCES.runelay, "search_tools", async () =>
-        toToolResponse(await searchTools(organizationId, input)),
+        toToolResponse(await searchTools(organizationId, input, viewerId)),
       ),
   );
 
@@ -107,7 +108,7 @@ export const createGatewayServer = (caller: GatewayCaller) => {
       inputSchema: { name: z.string(), args: z.record(z.string(), z.unknown()).optional() },
     },
     async ({ name, args }) => {
-      const tool = await findTool(organizationId, name);
+      const tool = await findTool(organizationId, name, viewerId);
       if (tool.error) return toToolResponse(tool);
       return toToolResponse(await callTrackedTool(caller, tool.data, args ?? {}));
     },
@@ -118,7 +119,7 @@ export const createGatewayServer = (caller: GatewayCaller) => {
     { description: TOOL_DESCRIPTIONS.searchContext, inputSchema: contextSearchSchema.shape, annotations: READ_ONLY },
     (input) =>
       track(RESERVED_SOURCES.runelay, "search_context", () =>
-        toToolResponse(searchContextWithBodies(organizationId, input)),
+        toToolResponse(searchContextWithBodies(organizationId, input, viewerId)),
       ),
   );
 
@@ -137,13 +138,13 @@ export const createGatewayServer = (caller: GatewayCaller) => {
       if (wanted.length === 0) return toToolResponse(fail("INVALID_INPUT", "Informe slug ou slugs."));
       if (wanted.length === 1) {
         const [only] = wanted as [string];
-        return track(RESERVED_SOURCES.memories, only, () => toToolResponse(findMemory(organizationId, only)));
+        return track(RESERVED_SOURCES.memories, only, () => toToolResponse(findMemory(organizationId, only, viewerId)));
       }
       return track(RESERVED_SOURCES.memories, "read_memory", () =>
         toToolResponse(
           ok(
             wanted.map((each) => {
-              const memory = findMemory(organizationId, each);
+              const memory = findMemory(organizationId, each, viewerId);
               return memory.error ? { slug: each, error: memory.error } : memory.data;
             }),
           ),
@@ -158,7 +159,14 @@ export const createGatewayServer = (caller: GatewayCaller) => {
       description: TOOL_DESCRIPTIONS.writeMemory,
       inputSchema: memoryWriteSchema.shape,
     },
-    (input) => track(RESERVED_SOURCES.memories, input.slug, () => toToolResponse(writeMemory(organizationId, input))),
+    (input) =>
+      track(RESERVED_SOURCES.memories, input.slug, async () =>
+        toToolResponse(
+          await permittedWrite(caller, "memories.write", input.visibility, () =>
+            writeMemory(organizationId, input, undefined, viewerId),
+          ),
+        ),
+      ),
   );
 
   server.registerTool(
@@ -169,14 +177,16 @@ export const createGatewayServer = (caller: GatewayCaller) => {
     },
     ({ items }) =>
       track(RESERVED_SOURCES.memories, "import_memory", () =>
-        toToolResponse(ok(importMemoryItems(organizationId, items))),
+        toToolResponse(
+          permitted(caller, "memories.write", () => ok(importMemoryItems(organizationId, items, viewerId))),
+        ),
       ),
   );
 
   server.registerTool(
     "read_skill",
     { description: TOOL_DESCRIPTIONS.readSkill, inputSchema: { slug: skillSlugSchema }, annotations: READ_ONLY },
-    ({ slug }) => track(RESERVED_SOURCES.skills, slug, () => toToolResponse(findSkill(organizationId, slug))),
+    ({ slug }) => track(RESERVED_SOURCES.skills, slug, () => toToolResponse(findSkill(organizationId, slug, viewerId))),
   );
 
   server.registerTool(
@@ -187,13 +197,20 @@ export const createGatewayServer = (caller: GatewayCaller) => {
       annotations: READ_ONLY,
     },
     ({ slug, path }) =>
-      track(RESERVED_SOURCES.skills, slug, () => toToolResponse(findSkillFile(organizationId, slug, path))),
+      track(RESERVED_SOURCES.skills, slug, () => toToolResponse(findSkillFile(organizationId, slug, path, viewerId))),
   );
 
   server.registerTool(
     "write_skill",
     { description: TOOL_DESCRIPTIONS.writeSkill, inputSchema: skillWriteSchema.shape },
-    (input) => track(RESERVED_SOURCES.skills, input.slug, () => toToolResponse(writeSkill(organizationId, input))),
+    (input) =>
+      track(RESERVED_SOURCES.skills, input.slug, async () =>
+        toToolResponse(
+          await permittedWrite(caller, "skills.write", input.visibility, () =>
+            writeSkill(organizationId, input, viewerId),
+          ),
+        ),
+      ),
   );
 
   server.registerTool(
@@ -203,7 +220,9 @@ export const createGatewayServer = (caller: GatewayCaller) => {
       inputSchema: { slug: skillSlugSchema, ...skillFileSchema.shape },
     },
     ({ slug, ...file }) =>
-      track(RESERVED_SOURCES.skills, slug, () => toToolResponse(writeSkillFile(organizationId, slug, file))),
+      track(RESERVED_SOURCES.skills, slug, () =>
+        toToolResponse(permitted(caller, "skills.write", () => writeSkillFile(organizationId, slug, file, viewerId))),
+      ),
   );
 
   return server;

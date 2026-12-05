@@ -10,9 +10,10 @@ export const RESULT_TYPE =
 
 export const RUNELAY_METHODS: Record<string, { description: string; signature: string }> = {
   search_context: {
-    description: "Full-text search over memories and skills, best match first.",
+    description:
+      'Full-text search over memories and skills, best match first. folder (name or id) limits it to one memory folder; query "*" lists that whole folder.',
     signature:
-      '(args: { query: string; kind?: "memory" | "skill"; limit?: number }): Result<{ kind: "memory" | "skill"; slug: string; name: string; description: string; snippet: string }[]>',
+      '(args: { query: string; kind?: "memory" | "skill"; folder?: string; limit?: number }): Result<{ kind: "memory" | "skill"; slug: string; name: string; description: string; snippet: string }[]>',
   },
   read_memory: {
     description: "One memory with its body, links and backlinks.",
@@ -22,7 +23,7 @@ export const RUNELAY_METHODS: Record<string, { description: string; signature: s
   write_memory: {
     description: "Create or update a memory; the old content stays as a version. Link others with [[slug]] in body.",
     signature:
-      '(args: { slug: string; body: string; name?: string; description?: string; type?: "user" | "feedback" | "project" | "reference" }): Result',
+      '(args: { slug: string; body: string; name?: string; description?: string; type?: "user" | "feedback" | "project" | "reference"; visibility?: "shared" | "private"; folder?: string; folderId?: string | null }): Result',
   },
   import_memory: {
     description: "Up to 200 write_memory items at once; unchanged bodies are skipped, failures do not stop the rest.",
@@ -40,7 +41,8 @@ export const RUNELAY_METHODS: Record<string, { description: string; signature: s
   },
   write_skill: {
     description: "Create or update a skill; body is the full SKILL.md.",
-    signature: "(args: { slug: string; body: string; name?: string; description?: string }): Result",
+    signature:
+      '(args: { slug: string; body: string; name?: string; description?: string; visibility?: "shared" | "private" }): Result',
   },
   write_skill_file: {
     description: "Create or replace one extra file of an existing skill.",
@@ -49,14 +51,16 @@ export const RUNELAY_METHODS: Record<string, { description: string; signature: s
   list_connections: {
     description: "Every connected account with status and tool count.",
     signature:
-      "(): Result<{ name: string; status: string; enabled: boolean; toolCount: number; error: string | null }[]>",
+      "(): Result<{ name: string; status: string; enabled: boolean; toolCount: number; error: string | null; context: { memories: string[]; skills: string[] } }[]>",
   },
 };
 
 export const CODEMODE_METHODS: Record<string, { description: string; signature: string }> = {
   search: {
-    description: "Find methods across runelay and every connected account.",
-    signature: "(args: { query: string; limit?: number }): Result<{ path: string; description: string }[]>",
+    description:
+      "Find methods across runelay and every connected account. The first method of an account with linked memories or skills carries a context entry: read them before using it.",
+    signature:
+      "(args: { query: string; limit?: number }): Result<{ path: string; description: string; context?: { source: string; memories: { slug: string; name: string; description: string }[]; skills: { slug: string; name: string; description: string }[] } }[]>",
   },
   describe: {
     description: 'TypeScript declarations for a whole namespace ("gmail") or one method ("gmail.send_email").',

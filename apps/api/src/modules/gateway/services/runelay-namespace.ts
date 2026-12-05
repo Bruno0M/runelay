@@ -9,6 +9,8 @@ import {
   skillFileSchema,
   skillSlugSchema,
   skillWriteSchema,
+  type TeamPermission,
+  type Visibility,
 } from "@runelay/shared";
 import { z } from "zod";
 import { RESERVED_SOURCES } from "@/modules/activity/constants/activity.constants";
@@ -16,9 +18,30 @@ import { recordToolCall } from "@/modules/activity/repositories/activity.reposit
 import { searchContext } from "@/modules/context/services/context.service";
 import type { GatewayCaller, ToolFn, ToolSet } from "@/modules/gateway/types/gateway.types";
 import { findMemory, importMemoryItems, writeMemory } from "@/modules/memories/services/memory.service";
+import { ensurePermission } from "@/modules/organizations/services/permission.service";
 import { findSkill, findSkillFile, writeSkill, writeSkillFile } from "@/modules/skills/services/skill.service";
 import { listSourceViews } from "@/modules/sources/services/source.service";
 import { redactView } from "@/modules/sources/utils/redact-config";
+import { allowVisibility } from "@/shared/utils/visibility";
+
+export const permitted = <T>(
+  { organizationId, viewerId }: GatewayCaller,
+  permission: TeamPermission,
+  run: () => Result<T>,
+): Result<T> => {
+  const allowed = ensurePermission(organizationId, viewerId, permission);
+  return allowed.error ? allowed : run();
+};
+
+export const permittedWrite = async <T>(
+  caller: GatewayCaller,
+  permission: TeamPermission,
+  visibility: Visibility | undefined,
+  run: () => Result<T>,
+): Promise<Result<T>> => {
+  const allowed = await allowVisibility(visibility, caller.viewerId);
+  return allowed.error ? allowed : permitted(caller, permission, run);
+};
 
 export const trackedMethod =
   <S extends z.ZodType>(
@@ -45,63 +68,68 @@ export const trackedMethod =
   };
 
 export const runelayNamespace = (caller: GatewayCaller): ToolSet => {
-  const { organizationId } = caller;
+  const { organizationId, viewerId } = caller;
   const { runelay, memories, skills } = RESERVED_SOURCES;
   return {
     search_context: trackedMethod(
       caller,
       contextSearchSchema,
       () => [runelay, "search_context"],
-      (input) => searchContext(organizationId, input),
+      (input) => searchContext(organizationId, input, viewerId),
     ),
     read_memory: trackedMethod(
       caller,
       z.object({ slug: memorySlugSchema }),
       ({ slug }) => [memories, slug],
-      ({ slug }) => findMemory(organizationId, slug),
+      ({ slug }) => findMemory(organizationId, slug, viewerId),
     ),
     write_memory: trackedMethod(
       caller,
       memoryWriteSchema,
       ({ slug }) => [memories, slug],
-      (input) => writeMemory(organizationId, input),
+      (input) =>
+        permittedWrite(caller, "memories.write", input.visibility, () =>
+          writeMemory(organizationId, input, undefined, viewerId),
+        ),
     ),
     import_memory: trackedMethod(
       caller,
       memoryImportToolSchema,
       () => [memories, "import_memory"],
-      ({ items }) => ok(importMemoryItems(organizationId, items)),
+      ({ items }) => permitted(caller, "memories.write", () => ok(importMemoryItems(organizationId, items, viewerId))),
     ),
     read_skill: trackedMethod(
       caller,
       z.object({ slug: skillSlugSchema }),
       ({ slug }) => [skills, slug],
-      ({ slug }) => findSkill(organizationId, slug),
+      ({ slug }) => findSkill(organizationId, slug, viewerId),
     ),
     read_skill_file: trackedMethod(
       caller,
       z.object({ slug: skillSlugSchema, path: z.string().min(1) }),
       ({ slug }) => [skills, slug],
-      ({ slug, path }) => findSkillFile(organizationId, slug, path),
+      ({ slug, path }) => findSkillFile(organizationId, slug, path, viewerId),
     ),
     write_skill: trackedMethod(
       caller,
       skillWriteSchema,
       ({ slug }) => [skills, slug],
-      (input) => writeSkill(organizationId, input),
+      (input) =>
+        permittedWrite(caller, "skills.write", input.visibility, () => writeSkill(organizationId, input, viewerId)),
     ),
     write_skill_file: trackedMethod(
       caller,
       skillFileSchema.extend({ slug: skillSlugSchema }),
       ({ slug }) => [skills, slug],
-      ({ slug, ...file }) => writeSkillFile(organizationId, slug, file),
+      ({ slug, ...file }) =>
+        permitted(caller, "skills.write", () => writeSkillFile(organizationId, slug, file, viewerId)),
     ),
     list_connections: trackedMethod(
       caller,
       z.object({}),
       () => [runelay, "list_connections"],
       () => {
-        const views = listSourceViews(organizationId);
+        const views = listSourceViews(organizationId, undefined, viewerId);
         return views.error ? views : ok(views.data.map(redactView));
       },
     ),

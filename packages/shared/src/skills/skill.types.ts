@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import type { Visibility } from "../visibility/visibility.types";
 import type {
   createSkillSchema,
   exportSkillsSchema,
@@ -25,6 +26,7 @@ export interface SkillListItemView {
   description: string;
   enabled: boolean;
   fileCount: number;
+  visibility: Visibility;
   updatedAt: string;
 }
 

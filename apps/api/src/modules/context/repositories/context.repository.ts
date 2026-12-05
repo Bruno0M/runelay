@@ -1,5 +1,12 @@
 import type { SQLQueryBindings } from "bun:sqlite";
-import { attemptSync, type ContextHitView, type ContextSearchInput, ok, type Result } from "@runelay/shared";
+import {
+  attemptSync,
+  type ContextHitView,
+  type ContextSearchInput,
+  type MemoryFolderView,
+  ok,
+  type Result,
+} from "@runelay/shared";
 import { db } from "@/db/connection";
 import { SNIPPET_TOKENS } from "@/modules/context/constants/context.constants";
 import type {
@@ -8,25 +15,60 @@ import type {
   PinnedMemoryRow,
   SkillIndexRow,
 } from "@/modules/context/types/context.types";
+import { FOLDER_LIST_SQL, folderScope } from "@/modules/memory-folders/constants/memory-folder.constants";
+import { resolveMemoryFolder } from "@/modules/memory-folders/services/memory-folder.service";
 import { toFtsQuery } from "@/shared/utils/fts-query";
+import { visibleTo } from "@/shared/utils/visibility";
 
-const MEMORY_HITS = `SELECT 'memory' AS kind, slug, name, description,
+const MEMORY_HITS = `SELECT 'memory' AS kind, memories_fts.slug, memories_fts.name, memories_fts.description,
     snippet(memories_fts, -1, '**', '**', '...', ${SNIPPET_TOKENS}) AS snippet, bm25(memories_fts, 4, 6, 3, 1) AS rank
-  FROM memories_fts WHERE memories_fts MATCH ? AND organization_id = ?`;
+  FROM memories_fts JOIN memories m ON m.organization_id = memories_fts.organization_id AND m.slug = memories_fts.slug
+  WHERE memories_fts MATCH ? AND memories_fts.organization_id = ? AND ${visibleTo("m")}`;
 
 const SKILL_HITS = `SELECT 'skill' AS kind, skills_fts.slug, skills_fts.name, skills_fts.description,
     snippet(skills_fts, -1, '**', '**', '...', ${SNIPPET_TOKENS}) AS snippet, bm25(skills_fts, 4, 6, 3, 1) AS rank
   FROM skills_fts JOIN skills s ON s.organization_id = skills_fts.organization_id AND s.slug = skills_fts.slug
-  WHERE skills_fts MATCH ? AND skills_fts.organization_id = ? AND s.enabled = 1`;
+  WHERE skills_fts MATCH ? AND skills_fts.organization_id = ? AND s.enabled = 1 AND ${visibleTo("s")}`;
+
+const listFolderMemories = (
+  organizationId: string,
+  folderId: string,
+  limit: number,
+  viewerId: string | null,
+): Result<ContextHitView[]> =>
+  attemptSync(
+    () =>
+      db
+        .query<ContextHitView, SQLQueryBindings[]>(
+          `SELECT 'memory' AS kind, m.slug, m.name, m.description, '' AS snippet FROM memories m
+           WHERE m.organization_id = ? AND ${visibleTo("m")} AND ${folderScope("m")}
+           ORDER BY m.pinned DESC, m.updated_at DESC LIMIT ?`,
+        )
+        .all(organizationId, viewerId, folderId, folderId, limit),
+    "STORAGE_FAILED",
+  );
 
 export const searchContext = (
   organizationId: string,
-  { query, kind, limit }: ContextSearchInput,
+  { query, kind, limit, folder }: ContextSearchInput,
+  viewerId: string | null = null,
 ): Result<ContextHitView[]> => {
+  const scope = folder ? resolveMemoryFolder(organizationId, folder) : null;
+  if (scope?.error) return scope;
+  const folderId = scope?.data?.id;
   const match = toFtsQuery(query, "OR");
+  if (folderId && kind === "skill") return ok([]);
+  if (folderId && !match) return listFolderMemories(organizationId, folderId, limit, viewerId);
   if (!match) return ok([]);
-  const parts = [...(kind !== "skill" ? [MEMORY_HITS] : []), ...(kind !== "memory" ? [SKILL_HITS] : [])];
-  const params: SQLQueryBindings[] = parts.flatMap(() => [match, organizationId]);
+  const memoryHits = folderId ? `${MEMORY_HITS} AND ${folderScope("m")}` : MEMORY_HITS;
+  const memoryParams = folderId ? [folderId, folderId] : [];
+  const parts = [...(kind !== "skill" ? [memoryHits] : []), ...(kind !== "memory" && !folderId ? [SKILL_HITS] : [])];
+  const params: SQLQueryBindings[] = parts.flatMap((part) => [
+    match,
+    organizationId,
+    viewerId,
+    ...(part === memoryHits ? memoryParams : []),
+  ]);
   return attemptSync(
     () =>
       db
@@ -57,27 +99,33 @@ export const memoryBodies = (organizationId: string, slugs: string[]): Result<Ma
         "STORAGE_FAILED",
       );
 
-const PINNED_SQL =
-  "SELECT slug, name, description FROM memories WHERE organization_id = ? AND pinned = 1 ORDER BY name";
+const PINNED_SQL = `SELECT slug, name, description FROM memories
+  WHERE organization_id = ? AND pinned = 1 AND ${visibleTo("memories")} ORDER BY name`;
 
-export const listPinnedMemories = (organizationId: string): Result<PinnedMemoryRow[]> =>
-  attemptSync(() => db.query<PinnedMemoryRow, [string]>(PINNED_SQL).all(organizationId), "STORAGE_FAILED");
+export const listPinnedMemories = (organizationId: string, viewerId: string | null = null): Result<PinnedMemoryRow[]> =>
+  attemptSync(
+    () => db.query<PinnedMemoryRow, [string, string | null]>(PINNED_SQL).all(organizationId, viewerId),
+    "STORAGE_FAILED",
+  );
 
-export const loadBriefSources = (organizationId: string): Result<BriefSources> =>
+export const loadBriefSources = (organizationId: string, viewerId: string | null = null): Result<BriefSources> =>
   attemptSync(
     () => ({
-      pinned: db.query<PinnedMemoryRow, [string]>(PINNED_SQL).all(organizationId),
+      folders: db.query<MemoryFolderView, (string | null)[]>(FOLDER_LIST_SQL).all(viewerId, organizationId),
+      pinned: db.query<PinnedMemoryRow, [string, string | null]>(PINNED_SQL).all(organizationId, viewerId),
       memories: db
-        .query<MemoryIndexRow, [string]>(
-          `SELECT slug, name, description, type FROM memories WHERE organization_id = ? AND pinned = 0
+        .query<MemoryIndexRow, [string, string | null]>(
+          `SELECT slug, name, description, type, folder_id AS folderId FROM memories
+           WHERE organization_id = ? AND pinned = 0 AND ${visibleTo("memories")}
            ORDER BY CASE type WHEN 'feedback' THEN 0 WHEN 'user' THEN 1 WHEN 'project' THEN 2 ELSE 3 END, updated_at DESC`,
         )
-        .all(organizationId),
+        .all(organizationId, viewerId),
       skills: db
-        .query<SkillIndexRow, [string]>(
-          "SELECT slug, name, description FROM skills WHERE organization_id = ? AND enabled = 1 ORDER BY name",
+        .query<SkillIndexRow, [string, string | null]>(
+          `SELECT slug, name, description FROM skills
+           WHERE organization_id = ? AND enabled = 1 AND ${visibleTo("skills")} ORDER BY name`,
         )
-        .all(organizationId),
+        .all(organizationId, viewerId),
     }),
     "STORAGE_FAILED",
   );

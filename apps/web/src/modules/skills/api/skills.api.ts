@@ -5,18 +5,24 @@ import type {
   SkillListItemView,
   SkillView,
   UpdateSkillInput,
+  Visibility,
 } from "@runelay/shared";
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import { api } from "@/lib/api-client";
 
 const PAGE_SIZE = 30;
 
-export const skillsQuery = (query: string) =>
+export const skillsQuery = (query: string, visibility?: Visibility) =>
   infiniteQueryOptions({
-    queryKey: ["skills", "list", query],
+    queryKey: ["skills", "list", { query, visibility }],
     queryFn: ({ pageParam }) =>
       api.get<Page<SkillListItemView>>(
-        `/skills?${new URLSearchParams({ ...(query ? { query } : {}), cursor: String(pageParam), limit: String(PAGE_SIZE) })}`,
+        `/skills?${new URLSearchParams({
+          ...(query ? { query } : {}),
+          ...(visibility ? { visibility } : {}),
+          cursor: String(pageParam),
+          limit: String(PAGE_SIZE),
+        })}`,
       ),
     initialPageParam: 0,
     getNextPageParam: (page) => page.nextCursor,

@@ -24,16 +24,28 @@ import type {
 import { hashUrl } from "@/modules/sources/utils/url-hash";
 import { SQL_NOW } from "@/shared/constants/sql.constants";
 import { seal, unseal } from "@/shared/crypto";
+import { visibilityColumn, visibleTo } from "@/shared/utils/visibility";
 
 const COLUMNS =
   "organization_id AS organizationId, name, config, oauth, status, error, tool_count AS toolCount, enabled, updated_at AS updatedAt";
 
 const VIEW_SELECT = `SELECT s.name, s.config, s.oauth, s.status, s.error, s.tool_count AS toolCount, s.enabled,
     s.connected_at AS connectedAt, s.updated_at AS updatedAt, json_extract(catalog.value, '$.icon') AS icon,
-    json_extract(catalog.value, '$.auth') AS auth, json_extract(catalog.value, '$.tokenUrl') AS tokenUrl
+    json_extract(catalog.value, '$.auth') AS auth, json_extract(catalog.value, '$.tokenUrl') AS tokenUrl,
+    s.owner_user_id AS ownerId, ${visibilityColumn("s")},
+    (SELECT json_group_array(slug) FROM (
+      SELECT sc.slug FROM source_context sc
+      JOIN memories m ON m.organization_id = sc.organization_id AND m.slug = sc.slug
+      WHERE sc.organization_id = s.organization_id AND sc.source_name = s.name AND sc.kind = 'memory' AND ${visibleTo("m")}
+      ORDER BY sc.slug)) AS memories,
+    (SELECT json_group_array(slug) FROM (
+      SELECT sc.slug FROM source_context sc
+      JOIN skills k ON k.organization_id = sc.organization_id AND k.slug = sc.slug
+      WHERE sc.organization_id = s.organization_id AND sc.source_name = s.name AND sc.kind = 'skill' AND ${visibleTo("k")}
+      ORDER BY sc.slug)) AS skills
   FROM sources s LEFT JOIN json_each(?) catalog ON catalog.key = s.url_hash`;
 
-const decryptView = ({ oauth: sealedOAuth, ...row }: SourceViewRow): Result<SourceView> => {
+const decryptView = ({ oauth: sealedOAuth, memories, skills, ...row }: SourceViewRow): Result<SourceView> => {
   const config = unseal<SourceConfig>(row.config);
   if (config.error) return config;
   const oauth = unseal<OAuthState>(sealedOAuth);
@@ -44,6 +56,7 @@ const decryptView = ({ oauth: sealedOAuth, ...row }: SourceViewRow): Result<Sour
     enabled: row.enabled === 1,
     oauthClientId: oauth.data.customClient?.clientId ?? null,
     oauthClientScopes: oauth.data.customClient?.scopes ?? [],
+    context: { memories: JSON.parse(memories) as string[], skills: JSON.parse(skills) as string[] },
   };
   if (config.data.kind !== "google") return ok(view);
   const granted = oauth.data.google?.scopes ?? [];
@@ -71,12 +84,18 @@ const write = (run: () => unknown): Result<null> => {
   return written.error ? written : ok(null);
 };
 
-export const listSources = (organizationId: string): Result<Source[]> => {
+export const listSources = (organizationId: string, viewerId?: string | null): Result<Source[]> => {
   const rows = attemptSync(
     () =>
-      db
-        .query<SourceRow, [string]>(`SELECT ${COLUMNS} FROM sources WHERE organization_id = ? ORDER BY name`)
-        .all(organizationId),
+      viewerId === undefined
+        ? db
+            .query<SourceRow, [string]>(`SELECT ${COLUMNS} FROM sources WHERE organization_id = ? ORDER BY name`)
+            .all(organizationId)
+        : db
+            .query<SourceRow, [string, string | null]>(
+              `SELECT ${COLUMNS} FROM sources WHERE organization_id = ? AND ${visibleTo("sources")} ORDER BY name`,
+            )
+            .all(organizationId, viewerId),
     "STORAGE_FAILED",
   );
   if (rows.error) return rows;
@@ -89,14 +108,18 @@ export const listSources = (organizationId: string): Result<Source[]> => {
   return ok(sources);
 };
 
-export const listSourceViews = (organizationId: string, status?: SourceStatus): Result<SourceView[]> => {
+export const listSourceViews = (
+  organizationId: string,
+  status?: SourceStatus,
+  viewerId: string | null = null,
+): Result<SourceView[]> => {
   const rows = attemptSync(
     () =>
       db
-        .query<SourceViewRow, [string, string, string | null, string | null]>(
-          `${VIEW_SELECT} WHERE s.organization_id = ? AND (? IS NULL OR s.status = ?) ORDER BY s.name`,
+        .query<SourceViewRow, (string | null)[]>(
+          `${VIEW_SELECT} WHERE s.organization_id = ? AND ${visibleTo("s")} AND (? IS NULL OR s.status = ?) ORDER BY s.name`,
         )
-        .all(CATALOG_BY_URL_HASH, organizationId, status ?? null, status ?? null),
+        .all(viewerId, viewerId, CATALOG_BY_URL_HASH, organizationId, viewerId, status ?? null, status ?? null),
     "STORAGE_FAILED",
   );
   if (rows.error) return rows;
@@ -109,29 +132,37 @@ export const listSourceViews = (organizationId: string, status?: SourceStatus): 
   return ok(views);
 };
 
-export const summarizeSources = (organizationId: string): Result<SourcesSummaryView> => {
+export const summarizeSources = (
+  organizationId: string,
+  viewerId: string | null = null,
+): Result<SourcesSummaryView> => {
   const summary = attemptSync(
     () =>
       db
-        .query<SourcesSummaryView, [string]>(
+        .query<SourcesSummaryView, [string, string | null]>(
           `SELECT COUNT(*) AS total,
                   COALESCE(SUM(CASE WHEN enabled = 1 THEN tool_count ELSE 0 END), 0) AS tools,
                   COALESCE(SUM(CASE WHEN enabled = 1 AND status <> 'ok' THEN 1 ELSE 0 END), 0) AS attention
-           FROM sources WHERE organization_id = ?`,
+           FROM sources WHERE organization_id = ? AND ${visibleTo("sources")}`,
         )
-        .get(organizationId),
+        .get(organizationId, viewerId),
     "STORAGE_FAILED",
   );
   if (summary.error) return summary;
   return ok(summary.data ?? { total: 0, tools: 0, attention: 0 });
 };
 
-export const findSourceView = ({ organizationId, name }: SourceKey): Result<SourceView> => {
+export const findSourceView = (
+  { organizationId, name }: SourceKey,
+  viewerId: string | null = null,
+): Result<SourceView> => {
   const row = attemptSync(
     () =>
       db
-        .query<SourceViewRow, [string, string, string]>(`${VIEW_SELECT} WHERE s.organization_id = ? AND s.name = ?`)
-        .get(CATALOG_BY_URL_HASH, organizationId, name),
+        .query<SourceViewRow, (string | null)[]>(
+          `${VIEW_SELECT} WHERE s.organization_id = ? AND s.name = ? AND ${visibleTo("s")}`,
+        )
+        .get(viewerId, viewerId, CATALOG_BY_URL_HASH, organizationId, name, viewerId),
     "STORAGE_FAILED",
   );
   if (row.error) return row;
@@ -151,6 +182,46 @@ export const findSource = ({ organizationId, name }: SourceKey): Result<Source> 
   if (!row.data) return fail("SOURCE_NOT_FOUND", `Conexão "${name}" não encontrada.`);
   return decrypt(row.data);
 };
+
+export const isSourceHidden = ({ organizationId, name }: SourceKey, viewerId: string | null): Result<boolean> => {
+  const row = attemptSync(
+    () =>
+      db
+        .query<{ hidden: 0 | 1 }, [string | null, string, string]>(
+          `SELECT (owner_user_id IS NOT NULL AND owner_user_id IS NOT ?) AS hidden FROM sources
+           WHERE organization_id = ? AND name = ?`,
+        )
+        .get(viewerId, organizationId, name),
+    "STORAGE_FAILED",
+  );
+  return row.error ? row : ok(row.data?.hidden === 1);
+};
+
+export const updateSourceOwner = ({ organizationId, name }: SourceKey, ownerId: string | null) =>
+  write(() =>
+    db
+      .query("UPDATE sources SET owner_user_id = ? WHERE organization_id = ? AND name = ?")
+      .run(ownerId, organizationId, name),
+  );
+
+export const updateSourcesOwner = (
+  organizationId: string,
+  names: string[],
+  ownerId: string | null,
+  viewerId: string | null,
+  ownedOnly = false,
+): Result<number> =>
+  attemptSync(
+    () =>
+      db
+        .query(
+          `UPDATE sources SET owner_user_id = ?, updated_at = ${SQL_NOW}
+           WHERE organization_id = ? AND name IN (SELECT value FROM json_each(?)) AND ${visibleTo("sources")}
+             ${ownedOnly ? "AND owner_user_id IS NOT NULL" : ""}`,
+        )
+        .run(ownerId, organizationId, JSON.stringify(names), viewerId).changes,
+    "STORAGE_FAILED",
+  );
 
 const INSERT_SQL = "INSERT INTO sources (organization_id, name, config, oauth, url_hash) VALUES (?, ?, ?, ?, ?)";
 
@@ -232,11 +303,21 @@ export const renameSource = ({ organizationId, name }: SourceKey, nextName: stri
         organizationId,
         name,
       );
+      db.query("UPDATE source_context SET source_name = ? WHERE organization_id = ? AND source_name = ?").run(
+        nextName,
+        organizationId,
+        name,
+      );
     }),
   );
 
 export const deleteSource = ({ organizationId, name }: SourceKey) =>
-  write(() => db.query("DELETE FROM sources WHERE organization_id = ? AND name = ?").run(organizationId, name));
+  write(
+    db.transaction(() => {
+      db.query("DELETE FROM sources WHERE organization_id = ? AND name = ?").run(organizationId, name);
+      db.query("DELETE FROM source_context WHERE organization_id = ? AND source_name = ?").run(organizationId, name);
+    }),
+  );
 
 export const rehashSourceUrls = (): Result<number> =>
   attemptSync(() => {
