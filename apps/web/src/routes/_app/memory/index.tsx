@@ -1,4 +1,4 @@
-import { Add01Icon, ListViewIcon, NeuralNetworkIcon } from "@hugeicons/core-free-icons";
+import { Add01Icon, CheckmarkSquare02Icon, ListViewIcon, NeuralNetworkIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { MEMORY_FOLDER_NONE } from "@runelay/shared";
 import { useQuery } from "@tanstack/react-query";
@@ -16,7 +16,6 @@ import type { MemoryListFilter } from "@/modules/memory/api/memories.api";
 import { memoryFoldersQuery } from "@/modules/memory/api/memory-folders.api";
 import { CreateMemoryDialog } from "@/modules/memory/components/create-memory-dialog";
 import { MemoryFilterPopover } from "@/modules/memory/components/memory-filter-popover";
-import { MemoryFolderStrip } from "@/modules/memory/components/memory-folder-strip";
 import { MemoryHealthCard } from "@/modules/memory/components/memory-health-card";
 import { MemoryList } from "@/modules/memory/components/memory-list";
 import { MemoryTotal } from "@/modules/memory/components/memory-total";
@@ -49,6 +48,7 @@ function MemoryPage() {
   const { data: folders = [] } = useQuery(memoryFoldersQuery);
   const createFolderId = folder && folder !== MEMORY_FOLDER_NONE ? folder : null;
   const [creating, setCreating] = useState(false);
+  const [selecting, setSelecting] = useState(false);
   const canWrite = useCan("memories.write");
   const search = (value: string) =>
     navigate({ search: (prev) => ({ ...prev, query: value || undefined }), replace: true });
@@ -130,13 +130,14 @@ function MemoryPage() {
                 navigate({ search: (prev) => ({ ...prev, visibility: next }), replace: true })
               }
             />
+            {!selecting && (
+              <Button variant="ghost" size="sm" onClick={() => setSelecting(true)}>
+                <HugeiconsIcon icon={CheckmarkSquare02Icon} strokeWidth={1.6} />
+                {t("teams.bulk.select")}
+              </Button>
+            )}
           </div>
-          <MemoryFolderStrip
-            folders={folders}
-            value={folder}
-            onChange={(next) => navigate({ search: (prev) => ({ ...prev, folder: next }), replace: true })}
-          />
-          <MemoryList filter={listFilter} />
+          <MemoryList filter={listFilter} selecting={selecting} onSelectingChange={setSelecting} />
         </div>
         <aside className="order-1 lg:sticky lg:top-8 lg:order-2">
           <MemoryHealthCard />

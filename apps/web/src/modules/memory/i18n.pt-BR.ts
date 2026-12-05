@@ -165,6 +165,10 @@ export const memoryMessages = {
       gray: "Cinza",
     },
   },
+  bulk: {
+    shared: { one: "{count} memória agora é do time.", other: "{count} memórias agora são do time." },
+    madePrivate: { one: "{count} memória agora é só sua.", other: "{count} memórias agora são só suas." },
+  },
   versions: {
     title: "Versões",
     description: "Restaurar troca nome, descrição e conteúdo pelos da versão escolhida. A atual vira uma versão.",

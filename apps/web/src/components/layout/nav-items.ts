@@ -75,6 +75,7 @@ export const NAV_CATEGORIES: NavCategory[] = [
     icon: Brain02Icon,
     link: linkOptions({ to: "/memory" }),
     paths: ["/memory", "/skills"],
+    showMemoryFolders: true,
     sections: [
       {
         label: "layout.nav.context",

@@ -2,6 +2,7 @@ import type { z } from "zod";
 import type { Visibility } from "../visibility/visibility.types";
 import type {
   bulkMemoryFolderSchema,
+  bulkMemoryVisibilitySchema,
   createMemorySchema,
   importedMemorySchema,
   importMemoriesSchema,
@@ -22,6 +23,7 @@ export type ImportedMemoryInput = z.infer<typeof importedMemorySchema>;
 export type MemoryWriteInput = z.infer<typeof memoryWriteSchema>;
 export type MemoryImportItemInput = z.infer<typeof memoryImportItemSchema>;
 export type BulkMemoryFolderInput = z.infer<typeof bulkMemoryFolderSchema>;
+export type BulkMemoryVisibilityInput = z.infer<typeof bulkMemoryVisibilitySchema>;
 
 export interface ImportResultView {
   imported: number;

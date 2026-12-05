@@ -34,11 +34,8 @@ export function MemoryPinSwitch({ memory }: MemoryPinSwitchProps) {
   });
 
   return (
-    <div className="flex min-h-11 items-center gap-3 rounded-lg bg-muted/50 px-3 sm:min-h-10">
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="text-[13px] font-medium">{t("memory.pin.label")}</span>
-        <span className="text-[12px] text-muted-foreground">{t("memory.pin.description")}</span>
-      </span>
+    <div className="flex items-center gap-2.5" title={t("memory.pin.description")}>
+      <span className="text-[13px] font-medium text-muted-foreground">{t("memory.pin.label")}</span>
       <Switch
         checked={memory.pinned}
         disabled={pin.isPending}

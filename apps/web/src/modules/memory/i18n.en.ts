@@ -168,6 +168,13 @@ export const memoryMessages: MessagesShape<typeof ptBR> = {
       gray: "Gray",
     },
   },
+  bulk: {
+    shared: {
+      one: "{count} memory is now shared with the team.",
+      other: "{count} memories are now shared with the team.",
+    },
+    madePrivate: { one: "{count} memory is now only yours.", other: "{count} memories are now only yours." },
+  },
   versions: {
     title: "Versions",
     description:

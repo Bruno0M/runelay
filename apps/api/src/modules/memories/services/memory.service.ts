@@ -1,5 +1,6 @@
 import {
   type BulkMemoryFolderInput,
+  type BulkMemoryVisibilityInput,
   type BulkUpdateView,
   type CreateMemoryInput,
   fail,
@@ -25,6 +26,7 @@ import {
   memoryExists,
   memoryQuota,
   moveMemoriesToFolder,
+  updateMemoriesOwner,
   updateMemoryRow,
   upsertMemories,
 } from "@/modules/memories/repositories/memory.repository";
@@ -38,7 +40,7 @@ import type {
 import { ensureMemoryFolder, resolveMemoryFolder } from "@/modules/memory-folders/services/memory-folder.service";
 import { can, ensurePermission } from "@/modules/organizations/services/permission.service";
 import { importSizeQuota } from "@/shared/quota";
-import { allowPrivatize, ownerFor } from "@/shared/utils/visibility";
+import { allowPrivatize, canPrivatizeShared, ownerFor } from "@/shared/utils/visibility";
 
 export {
   deleteMemoryRow as deleteMemory,
@@ -96,6 +98,19 @@ export const moveMemories = (
   if (folder.error) return folder;
   const moved = moveMemoriesToFolder(organizationId, input, viewerId);
   return moved.error ? moved : ok({ updated: moved.data });
+};
+
+export const setMemoriesVisibility = (
+  organizationId: string,
+  { slugs, visibility }: BulkMemoryVisibilityInput,
+  viewerId: string | null = null,
+): Result<BulkUpdateView> => {
+  const privileged =
+    visibility === "private" ? canPrivatizeShared(organizationId, viewerId, "memories.delete") : ok(true);
+  if (privileged.error) return privileged;
+  const owner = ownerFor(visibility, viewerId) ?? null;
+  const updated = updateMemoriesOwner(organizationId, slugs, owner, viewerId, !privileged.data);
+  return updated.error ? updated : ok({ updated: updated.data });
 };
 
 const folderIdOf = (

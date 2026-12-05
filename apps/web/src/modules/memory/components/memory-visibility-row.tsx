@@ -36,5 +36,5 @@ export function MemoryVisibilityRow({ memory }: MemoryVisibilityRowProps) {
     },
   });
 
-  return <VisibilityRow area="memories" value={memory.visibility} onChange={(next) => change.mutate(next)} />;
+  return <VisibilityRow area="memories" value={memory.visibility} onChange={(next) => change.mutate(next)} inline />;
 }

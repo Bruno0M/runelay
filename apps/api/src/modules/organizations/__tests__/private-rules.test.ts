@@ -124,6 +124,19 @@ describe("turning shared items private", () => {
     await send(as(admin), "PATCH", "/v1/sources/bulk/visibility", { names: ["team_api"], visibility: "shared" });
   });
 
+  test("bulk memory visibility skips shared memories a member cannot make private", async () => {
+    const bulk = (auth: Auth, slugs: string[]) =>
+      send(auth, "PATCH", "/v1/memories/bulk/visibility", { slugs, visibility: "private" });
+    expect((await createMemory(as(owner), "bulk-one")).status).toBe(201);
+    expect((await createMemory(as(owner), "bulk-two")).status).toBe(201);
+    const byOwner = await bulk(as(owner), ["bulk-one", "bulk-two"]);
+    expect((await body<BulkUpdateView>(byOwner)).data).toEqual({ updated: 2 });
+    const byMember = await bulk(as(member), ["team-memo"]);
+    expect(byMember.status).toBe(200);
+    expect((await body<BulkUpdateView>(byMember)).data).toEqual({ updated: 0 });
+    expect((await body<MemoryView>(await call("/v1/memories/team-memo", as(owner)))).data.visibility).toBe("shared");
+  });
+
   test("role lookups that fail surface as STORAGE_FAILED", async () => {
     const fault = (sql: string) => sql.includes("LEFT JOIN organization_roles r");
     const lookup = () => canPrivatizeShared(owner.organizationId, member.userId, "connections.share");

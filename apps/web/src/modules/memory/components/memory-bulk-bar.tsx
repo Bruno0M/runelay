@@ -1,11 +1,16 @@
-import { FolderTransferIcon } from "@hugeicons/core-free-icons";
+import { FolderTransferIcon, SquareLock02Icon, UserGroupIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import type { MemoryFolderView } from "@runelay/shared";
+import type { MemoryFolderView, Visibility } from "@runelay/shared";
+import { useQuery } from "@tanstack/react-query";
 import { m } from "motion/react";
 import { Button } from "@/components/ui/action/button";
 import { UI_SPRING } from "@/components/ui/display/spring";
 import { useT } from "@/lib/i18n";
 import { useMoveMemories } from "@/modules/memory/hooks/use-move-memories";
+import { useSetMemoriesVisibility } from "@/modules/memory/hooks/use-set-memories-visibility";
+import { licenseQuery } from "@/modules/system/api/system.api";
+import { LicenseUpsell } from "@/modules/teams/components/license-upsell";
+import { useCanPrivatize } from "@/modules/teams/hooks/use-can-privatize";
 import { MemoryFolderPicker } from "./memory-folder-picker";
 
 interface MemoryBulkBarProps {
@@ -16,7 +21,15 @@ interface MemoryBulkBarProps {
 
 export function MemoryBulkBar({ slugs, folders, onDone }: MemoryBulkBarProps) {
   const t = useT();
+  const { data: license } = useQuery(licenseQuery);
   const move = useMoveMemories();
+  const visibility = useSetMemoriesVisibility();
+  const canPrivatize = useCanPrivatize("memories");
+
+  const changeVisibility = (next: Visibility) => {
+    visibility.mutate({ slugs, visibility: next });
+    onDone();
+  };
 
   return (
     <m.div
@@ -42,6 +55,22 @@ export function MemoryBulkBar({ slugs, folders, onDone }: MemoryBulkBarProps) {
           </Button>
         }
       />
+      {license?.licensed ? (
+        <>
+          <Button variant="ghost" size="sm" onClick={() => changeVisibility("shared")}>
+            <HugeiconsIcon icon={UserGroupIcon} strokeWidth={1.6} />
+            {t("teams.bulk.share")}
+          </Button>
+          {canPrivatize && (
+            <Button variant="ghost" size="sm" onClick={() => changeVisibility("private")}>
+              <HugeiconsIcon icon={SquareLock02Icon} strokeWidth={1.6} />
+              {t("teams.bulk.makePrivate")}
+            </Button>
+          )}
+        </>
+      ) : (
+        <LicenseUpsell className="px-2" />
+      )}
     </m.div>
   );
 }

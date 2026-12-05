@@ -26,3 +26,15 @@ export const FOLDER_COLOR_LABEL: Record<MemoryFolderColor, MessageKey> = {
 };
 
 export const FOLDER_COLOR_TOKEN = (color: MemoryFolderColor) => `--folder-${color}`;
+
+export const FOLDER_ICON_CLASS: Record<MemoryFolderColor, string> = {
+  yellow: "text-folder-yellow",
+  blue: "text-folder-blue",
+  green: "text-folder-green",
+  pink: "text-folder-pink",
+  purple: "text-folder-purple",
+  orange: "text-folder-orange",
+  teal: "text-folder-teal",
+  red: "text-folder-red",
+  gray: "text-folder-gray",
+};

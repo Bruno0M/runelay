@@ -48,6 +48,11 @@ export const bulkMemoryFolderSchema = z.object({
   folderId: memoryFolderIdSchema.nullable(),
 });
 
+export const bulkMemoryVisibilitySchema = z.object({
+  slugs: z.array(memorySlugSchema).min(1).max(MEMORY_BULK_LIMIT),
+  visibility: visibilitySchema,
+});
+
 export const pushedAtSchema = z.iso.datetime({ offset: true });
 
 export const importedMemorySchema = createMemorySchema.extend({ updatedAt: pushedAtSchema.optional() });

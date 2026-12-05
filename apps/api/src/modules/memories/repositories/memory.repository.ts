@@ -418,6 +418,25 @@ export const moveMemoriesToFolder = (
     "STORAGE_FAILED",
   );
 
+export const updateMemoriesOwner = (
+  organizationId: string,
+  slugs: string[],
+  ownerId: string | null,
+  viewerId: string | null,
+  ownedOnly = false,
+): Result<number> =>
+  attemptSync(
+    () =>
+      db
+        .query(
+          `UPDATE memories SET owner_user_id = ?, updated_at = ${SQL_NOW}
+           WHERE organization_id = ? AND slug IN (SELECT value FROM json_each(?)) AND ${visibleTo("memories")}
+             AND owner_user_id IS NOT ? ${ownedOnly ? "AND owner_user_id IS NOT NULL" : ""}`,
+        )
+        .run(ownerId, organizationId, JSON.stringify(slugs), viewerId, ownerId).changes,
+    "STORAGE_FAILED",
+  );
+
 export const upsertMemories = (
   organizationId: string,
   memories: ImportedMemoryInput[],

@@ -29,5 +29,6 @@ export interface NavCategory {
   link: LinkOptions;
   paths: string[];
   showInstalled?: boolean;
+  showMemoryFolders?: boolean;
   sections: NavSection[];
 }
