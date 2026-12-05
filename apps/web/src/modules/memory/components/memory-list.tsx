@@ -1,7 +1,7 @@
 import { Brain02Icon, CheckmarkSquare02Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { useState } from "react";
 import { Button } from "@/components/ui/action/button";
 import { LoadMoreSentinel } from "@/components/ui/data/load-more-sentinel";
@@ -95,7 +95,7 @@ export function MemoryList({ filter }: MemoryListProps) {
       <ul className="flex flex-col">
         <AnimatePresence initial={false}>
           {memories.map((memory) => (
-            <motion.li
+            <m.li
               key={memory.slug}
               layout
               initial={{ opacity: 0, y: -6 }}
@@ -110,7 +110,7 @@ export function MemoryList({ filter }: MemoryListProps) {
                 selected={chosen.includes(memory.slug)}
                 onSelectedChange={selecting ? (next) => toggle(memory.slug, next) : undefined}
               />
-            </motion.li>
+            </m.li>
           ))}
         </AnimatePresence>
       </ul>

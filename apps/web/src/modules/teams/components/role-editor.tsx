@@ -9,7 +9,7 @@ import {
   TEAM_PERMISSIONS,
   type TeamPermission,
 } from "@runelay/shared";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { type KeyboardEvent, useState } from "react";
 import { Button } from "@/components/ui/action/button";
 import { AnimatedCount } from "@/components/ui/display/animated-count";
@@ -196,7 +196,7 @@ export function RoleEditor({
           <div className="flex items-center gap-2">
             <AnimatePresence initial={false} mode="popLayout">
               {dirty && (
-                <motion.div
+                <m.div
                   key="discard"
                   initial={{ opacity: 0, x: 6 }}
                   animate={{ opacity: 1, x: 0 }}
@@ -206,14 +206,14 @@ export function RoleEditor({
                   <Button variant="ghost" size="sm" onClick={discard}>
                     {t("teams.rolesPage.discard")}
                   </Button>
-                </motion.div>
+                </m.div>
               )}
             </AnimatePresence>
-            <motion.div layout={!still} transition={UI_SPRING}>
+            <m.div layout={!still} transition={UI_SPRING}>
               <Button size="sm" disabled={!canSave} onClick={save}>
                 {t("teams.rolesPage.save")}
               </Button>
-            </motion.div>
+            </m.div>
           </div>
         ) : (
           !licensed && <LicenseUpsell />

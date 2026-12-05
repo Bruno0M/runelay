@@ -1,6 +1,6 @@
 import { PowerServiceIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { LogoMark } from "@/components/brand/logo-mark";
 import { UI_REDUCED_MOTION, UI_SPRING } from "@/components/ui/display/spring";
 import {
@@ -30,7 +30,7 @@ export function StartupScreen({ on, reduce }: StartupScreenProps) {
           <span className="size-1 rounded-full bg-muted-foreground/40" />
           <span className="ml-auto h-1 w-3.5 rounded-full bg-muted-foreground/30" />
           <span className="relative size-3.5 rounded-sm bg-foreground/8">
-            <motion.span
+            <m.span
               initial={false}
               animate={{ opacity: on ? 1 : 0, scale: on ? 1 : 0.7 }}
               transition={swap}
@@ -42,7 +42,7 @@ export function StartupScreen({ on, reduce }: StartupScreenProps) {
               >
                 <LogoMark className="size-2.5" />
               </span>
-            </motion.span>
+            </m.span>
           </span>
         </div>
         <div className="flex flex-col gap-1.5 p-2.5">

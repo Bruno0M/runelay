@@ -1,6 +1,6 @@
 import { Cancel01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import type { ReactNode } from "react";
 import { useT } from "@/lib/i18n";
@@ -36,7 +36,7 @@ export function Sheet({
         {open && (
           <DialogPrimitive.Portal forceMount>
             <DialogPrimitive.Overlay asChild>
-              <motion.div
+              <m.div
                 onClick={(event) => event.stopPropagation()}
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
@@ -47,7 +47,7 @@ export function Sheet({
             </DialogPrimitive.Overlay>
 
             <DialogPrimitive.Content asChild {...(description ? {} : { "aria-describedby": undefined })}>
-              <motion.div
+              <m.div
                 onClick={(event) => event.stopPropagation()}
                 initial={{ x: offscreen }}
                 animate={{ x: 0 }}
@@ -77,7 +77,7 @@ export function Sheet({
                   </DialogPrimitive.Close>
                 </div>
                 <div className="flex min-h-0 flex-1 flex-col">{children}</div>
-              </motion.div>
+              </m.div>
             </DialogPrimitive.Content>
           </DialogPrimitive.Portal>
         )}

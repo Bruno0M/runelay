@@ -50,6 +50,11 @@ export const app = new Hono()
   .get("/health", (c) => c.text("ok"))
   .route("/v1", v1)
   .all("/v1/*", (c) => respondError(c, "NOT_FOUND"))
+  .use("/assets/*", async (c, next) => {
+    await next();
+    if (c.res.ok && !c.res.headers.get("content-type")?.startsWith("text/html"))
+      c.header("Cache-Control", "public, max-age=31536000, immutable");
+  })
   .use("*", serveStatic({ root: env.WEB_DIST }))
   .get("*", serveStatic({ root: env.WEB_DIST, path: "index.html" }))
   .notFound((c) => respondError(c, "NOT_FOUND"))

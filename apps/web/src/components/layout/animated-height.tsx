@@ -1,4 +1,4 @@
-import { motion, useReducedMotion } from "motion/react";
+import { m, useReducedMotion } from "motion/react";
 import { type ReactNode, useState } from "react";
 
 interface AnimatedHeightProps {
@@ -21,13 +21,8 @@ export function AnimatedHeight({ children }: AnimatedHeightProps) {
   };
 
   return (
-    <motion.div
-      initial={false}
-      animate={{ height }}
-      transition={still ? { duration: 0 } : RESIZE}
-      className="overflow-clip"
-    >
+    <m.div initial={false} animate={{ height }} transition={still ? { duration: 0 } : RESIZE} className="overflow-clip">
       <div ref={measure}>{children}</div>
-    </motion.div>
+    </m.div>
   );
 }

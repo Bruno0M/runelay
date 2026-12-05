@@ -1,6 +1,6 @@
 import { ComputerIcon, Delete02Icon, ServerStack01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { motion, useReducedMotion } from "motion/react";
+import { m, useReducedMotion } from "motion/react";
 import { useState } from "react";
 import { Button } from "@/components/ui/action/button";
 import { IconAction } from "@/components/ui/action/icon-action";
@@ -41,7 +41,7 @@ export function DesktopServerRow({
   const local = server.kind === "local";
 
   return (
-    <motion.div
+    <m.div
       layout
       initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
@@ -100,6 +100,6 @@ export function DesktopServerRow({
           />
         )}
       </div>
-    </motion.div>
+    </m.div>
   );
 }

@@ -2,7 +2,7 @@ import { Link04Icon, SquareLock02Icon, UserGroupIcon } from "@hugeicons/core-fre
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { Visibility } from "@runelay/shared";
 import { useQuery } from "@tanstack/react-query";
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { useState } from "react";
 import { Button } from "@/components/ui/action/button";
 import { UI_SPRING } from "@/components/ui/display/spring";
@@ -31,7 +31,7 @@ export function SourceBulkBar({ names, onDone }: SourceBulkBarProps) {
   };
 
   return (
-    <motion.div
+    <m.div
       initial={{ opacity: 0, y: 12, scale: 0.98 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: 12, scale: 0.98 }}
@@ -60,6 +60,6 @@ export function SourceBulkBar({ names, onDone }: SourceBulkBarProps) {
         <LicenseUpsell className="px-2" />
       )}
       <LinkContextDialog names={names} open={linking} onOpenChange={setLinking} onLinked={onDone} />
-    </motion.div>
+    </m.div>
   );
 }

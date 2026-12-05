@@ -2,7 +2,7 @@ import { ArrowLeft02Icon, ArrowRight01Icon, PinIcon } from "@hugeicons/core-free
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { MemoryFolderView, MemoryListItemView } from "@runelay/shared";
 import { Link } from "@tanstack/react-router";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { MaskedName } from "@/components/ui/display/masked-name";
 import { UI_SPRING } from "@/components/ui/display/spring";
 import { Checkbox } from "@/components/ui/form/checkbox";
@@ -32,7 +32,7 @@ export function MemoryRow({ memory, folder, selected = false, onSelectedChange }
     >
       <AnimatePresence initial={false}>
         {onSelectedChange && (
-          <motion.span
+          <m.span
             key="select"
             initial={{ opacity: 0, width: 0 }}
             animate={{ opacity: 1, width: "auto" }}
@@ -45,7 +45,7 @@ export function MemoryRow({ memory, folder, selected = false, onSelectedChange }
               onCheckedChange={onSelectedChange}
               label={t("memory.folders.selectMemory", { name: memory.name })}
             />
-          </motion.span>
+          </m.span>
         )}
       </AnimatePresence>
       <Link

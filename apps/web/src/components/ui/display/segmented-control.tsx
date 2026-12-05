@@ -1,5 +1,5 @@
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
-import { motion, useReducedMotion } from "motion/react";
+import { m, useReducedMotion } from "motion/react";
 import { type ReactNode, useId } from "react";
 import { cn } from "@/lib/utils";
 import { segmentedPill, segmentedTextActive, segmentedTextIdle, segmentedTrack } from "./segmented";
@@ -74,7 +74,7 @@ export function SegmentedControl<T extends string>({
               />
             ) : (
               selected && (
-                <motion.span
+                <m.span
                   layoutId={layoutId}
                   layoutDependency={value}
                   className={cn("absolute inset-0", segmentedPill)}

@@ -1,7 +1,7 @@
 import { Delete02Icon, RefreshIcon } from "@hugeicons/core-free-icons";
 import type { SourceView } from "@runelay/shared";
 import { Link } from "@tanstack/react-router";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { useState } from "react";
 import { IconAction } from "@/components/ui/action/icon-action";
 import { UI_SPRING } from "@/components/ui/display/spring";
@@ -39,7 +39,7 @@ export function SourceCard({ source, selected = false, onSelectedChange }: Sourc
       <div className="flex items-center gap-3">
         <AnimatePresence initial={false}>
           {onSelectedChange && (
-            <motion.span
+            <m.span
               key="select"
               initial={{ opacity: 0, width: 0, marginRight: -12 }}
               animate={{ opacity: 1, width: "auto", marginRight: 0 }}
@@ -52,7 +52,7 @@ export function SourceCard({ source, selected = false, onSelectedChange }: Sourc
                 onCheckedChange={onSelectedChange}
                 label={t("teams.bulk.selectSource", { name })}
               />
-            </motion.span>
+            </m.span>
           )}
         </AnimatePresence>
         <SourceStatusDot status={status} enabled={enabled} local={local} />

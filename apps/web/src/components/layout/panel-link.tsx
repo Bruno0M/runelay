@@ -1,6 +1,6 @@
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Link } from "@tanstack/react-router";
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { UI_SPRING } from "@/components/ui/display/spring";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -28,7 +28,7 @@ export function PanelLink({ item, scope, onNavigate }: PanelLinkProps) {
       )}
     >
       {active && (
-        <motion.span
+        <m.span
           layoutId={`${scope}-panel-active`}
           transition={UI_SPRING}
           className="absolute inset-0 rounded-md bg-sidebar-active ring-1 ring-border/50"

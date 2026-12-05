@@ -1,5 +1,5 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { useCallback, useState } from "react";
 import { UI_SPRING } from "@/components/ui/display/spring";
 import { Sheet } from "@/components/ui/overlay/sheet";
@@ -49,7 +49,7 @@ export function AppShell() {
         onSearch={() => setSearching(true)}
       />
 
-      <motion.aside
+      <m.aside
         initial={false}
         animate={
           collapsed
@@ -64,7 +64,7 @@ export function AppShell() {
         <div style={{ width: PANEL_WIDTH }} className="h-full">
           <SidePanel scope="desktop" onCollapse={() => changeCollapsed(true)} />
         </div>
-      </motion.aside>
+      </m.aside>
 
       <MobileTopBar onMenu={() => setDrawerOpen(true)} onSearch={() => setSearching(true)} />
 

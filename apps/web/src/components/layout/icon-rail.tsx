@@ -1,6 +1,6 @@
 import { Search01Icon, SidebarLeftIcon } from "@hugeicons/core-free-icons";
 import type { AuthUser } from "@runelay/shared";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { useT } from "@/lib/i18n";
 import { NAV_CATEGORIES } from "./nav-items";
 import { RailButton } from "./rail-button";
@@ -38,14 +38,14 @@ export function IconRail({ user, collapsed, onExpand, onSearch }: IconRailProps)
       <div className="mt-auto flex flex-col items-center gap-1.5">
         <AnimatePresence initial={false}>
           {collapsed && (
-            <motion.div
+            <m.div
               initial={{ opacity: 0, scale: 0.8 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.8 }}
               transition={{ duration: 0.2, ease: [0.2, 0, 0, 1] }}
             >
               <RailButton icon={SidebarLeftIcon} label={t("layout.shell.openPanel")} onClick={onExpand} />
-            </motion.div>
+            </m.div>
           )}
         </AnimatePresence>
         <UpdateButton />

@@ -3,7 +3,7 @@ import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import type { SourceView } from "@runelay/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/action/button";
 import { UI_SPRING } from "@/components/ui/display/spring";
@@ -24,7 +24,7 @@ interface ContextChipProps {
 
 function ContextChip({ icon, removeLabel, onRemove, children }: ContextChipProps) {
   return (
-    <motion.li
+    <m.li
       layout
       initial={{ opacity: 0, scale: 0.92 }}
       animate={{ opacity: 1, scale: 1 }}
@@ -42,7 +42,7 @@ function ContextChip({ icon, removeLabel, onRemove, children }: ContextChipProps
       >
         <HugeiconsIcon icon={Cancel01Icon} size={12} strokeWidth={1.8} />
       </button>
-    </motion.li>
+    </m.li>
   );
 }
 

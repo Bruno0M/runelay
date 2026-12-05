@@ -19,6 +19,28 @@ const groupContext = (rows: SourceContextItemRow[]) => {
   return grouped;
 };
 
+export const loadSourceContexts = (
+  organizationId: string,
+  sources: string[],
+  viewerId: string | null,
+): Result<Map<string, SourceContextSummary>> => {
+  const linked = listSourceContextItems(organizationId, [...new Set(sources)], viewerId);
+  return linked.error ? linked : ok(groupContext(linked.data));
+};
+
+export const rankByQuery = <T>(entries: T[], text: (entry: T) => string, query = "", limit?: number): T[] => {
+  const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
+  return entries
+    .map((entry) => {
+      const haystack = text(entry).toLowerCase();
+      return { entry, score: terms.filter((term) => haystack.includes(term)).length };
+    })
+    .filter(({ score }) => terms.length === 0 || score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit ?? (terms.length ? SEARCH_DEFAULT_LIMIT : entries.length))
+    .map(({ entry }) => entry);
+};
+
 export const searchTools = async (
   organizationId: string,
   { query, source, limit }: SearchToolsInput,
@@ -26,27 +48,25 @@ export const searchTools = async (
 ): Promise<Result<ToolSummary[]>> => {
   const tools = await listLiveTools(organizationId, viewerId);
   if (tools.error) return tools;
-  const terms = (query ?? "").toLowerCase().split(/\s+/).filter(Boolean);
-  const matches = tools.data
-    .filter((tool) => !source || tool.source === source)
-    .map((tool) => {
-      const haystack = `${tool.source}.${tool.name} ${tool.description}`.toLowerCase();
-      return { tool, score: terms.filter((term) => haystack.includes(term)).length };
-    })
-    .filter(({ score }) => terms.length === 0 || score > 0)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, limit ?? (terms.length ? SEARCH_DEFAULT_LIMIT : tools.data.length))
-    .map(({ tool }) => tool);
+  const matches = rankByQuery(
+    tools.data.filter((tool) => !source || tool.source === source),
+    (tool) => `${tool.source}.${tool.name} ${tool.description}`,
+    query,
+    limit,
+  );
 
-  const linked = listSourceContextItems(organizationId, [...new Set(matches.map((tool) => tool.source))], viewerId);
-  if (linked.error) return linked;
-  const contexts = groupContext(linked.data);
+  const contexts = loadSourceContexts(
+    organizationId,
+    matches.map((tool) => tool.source),
+    viewerId,
+  );
+  if (contexts.error) return contexts;
   const described = new Set<string>();
 
   const detailed = matches.length <= SEARCH_DETAIL_LIMIT;
   return ok(
     matches.map((tool) => {
-      const context = described.has(tool.source) ? undefined : contexts.get(tool.source);
+      const context = described.has(tool.source) ? undefined : contexts.data.get(tool.source);
       described.add(tool.source);
       return {
         name: `${tool.source}.${tool.name}`,

@@ -14,7 +14,7 @@ import {
   SANDBOX_PRELUDE,
   SANDBOX_RUNNER,
 } from "@/modules/gateway/constants/sandbox.constants";
-import type { ExecuteOutput, ToolNamespace } from "@/modules/gateway/types/gateway.types";
+import type { ExecuteOutput, ToolFn, ToolNamespace } from "@/modules/gateway/types/gateway.types";
 import type { SandboxLimits, SandboxStop } from "@/modules/gateway/types/sandbox.types";
 
 let quickjsModule: Promise<WebAssembly.Module> | undefined;
@@ -33,13 +33,20 @@ const parseToolArgs = (text: string): ToolArgs | null => {
   return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as ToolArgs) : null;
 };
 
+const resolveTool = async (tools: ToolNamespace, source: string, name: string): Promise<Result<ToolFn>> => {
+  const entry = Object.hasOwn(tools, source) ? tools[source] : undefined;
+  if (typeof entry === "function") return entry(name);
+  const tool = entry && Object.hasOwn(entry, name) ? entry[name] : undefined;
+  return tool ? ok(tool) : fail("TOOL_NOT_FOUND", SANDBOX_MESSAGES.missingTool(source, name));
+};
+
 const callTool = async (tools: ToolNamespace, source: string, name: string, argsText: string): Promise<string> => {
-  const tool =
-    Object.hasOwn(tools, source) && Object.hasOwn(tools[source] ?? {}, name) ? tools[source]?.[name] : undefined;
-  if (!tool) return JSON.stringify(fail("TOOL_NOT_FOUND", SANDBOX_MESSAGES.missingTool(source, name)));
+  const resolved = await attempt(() => resolveTool(tools, source, name), "TOOL_FAILED");
+  const tool = resolved.error ? resolved : resolved.data;
+  if (tool.error) return JSON.stringify(tool);
   const args = parseToolArgs(argsText);
   if (!args) return JSON.stringify(fail("INVALID_INPUT", SANDBOX_MESSAGES.invalidArgs));
-  const called = await attempt(() => tool(args), "TOOL_FAILED");
+  const called = await attempt(() => tool.data(args), "TOOL_FAILED");
   const serialized = attemptSync(() => JSON.stringify(called.error ? called : called.data), "TOOL_FAILED");
   return serialized.data ?? JSON.stringify(fail("TOOL_FAILED", SANDBOX_MESSAGES.invalidToolResult));
 };
@@ -170,7 +177,7 @@ export const runInSandbox = async (
     hostHandles.push(callHandle, logHandle, doneHandle, failedHandle);
 
     const manifest = Object.fromEntries(
-      Object.entries(tools).map(([source, entries]) => [source, Object.keys(entries)]),
+      Object.entries(tools).map(([source, entry]) => [source, typeof entry === "function" ? null : Object.keys(entry)]),
     );
     const manifestHandle = context.newString(JSON.stringify(manifest));
 

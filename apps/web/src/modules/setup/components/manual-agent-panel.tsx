@@ -3,7 +3,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { createApiKeySchema } from "@runelay/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { type FormEvent, useState } from "react";
 import { Button } from "@/components/ui/action/button";
 import { CommandBlock } from "@/components/ui/display/command-block";
@@ -61,7 +61,7 @@ export function ManualAgentPanel() {
       </Button>
       <AnimatePresence initial={false}>
         {open && (
-          <motion.div
+          <m.div
             key="manual"
             id="manual-agent-panel"
             initial={{ height: 0, opacity: 0 }}
@@ -78,7 +78,7 @@ export function ManualAgentPanel() {
               </div>
               <AnimatePresence initial={false} mode="wait">
                 {key ? (
-                  <motion.div
+                  <m.div
                     key="created"
                     initial={{ opacity: 0, y: 6, filter: "blur(4px)" }}
                     animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
@@ -109,9 +109,9 @@ export function ManualAgentPanel() {
                         label={t("setup.desktop.manual.copyJson")}
                       />
                     </div>
-                  </motion.div>
+                  </m.div>
                 ) : (
-                  <motion.form
+                  <m.form
                     key="form"
                     onSubmit={submit}
                     initial={{ opacity: 0 }}
@@ -133,7 +133,7 @@ export function ManualAgentPanel() {
                       <HugeiconsIcon icon={Key01Icon} strokeWidth={1.7} />
                       {t("setup.desktop.manual.generate")}
                     </Button>
-                  </motion.form>
+                  </m.form>
                 )}
               </AnimatePresence>
               <a
@@ -151,7 +151,7 @@ export function ManualAgentPanel() {
                 />
               </a>
             </div>
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
     </div>

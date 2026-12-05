@@ -1,6 +1,6 @@
 import { PowerServiceIcon } from "@hugeicons/core-free-icons";
 import { useQuery } from "@tanstack/react-query";
-import { motion, useReducedMotion } from "motion/react";
+import { m, useReducedMotion } from "motion/react";
 import { UI_REDUCED_MOTION, UI_SPRING } from "@/components/ui/display/spring";
 import { useT } from "@/lib/i18n";
 import { desktopStartupQuery } from "@/modules/settings/api/desktop-startup.api";
@@ -20,7 +20,7 @@ export function StartupSection({ bridge }: StartupSectionProps) {
   if (!data?.supported) return null;
 
   return (
-    <motion.div
+    <m.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={reducedMotion ? UI_REDUCED_MOTION : UI_SPRING}
@@ -28,6 +28,6 @@ export function StartupSection({ bridge }: StartupSectionProps) {
       <SettingsSection icon={PowerServiceIcon} title={t("settings.startup.title")}>
         <StartupCard bridge={bridge} />
       </SettingsSection>
-    </motion.div>
+    </m.div>
   );
 }

@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { z } from "zod";
 import { RouteError } from "@/components/ui/display/route-error";
 import { useT } from "@/lib/i18n";
+import { type RawSearch, searchEnum, searchString, searchValidator } from "@/lib/search-params";
 import type { ActivityCallsFilter } from "@/modules/activity/api/activity-calls.api";
 import { ActivityFilters } from "@/modules/activity/components/activity-filters";
 import { ActivityList } from "@/modules/activity/components/activity-list";
@@ -10,13 +10,15 @@ import { ActivityStatsSkeleton } from "@/modules/activity/components/activity-st
 import { apiKeysQuery } from "@/modules/api-keys/api/api-keys.api";
 import { activitySummaryQuery } from "@/modules/overview/api/activity.api";
 
+const validateSearch = searchValidator((search: RawSearch) => ({
+  keyId: searchString(search.keyId),
+  source: searchString(search.source),
+  status: searchEnum(["ok", "error"], search.status),
+  query: searchString(search.query),
+}));
+
 export const Route = createFileRoute("/_app/activity")({
-  validateSearch: z.object({
-    keyId: z.string().optional(),
-    source: z.string().optional(),
-    status: z.enum(["ok", "error"]).optional(),
-    query: z.string().optional(),
-  }),
+  validateSearch,
   loader: ({ context }) =>
     Promise.all([
       context.queryClient.ensureQueryData(activitySummaryQuery(STATS_RANGE_DAYS)),

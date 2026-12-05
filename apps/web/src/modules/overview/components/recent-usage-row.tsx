@@ -1,6 +1,6 @@
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import type { RecentUsageView } from "@runelay/shared";
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { formatNumber, formatRelative } from "@/lib/format";
 
 interface RecentUsageRowProps {
@@ -25,7 +25,7 @@ export function RecentUsageRow({ item, icon, color, peak }: RecentUsageRowProps)
       <span className="flex min-w-0 flex-1 flex-col gap-1.5">
         <span className="truncate font-mono text-[12px]">{item.name}</span>
         <span className="h-1 overflow-hidden rounded-full bg-foreground/[0.06]">
-          <motion.span
+          <m.span
             initial={{ width: 0 }}
             animate={{ width: `${share * 100}%` }}
             transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}

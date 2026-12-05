@@ -1,7 +1,7 @@
 import type { SourceView } from "@runelay/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { Skeleton } from "@/components/ui/display/skeleton";
 import { UI_SPRING } from "@/components/ui/display/spring";
 import { useT } from "@/lib/i18n";
@@ -45,7 +45,7 @@ export function InstalledSources({ onNavigate }: InstalledSourcesProps) {
       <ul className="flex flex-col gap-0.5">
         <AnimatePresence initial={false}>
           {groupByConnector(sources ?? []).map((group) => (
-            <motion.li
+            <m.li
               key={group.name}
               layout
               initial={{ opacity: 0, y: -6 }}
@@ -59,7 +59,7 @@ export function InstalledSources({ onNavigate }: InstalledSourcesProps) {
               ) : (
                 <InstalledSourceLink source={group.items[0]} onNavigate={onNavigate} />
               )}
-            </motion.li>
+            </m.li>
           ))}
         </AnimatePresence>
       </ul>

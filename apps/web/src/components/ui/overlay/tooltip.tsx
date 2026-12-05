@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { Tooltip as TooltipPrimitive } from "radix-ui";
 import { type ComponentProps, type ReactNode, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
@@ -59,7 +59,7 @@ export function Tooltip({
           {open && (
             <TooltipPrimitive.Portal forceMount>
               <TooltipPrimitive.Content asChild side={side} sideOffset={6}>
-                <motion.div
+                <m.div
                   initial={{ opacity: 0, y: 4, scale: 0.96 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: 2, scale: 0.98 }}
@@ -79,7 +79,7 @@ export function Tooltip({
                 >
                   {content}
                   {!hideArrow && <TooltipPrimitive.Arrow className="fill-foreground" />}
-                </motion.div>
+                </m.div>
               </TooltipPrimitive.Content>
             </TooltipPrimitive.Portal>
           )}

@@ -1,6 +1,6 @@
 import { Alert02Icon, CheckmarkCircle02Icon, InformationCircleIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { UI_SPRING } from "@/components/ui/display/spring";
 import { dismissToast, type ToastTone, useToasts } from "@/lib/toast";
 import { cn } from "@/lib/utils";
@@ -18,7 +18,7 @@ export function Toaster() {
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[60] flex flex-col items-center gap-2 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
       <AnimatePresence initial={false}>
         {toasts.map((item) => (
-          <motion.button
+          <m.button
             type="button"
             key={item.id}
             layout
@@ -37,7 +37,7 @@ export function Toaster() {
               className={cn("shrink-0", TONE_ICON[item.tone].className)}
             />
             {item.message}
-          </motion.button>
+          </m.button>
         ))}
       </AnimatePresence>
     </div>

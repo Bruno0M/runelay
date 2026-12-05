@@ -1,6 +1,6 @@
 import { SidebarLeftIcon } from "@hugeicons/core-free-icons";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { IconAction } from "@/components/ui/action/icon-action";
 import { useT } from "@/lib/i18n";
 import { meQuery } from "@/modules/auth/api/session.api";
@@ -39,7 +39,7 @@ export function SidePanel({ scope, onCollapse, onNavigate }: SidePanelProps) {
 
       <div className="no-scrollbar relative min-h-0 flex-1 overflow-y-auto">
         <AnimatePresence initial={false} mode="popLayout">
-          <motion.div
+          <m.div
             key={`${me.organization.id}:${categories.map((category) => category.id).join(",")}`}
             initial={{ opacity: 0, x: -6 }}
             animate={{ opacity: 1, x: 0 }}
@@ -50,7 +50,7 @@ export function SidePanel({ scope, onCollapse, onNavigate }: SidePanelProps) {
             {categories.map((category) => (
               <PanelCategory key={category.id} category={category} scope={scope} onNavigate={onNavigate} />
             ))}
-          </motion.div>
+          </m.div>
         </AnimatePresence>
       </div>
 

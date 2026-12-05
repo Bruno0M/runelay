@@ -1,5 +1,5 @@
 import type { DailyCallsView } from "@runelay/shared";
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { UI_SPRING } from "@/components/ui/display/spring";
 import { formatDay } from "@/lib/format";
 import { useT } from "@/lib/i18n";
@@ -37,7 +37,7 @@ export function StackedDayBar({ day, peak, index, dimmed, onActivate }: StackedD
       )}
     >
       {day.calls > 0 ? (
-        <motion.span
+        <m.span
           initial={{ height: "0%" }}
           animate={{ height: `${height}%` }}
           transition={{ ...UI_SPRING, delay: index * 0.015 }}
@@ -55,7 +55,7 @@ export function StackedDayBar({ day, peak, index, dimmed, onActivate }: StackedD
               style={{ flexGrow: connectors }}
             />
           )}
-        </motion.span>
+        </m.span>
       ) : (
         <span className="h-0.5 w-full max-w-6 rounded-full bg-foreground/10" />
       )}

@@ -6,7 +6,7 @@ import {
   type MemoryFolderColor,
   type MemoryFolderView,
 } from "@runelay/shared";
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { type FormEvent, useState } from "react";
 import { Button } from "@/components/ui/action/button";
 import { UI_SPRING } from "@/components/ui/display/spring";
@@ -100,13 +100,13 @@ export function MemoryFolderDialog({ open, onOpenChange, folders, folder }: Memo
                 )}
               >
                 {draft.color === color && (
-                  <motion.span
+                  <m.span
                     initial={{ scale: 0.5, opacity: 0 }}
                     animate={{ scale: 1, opacity: 1 }}
                     transition={UI_SPRING}
                   >
                     <HugeiconsIcon icon={Tick02Icon} size={14} strokeWidth={2.4} />
-                  </motion.span>
+                  </m.span>
                 )}
               </button>
             ))}

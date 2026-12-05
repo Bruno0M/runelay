@@ -1,14 +1,14 @@
 import type { RoleView } from "@runelay/shared";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { useState } from "react";
-import { z } from "zod";
 import { PageHeader } from "@/components/ui/display/page-header";
 import { RouteError } from "@/components/ui/display/route-error";
 import { UI_REDUCED_MOTION, UI_SPRING } from "@/components/ui/display/spring";
 import { useT } from "@/lib/i18n";
 import { CROSSFADE } from "@/lib/motion";
+import { type RawSearch, searchString, searchValidator } from "@/lib/search-params";
 import { meQuery } from "@/modules/auth/api/session.api";
 import { licenseQuery } from "@/modules/system/api/system.api";
 import { rolesQuery } from "@/modules/teams/api/teams.api";
@@ -19,8 +19,10 @@ import { useCan } from "@/modules/teams/hooks/use-can";
 import { NEW_ROLE, NEW_ROLE_ID, newDraftId, roleKey, useSaveRole } from "@/modules/teams/hooks/use-role-actions";
 import { copyRoleName } from "@/modules/teams/utils/role-label";
 
+const validateSearch = searchValidator((search: RawSearch) => ({ role: searchString(search.role) }));
+
 export const Route = createFileRoute("/_app/members/roles")({
-  validateSearch: z.object({ role: z.string().optional() }),
+  validateSearch,
   loader: ({ context: { queryClient } }) =>
     Promise.all([
       queryClient.ensureQueryData(meQuery),
@@ -100,7 +102,7 @@ function RolesPage() {
         </div>
         <div className="relative rounded-2xl bg-card shadow-xs">
           <AnimatePresence mode="wait" initial={false}>
-            <motion.div
+            <m.div
               key={selectedKey}
               initial={still ? { opacity: 0 } : { opacity: 0, y: 6, filter: "blur(2px)" }}
               animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
@@ -121,7 +123,7 @@ function RolesPage() {
                 onDuplicate={() => duplicate(selected)}
                 onDiscardDraft={() => select(roles[0]?.id ?? "", true)}
               />
-            </motion.div>
+            </m.div>
           </AnimatePresence>
         </div>
       </div>

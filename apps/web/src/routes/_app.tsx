@@ -6,9 +6,11 @@ import { licenseQuery } from "@/modules/system/api/system.api";
 
 export const Route = createFileRoute("/_app")({
   beforeLoad: async ({ context, location }) => {
-    const me = await context.queryClient.ensureQueryData(meQuery).catch(() => null);
+    const [me, license] = await Promise.all([
+      context.queryClient.ensureQueryData(meQuery).catch(() => null),
+      context.queryClient.ensureQueryData(licenseQuery).catch(() => null),
+    ]);
     if (!me) throw redirect({ to: "/login", search: { redirect: location.href } });
-    const license = await context.queryClient.ensureQueryData(licenseQuery).catch(() => null);
     if (license?.licensed === false && !location.pathname.startsWith("/settings"))
       throw redirect({ to: LICENSE_PAGE_PATH });
   },

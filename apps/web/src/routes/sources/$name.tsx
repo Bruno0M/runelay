@@ -1,8 +1,13 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { z } from "zod";
+import { type RawSearch, searchEnum, searchString, searchValidator } from "@/lib/search-params";
+
+const validateSearch = searchValidator((search: RawSearch) => ({
+  oauth: searchEnum(["done"], search.oauth),
+  oauth_error: searchString(search.oauth_error),
+}));
 
 export const Route = createFileRoute("/sources/$name")({
-  validateSearch: z.object({ oauth: z.literal("done").optional(), oauth_error: z.string().optional() }),
+  validateSearch,
   beforeLoad: ({ params, search }) => {
     throw redirect({ to: "/connectors/$name", params: { name: params.name }, search, replace: true });
   },

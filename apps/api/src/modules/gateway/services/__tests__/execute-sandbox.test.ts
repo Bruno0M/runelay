@@ -192,6 +192,58 @@ describe("runInSandbox", () => {
     ]);
   });
 
+  test("exposes namespaces as sanitized globals without overwriting existing ones", async () => {
+    const named: ToolNamespace = {
+      "my-source": { "list-items": async () => ok("listed"), valid_name: async () => ok("valid") },
+      "9lives": { ping: async () => ok("pong") },
+      console: { hijack: async () => ok("nope") },
+      tools: { hijack: async () => ok("nope") },
+    };
+    const result = await runInSandbox(
+      `return [
+        (await my_source.list_items()).data,
+        (await tools["my-source"]["list-items"]()).data,
+        (await my_source.valid_name()).data,
+        (await _9lives.ping()).data,
+        my_source === tools.my_source,
+        typeof console.log,
+        typeof tools.console.hijack,
+        typeof tools.tools.hijack,
+      ];`,
+      named,
+      limits,
+    );
+    expect(result.data?.result).toEqual([
+      "listed",
+      "listed",
+      "valid",
+      "pong",
+      true,
+      "function",
+      "function",
+      "function",
+    ]);
+  });
+
+  test("resolves lazy namespaces on the first call", async () => {
+    const resolved: string[] = [];
+    const lazy: ToolNamespace = {
+      gmail: async (name) => {
+        resolved.push(name);
+        return name === "missing" ? fail("TOOL_NOT_FOUND", "gone") : ok(async (args) => ok({ name, args }));
+      },
+    };
+    const result = await runInSandbox(
+      `const sent = await gmail.send_email({ to: "a" });
+      const missing = await tools.gmail.missing();
+      return [sent.data, missing.error.code, typeof gmail.then, Object.keys(gmail)];`,
+      lazy,
+      limits,
+    );
+    expect(result.data?.result).toEqual([{ name: "send_email", args: { to: "a" } }, "TOOL_NOT_FOUND", "undefined", []]);
+    expect(resolved).toEqual(["send_email", "missing"]);
+  });
+
   test("measures one run", async () => {
     await run("return 1;");
     const runs = 20;

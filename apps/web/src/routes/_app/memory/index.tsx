@@ -4,7 +4,6 @@ import { MEMORY_FOLDER_NONE } from "@runelay/shared";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { lazy, Suspense, useState } from "react";
-import { z } from "zod";
 import { Button } from "@/components/ui/action/button";
 import { HideNamesToggle } from "@/components/ui/action/hide-names-toggle";
 import { PageHeader } from "@/components/ui/display/page-header";
@@ -12,6 +11,7 @@ import { SegmentedControl } from "@/components/ui/display/segmented-control";
 import { Skeleton } from "@/components/ui/display/skeleton";
 import { SearchField } from "@/components/ui/form/search-field";
 import { useT } from "@/lib/i18n";
+import { type RawSearch, searchBoolean, searchEnum, searchString, searchValidator } from "@/lib/search-params";
 import type { MemoryListFilter } from "@/modules/memory/api/memories.api";
 import { memoryFoldersQuery } from "@/modules/memory/api/memory-folders.api";
 import { CreateMemoryDialog } from "@/modules/memory/components/create-memory-dialog";
@@ -28,15 +28,17 @@ const MemoryGraph = lazy(() =>
   import("@/modules/memory/components/memory-graph").then((module) => ({ default: module.MemoryGraph })),
 );
 
+const validateSearch = searchValidator((search: RawSearch) => ({
+  query: searchString(search.query),
+  filter: searchEnum(MEMORY_FILTER_VALUES, search.filter),
+  pinned: searchBoolean(search.pinned),
+  view: searchEnum(MEMORY_VIEWS, search.view),
+  visibility: searchEnum(VISIBILITY_VALUES, search.visibility),
+  folder: searchString(search.folder),
+}));
+
 export const Route = createFileRoute("/_app/memory/")({
-  validateSearch: z.object({
-    query: z.string().optional(),
-    filter: z.enum(MEMORY_FILTER_VALUES).optional(),
-    pinned: z.boolean().optional(),
-    view: z.enum(MEMORY_VIEWS).optional(),
-    visibility: z.enum(VISIBILITY_VALUES).optional(),
-    folder: z.string().optional(),
-  }),
+  validateSearch,
   component: MemoryPage,
 });
 

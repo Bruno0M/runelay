@@ -4,7 +4,6 @@ import { TEAM_ENTRY_STATUSES, type TeamEntryStatus } from "@runelay/shared";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { z } from "zod";
 import { Button } from "@/components/ui/action/button";
 import { ListSkeleton } from "@/components/ui/display/list-skeleton";
 import { PageHeader } from "@/components/ui/display/page-header";
@@ -12,6 +11,7 @@ import { RouteError } from "@/components/ui/display/route-error";
 import { SearchField } from "@/components/ui/form/search-field";
 import { Select } from "@/components/ui/form/select";
 import { useT } from "@/lib/i18n";
+import { type RawSearch, searchEnum, searchString, searchValidator } from "@/lib/search-params";
 import { meQuery } from "@/modules/auth/api/session.api";
 import { licenseQuery } from "@/modules/system/api/system.api";
 import { rolesQuery } from "@/modules/teams/api/teams.api";
@@ -20,11 +20,13 @@ import { MemberTable } from "@/modules/teams/components/member-table";
 import { TeamUpsell } from "@/modules/teams/components/team-upsell";
 import { useCan } from "@/modules/teams/hooks/use-can";
 
+const validateSearch = searchValidator((search: RawSearch) => ({
+  q: searchString(search.q),
+  status: searchEnum(TEAM_ENTRY_STATUSES, search.status),
+}));
+
 export const Route = createFileRoute("/_app/members/")({
-  validateSearch: z.object({
-    q: z.string().optional(),
-    status: z.enum(TEAM_ENTRY_STATUSES).optional(),
-  }),
+  validateSearch,
   loader: async ({ context: { queryClient } }) => {
     const [, license] = await Promise.all([
       queryClient.ensureQueryData(meQuery),

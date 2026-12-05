@@ -1,4 +1,4 @@
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { UI_SPRING } from "@/components/ui/display/spring";
 import { useT } from "@/lib/i18n";
 
@@ -13,7 +13,7 @@ export function ReconnectProgress({ done, total }: ReconnectProgressProps) {
   return (
     <div className="flex items-center gap-3">
       <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
-        <motion.div
+        <m.div
           className="h-full rounded-full bg-success"
           initial={false}
           animate={{ width: `${ratio * 100}%` }}

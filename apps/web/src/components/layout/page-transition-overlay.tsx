@@ -1,4 +1,4 @@
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { createPortal } from "react-dom";
 import { LogoMark } from "@/components/brand/logo-mark";
 import { UI_REDUCED_MOTION, UI_SPRING } from "@/components/ui/display/spring";
@@ -16,7 +16,7 @@ export function PageTransitionOverlay() {
   return createPortal(
     <AnimatePresence>
       {active && (
-        <motion.div
+        <m.div
           key="page-transition"
           aria-hidden
           initial={{ opacity: 0 }}
@@ -28,15 +28,15 @@ export function PageTransitionOverlay() {
           )}
         >
           {!reducedMotion && (
-            <motion.div
+            <m.div
               initial={{ scale: 0.92, opacity: 0 }}
               animate={{ scale: [0.96, 1.04, 0.96], opacity: [0.75, 1, 0.75] }}
               transition={PULSE}
             >
               <LogoMark className="size-9" />
-            </motion.div>
+            </m.div>
           )}
-        </motion.div>
+        </m.div>
       )}
     </AnimatePresence>,
     document.body,

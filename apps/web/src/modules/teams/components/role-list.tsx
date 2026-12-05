@@ -1,7 +1,7 @@
 import { Add01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { RoleView } from "@runelay/shared";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { UI_REDUCED_MOTION, UI_SPRING } from "@/components/ui/display/spring";
 import { useT } from "@/lib/i18n";
 import { roleKey } from "@/modules/teams/hooks/use-role-actions";
@@ -42,7 +42,7 @@ export function RoleList({
           {roles.map((role) => {
             const key = roleKey(role.id);
             return (
-              <motion.li
+              <m.li
                 key={key}
                 layout={still ? false : "position"}
                 initial={still ? { opacity: 0 } : { opacity: 0, scale: 0.94, y: -6 }}
@@ -59,7 +59,7 @@ export function RoleList({
                   onDuplicate={() => onDuplicate(role)}
                   onEdit={() => onEdit(role)}
                 />
-              </motion.li>
+              </m.li>
             );
           })}
         </AnimatePresence>

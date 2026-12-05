@@ -10,6 +10,7 @@ import {
 import { PRIVATE_SHARED_FORBIDDEN_MESSAGE } from "@/modules/organizations/constants/team.constants";
 import { connectGateway, textOf } from "../../../../test/gateway-helpers";
 import { body, call, createApiKey, signUp, type TestAccount } from "../../../../test/helpers";
+import { withEnv } from "../../../../test/sources-helpers";
 import { changeRole, createRole, joinTeam, memberIdOf } from "../../../../test/team-helpers";
 
 type Auth = { cookie: string } | { bearer: string };
@@ -21,6 +22,7 @@ let readerRole: RoleView;
 let readerKey: string;
 let legacyKey: string;
 let gateway: Client;
+let restoreExecute: () => void;
 
 const send = (auth: Auth, method: string, path: string, json: unknown = {}) => call(path, { method, ...auth, json });
 
@@ -60,6 +62,7 @@ const WRITE_ROUTES: [string, string][] = [
 ];
 
 beforeAll(async () => {
+  restoreExecute = withEnv("RUNELAY_ENABLE_EXECUTE", false);
   owner = await signUp("Perm Owner");
   member = await joinTeam(owner, "Perm Member");
   reader = await joinTeam(owner, "Perm Reader");
@@ -76,6 +79,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await gateway.close();
+  restoreExecute();
 });
 
 describe("panel routes", () => {
@@ -150,6 +154,36 @@ describe("gateway writes", () => {
     expect(memory.isError).toBeFalsy();
     const skill = await gateway.callTool({ name: "write_skill", arguments: { slug: "gw-ok-flow", body: "ok" } });
     expect(skill.isError).toBeFalsy();
+    await assign(reader, readerRole.id);
+  });
+});
+
+describe("code mode writes", () => {
+  const execute = async (code: string) => {
+    const restore = withEnv("RUNELAY_ENABLE_EXECUTE", true);
+    try {
+      const result = await gateway.callTool({ name: "execute", arguments: { code } });
+      expect(result.isError).toBeFalsy();
+      return (JSON.parse(textOf(result)) as { result: unknown }).result;
+    } finally {
+      restore();
+    }
+  };
+
+  test("runelay write methods follow the role, reads still work", async () => {
+    const refused = await execute(`return Promise.all([
+      runelay.write_memory({ slug: "cm-note", body: "x" }),
+      runelay.import_memory({ items: [{ slug: "cm-import", body: "x" }] }),
+      runelay.write_skill({ slug: "cm-flow", body: "x" }),
+      runelay.write_skill_file({ slug: "team-flow", path: "run.sh", content: "echo" }),
+    ]).then((results) => results.map(({ error }) => error?.message));`);
+    expect(refused).toEqual(Array(4).fill(ROLE_FORBIDDEN_MESSAGE));
+    expect(await execute(`return (await runelay.read_memory({ slug: "team-memo" })).data?.body;`)).toBe(
+      "body team-memo",
+    );
+    const { data: writer } = await createRole(owner, "Codemode", ["memories.write"]);
+    await assign(reader, writer.id);
+    expect(await execute(`return (await runelay.write_memory({ slug: "cm-ok", body: "ok" })).error;`)).toBeNull();
     await assign(reader, readerRole.id);
   });
 });

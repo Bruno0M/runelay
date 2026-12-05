@@ -1,6 +1,6 @@
 import { Tick02Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { UI_SPRING } from "@/components/ui/display/spring";
 import { cn } from "@/lib/utils";
 
@@ -15,7 +15,7 @@ export function TimelineNode({ index, done, active, reachable }: TimelineNodePro
   const state = done ? "done" : active ? "active" : "idle";
 
   return (
-    <motion.span
+    <m.span
       layout
       initial={{ scale: 0.6, opacity: 0 }}
       animate={{ scale: 1, opacity: 1 }}
@@ -31,7 +31,7 @@ export function TimelineNode({ index, done, active, reachable }: TimelineNodePro
       )}
     >
       <AnimatePresence initial={false} mode="popLayout">
-        <motion.span
+        <m.span
           key={state}
           initial={{ opacity: 0, scale: 0.5, rotate: -30 }}
           animate={{ opacity: 1, scale: 1, rotate: 0 }}
@@ -40,8 +40,8 @@ export function TimelineNode({ index, done, active, reachable }: TimelineNodePro
           className="flex"
         >
           {done ? <HugeiconsIcon icon={Tick02Icon} size={13} strokeWidth={2.4} /> : index}
-        </motion.span>
+        </m.span>
       </AnimatePresence>
-    </motion.span>
+    </m.span>
   );
 }

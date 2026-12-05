@@ -1,7 +1,7 @@
 import { Tick02Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { MEMORY_FOLDER_COLORS, ROLE_ICONS, type RoleColor, type RoleIcon } from "@runelay/shared";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { useId, useState } from "react";
 import { UI_REDUCED_MOTION, UI_SPRING } from "@/components/ui/display/spring";
 import { Popover } from "@/components/ui/overlay/popover";
@@ -36,7 +36,7 @@ export function RoleAppearancePicker({ icon, color, editable, onChange }: RoleAp
 
   const glyph = (
     <AnimatePresence initial={false} mode="popLayout">
-      <motion.span
+      <m.span
         key={icon}
         initial={still ? { opacity: 0 } : { opacity: 0, scale: 0.6, rotate: -20 }}
         animate={{ opacity: 1, scale: 1, rotate: 0 }}
@@ -45,7 +45,7 @@ export function RoleAppearancePicker({ icon, color, editable, onChange }: RoleAp
         className="flex"
       >
         <HugeiconsIcon icon={ROLE_ICON_GLYPH[icon]} size={22} strokeWidth={1.7} aria-hidden />
-      </motion.span>
+      </m.span>
     </AnimatePresence>
   );
 
@@ -92,7 +92,7 @@ export function RoleAppearancePicker({ icon, color, editable, onChange }: RoleAp
                   )}
                 >
                   {selected && (
-                    <motion.span
+                    <m.span
                       layoutId={layoutId}
                       transition={transition}
                       className={cn("absolute inset-0 rounded-lg", ROLE_TINT_CLASS[color])}
@@ -124,13 +124,13 @@ export function RoleAppearancePicker({ icon, color, editable, onChange }: RoleAp
                   )}
                 >
                   {selected && (
-                    <motion.span
+                    <m.span
                       initial={{ scale: 0.5, opacity: 0 }}
                       animate={{ scale: 1, opacity: 1 }}
                       transition={transition}
                     >
                       <HugeiconsIcon icon={Tick02Icon} size={12} strokeWidth={2.6} />
-                    </motion.span>
+                    </m.span>
                   )}
                 </button>
               );

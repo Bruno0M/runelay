@@ -1,5 +1,5 @@
 import type { MemoryVersionView } from "@runelay/shared";
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { UI_SPRING } from "@/components/ui/display/spring";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -22,7 +22,7 @@ export function MemoryVersionItem({ version, selected, onSelect }: MemoryVersion
       )}
     >
       {selected && (
-        <motion.span
+        <m.span
           layoutId="memory-version-active"
           transition={UI_SPRING}
           className="absolute inset-0 rounded-lg bg-muted"

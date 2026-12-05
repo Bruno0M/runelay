@@ -1,7 +1,7 @@
 import { Edit02Icon } from "@hugeicons/core-free-icons";
 import type { SkillView } from "@runelay/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { useState } from "react";
 import { Button } from "@/components/ui/action/button";
 import { IconAction } from "@/components/ui/action/icon-action";
@@ -44,7 +44,7 @@ export function SkillBody({ skill }: SkillBodyProps) {
       </header>
       <AnimatePresence initial={false} mode="wait">
         {editing ? (
-          <motion.form
+          <m.form
             key="edit"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -70,9 +70,9 @@ export function SkillBody({ skill }: SkillBodyProps) {
                 {t("skills.body.save")}
               </Button>
             </div>
-          </motion.form>
+          </m.form>
         ) : (
-          <motion.pre
+          <m.pre
             key="read"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -81,7 +81,7 @@ export function SkillBody({ skill }: SkillBodyProps) {
             className="max-h-[70dvh] overflow-auto rounded-lg bg-muted/50 p-4 font-mono text-[12px] leading-relaxed break-words whitespace-pre-wrap"
           >
             {skill.body || t("skills.body.empty")}
-          </motion.pre>
+          </m.pre>
         )}
       </AnimatePresence>
     </section>

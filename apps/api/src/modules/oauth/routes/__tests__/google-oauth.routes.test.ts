@@ -8,21 +8,25 @@ import { findSource, updateOAuth } from "@/modules/sources/repositories/source.r
 import { connectGateway, textOf } from "../../../../../test/gateway-helpers";
 import { type FakeGoogle, GOOGLE_ACCESS, GOOGLE_CODE, startFakeGoogle } from "../../../../../test/google-helpers";
 import { body, call, createApiKey, signUp, type TestAccount } from "../../../../../test/helpers";
+import { withEnv } from "../../../../../test/sources-helpers";
 
 let account: TestAccount;
 let google: FakeGoogle;
 let restore: () => void;
+let restoreExecute: () => void;
 
 const key = () => ({ organizationId: account.organizationId, name: "google" });
 
 beforeAll(async () => {
   google = startFakeGoogle();
   restore = google.install();
+  restoreExecute = withEnv("RUNELAY_ENABLE_EXECUTE", false);
   account = await signUp("Google Routes");
 });
 
 afterAll(() => {
   restore();
+  restoreExecute();
   google.stop();
 });
 

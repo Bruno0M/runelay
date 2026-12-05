@@ -1,6 +1,6 @@
 import { ComputerIcon, Moon02Icon, Sun03Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { Button } from "@/components/ui/action/button";
 import { Tooltip } from "@/components/ui/overlay/tooltip";
 import { type MessageKey, useT } from "@/lib/i18n";
@@ -28,7 +28,7 @@ export function ThemeToggle() {
         className="overflow-hidden"
       >
         <AnimatePresence initial={false} mode="popLayout">
-          <motion.span
+          <m.span
             key={theme}
             initial={{ opacity: 0, rotate: -40, scale: 0.6 }}
             animate={{ opacity: 1, rotate: 0, scale: 1 }}
@@ -37,7 +37,7 @@ export function ThemeToggle() {
             className="flex"
           >
             <HugeiconsIcon icon={meta.icon} size={18} strokeWidth={1.6} />
-          </motion.span>
+          </m.span>
         </AnimatePresence>
       </Button>
     </Tooltip>

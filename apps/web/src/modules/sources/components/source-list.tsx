@@ -1,7 +1,7 @@
 import { CheckmarkSquare02Icon, PlugSocketIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { SourceView } from "@runelay/shared";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/action/button";
 import { EmptyState } from "@/components/ui/display/empty-state";
@@ -68,7 +68,7 @@ export function SourceList({ sources }: SourceListProps) {
       <ul className="flex flex-col gap-2">
         <AnimatePresence initial={false}>
           {sources.map((source) => (
-            <motion.li
+            <m.li
               key={source.name}
               layout
               initial={{ opacity: 0, y: -6 }}
@@ -82,7 +82,7 @@ export function SourceList({ sources }: SourceListProps) {
                 selected={chosen.includes(source.name)}
                 onSelectedChange={selecting ? (next) => toggle(source.name, next) : undefined}
               />
-            </motion.li>
+            </m.li>
           ))}
         </AnimatePresence>
       </ul>

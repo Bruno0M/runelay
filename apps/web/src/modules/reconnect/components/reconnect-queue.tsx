@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { Button } from "@/components/ui/action/button";
 import { PageHeader } from "@/components/ui/display/page-header";
 import { UI_SPRING } from "@/components/ui/display/spring";
@@ -31,7 +31,7 @@ export function ReconnectQueue() {
       {initial.length > 0 && <ReconnectProgress done={connected.length} total={initial.length} />}
       <AnimatePresence mode="wait" initial={false}>
         {current ? (
-          <motion.div key="queue" exit={{ opacity: 0, y: -6 }} transition={UI_SPRING} className="flex flex-col gap-4">
+          <m.div key="queue" exit={{ opacity: 0, y: -6 }} transition={UI_SPRING} className="flex flex-col gap-4">
             <div className="flex flex-wrap items-center gap-2">
               <Button loading={starting} onClick={connectCurrent}>
                 {started ? t("reconnect.queue.connect", { name: current.name }) : t("reconnect.queue.connectAll")}
@@ -42,7 +42,7 @@ export function ReconnectQueue() {
             </div>
             <ul className="flex flex-col gap-2">
               {initial.map((source) => (
-                <motion.li
+                <m.li
                   key={source.name}
                   layout
                   initial={{ opacity: 0, y: -6 }}
@@ -50,10 +50,10 @@ export function ReconnectQueue() {
                   transition={{ ...UI_SPRING, mass: 0.7 }}
                 >
                   <ReconnectRow source={source} state={stateOf(source.name)} />
-                </motion.li>
+                </m.li>
               ))}
             </ul>
-          </motion.div>
+          </m.div>
         ) : (
           <ReconnectDone key="done" connected={connected.length} skipped={skippedCount} />
         )}

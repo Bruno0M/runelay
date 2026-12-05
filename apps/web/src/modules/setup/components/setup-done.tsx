@@ -1,7 +1,7 @@
 import { ArrowRight02Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Link } from "@tanstack/react-router";
-import { motion, useReducedMotion } from "motion/react";
+import { m, useReducedMotion } from "motion/react";
 import type { ReactNode } from "react";
 import { buttonVariants } from "@/components/ui/action/button";
 import { UI_REDUCED_MOTION, UI_SPRING } from "@/components/ui/display/spring";
@@ -22,7 +22,7 @@ export function SetupDone({ agents, centered = false, onNavigate, children }: Se
   const reduce = useReducedMotion();
 
   return (
-    <motion.div
+    <m.div
       initial={{ opacity: 0, y: 8, filter: "blur(4px)" }}
       animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
       transition={reduce ? UI_REDUCED_MOTION : UI_SPRING}
@@ -53,6 +53,6 @@ export function SetupDone({ agents, centered = false, onNavigate, children }: Se
         </Link>
         {children}
       </div>
-    </motion.div>
+    </m.div>
   );
 }

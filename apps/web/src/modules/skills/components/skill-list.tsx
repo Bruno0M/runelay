@@ -1,7 +1,7 @@
 import { MagicWand01Icon } from "@hugeicons/core-free-icons";
 import type { Visibility } from "@runelay/shared";
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { LoadMoreSentinel } from "@/components/ui/data/load-more-sentinel";
 import { EmptyState } from "@/components/ui/display/empty-state";
 import { FadeIn } from "@/components/ui/display/fade-in";
@@ -53,7 +53,7 @@ export function SkillList({ query, visibility }: SkillListProps) {
       <ul className="grid gap-x-2 md:grid-cols-2">
         <AnimatePresence initial={false}>
           {skills.map((skill) => (
-            <motion.li
+            <m.li
               key={skill.slug}
               layout
               initial={{ opacity: 0, y: -6 }}
@@ -63,7 +63,7 @@ export function SkillList({ query, visibility }: SkillListProps) {
               className="overflow-hidden"
             >
               <SkillRow skill={skill} />
-            </motion.li>
+            </m.li>
           ))}
         </AnimatePresence>
       </ul>

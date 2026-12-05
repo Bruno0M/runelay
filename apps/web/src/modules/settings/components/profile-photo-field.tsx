@@ -1,7 +1,7 @@
 import { Camera01Icon, Delete02Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { AuthUser } from "@runelay/shared";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { type ChangeEvent, useState } from "react";
 import { UserAvatar } from "@/components/layout/user-avatar";
 import { Button, buttonVariants } from "@/components/ui/action/button";
@@ -50,13 +50,13 @@ export function ProfilePhotoField({ user }: ProfilePhotoFieldProps) {
 
   return (
     <div className="flex items-center gap-4">
-      <motion.div
+      <m.div
         whileHover={reducedMotion ? undefined : { scale: 1.04 }}
         transition={transition}
         className="grid size-16 shrink-0"
       >
         <AnimatePresence initial={false}>
-          <motion.div
+          <m.div
             key={user.image ?? "monogram"}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -65,9 +65,9 @@ export function ProfilePhotoField({ user }: ProfilePhotoFieldProps) {
             className="[grid-area:1/1]"
           >
             <UserAvatar name={user.name} seed={user.id} image={user.image} className="size-16 text-xl" />
-          </motion.div>
+          </m.div>
         </AnimatePresence>
-      </motion.div>
+      </m.div>
       <div className="flex flex-wrap items-center gap-2">
         <label
           data-sound="tap"

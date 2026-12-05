@@ -1,7 +1,7 @@
 import { UserSearch01Icon } from "@hugeicons/core-free-icons";
 import type { MeView } from "@runelay/shared";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { StaggerIn } from "@/components/layout/stagger-in";
 import { StaggerItem } from "@/components/layout/stagger-item";
 import { EmptyState } from "@/components/ui/display/empty-state";
@@ -72,7 +72,7 @@ export function MemberTable({ me, filter }: MemberTableProps) {
         <ul className="flex flex-col gap-1">
           <AnimatePresence>
             {entries.map((entry) => (
-              <motion.li
+              <m.li
                 key={teamEntryKey(entry)}
                 layout={!still}
                 exit={{ opacity: 0, height: 0, transition: still ? UI_REDUCED_MOTION : UI_SPRING }}
@@ -81,7 +81,7 @@ export function MemberTable({ me, filter }: MemberTableProps) {
                 <StaggerItem>
                   {entry.kind === "member" ? <MemberRow member={entry} me={me} /> : <InviteRow invitation={entry} />}
                 </StaggerItem>
-              </motion.li>
+              </m.li>
             ))}
           </AnimatePresence>
         </ul>

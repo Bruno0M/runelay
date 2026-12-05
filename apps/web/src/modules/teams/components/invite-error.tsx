@@ -1,6 +1,6 @@
 import { Alert02Icon } from "@hugeicons/core-free-icons";
 import { type ErrorComponentProps, Link } from "@tanstack/react-router";
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { buttonVariants } from "@/components/ui/action/button";
 import { EmptyState } from "@/components/ui/display/empty-state";
 import { UI_SPRING } from "@/components/ui/display/spring";
@@ -11,7 +11,7 @@ export function InviteError({ error }: ErrorComponentProps) {
 
   return (
     <main className="flex min-h-dvh items-center justify-center px-4 py-10">
-      <motion.div
+      <m.div
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={UI_SPRING}
@@ -27,7 +27,7 @@ export function InviteError({ error }: ErrorComponentProps) {
             </Link>
           }
         />
-      </motion.div>
+      </m.div>
     </main>
   );
 }

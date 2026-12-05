@@ -1,7 +1,7 @@
 import { Alert02Icon, ArrowDown01Icon, InformationCircleIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { SENSITIVE_PERMISSIONS, type TEAM_PERMISSION_GROUPS, type TeamPermission } from "@runelay/shared";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { useId } from "react";
 import { AnimatedHeight } from "@/components/layout/animated-height";
 import { Button } from "@/components/ui/action/button";
@@ -81,21 +81,21 @@ export function PermissionGroup({
           aria-controls={bodyId}
           onClick={() => onCollapsedChange(!collapsed)}
         >
-          <motion.span
+          <m.span
             initial={false}
             animate={{ rotate: collapsed ? -90 : 0 }}
             transition={still ? UI_REDUCED_MOTION : UI_SPRING}
             className="flex"
           >
             <HugeiconsIcon icon={ArrowDown01Icon} size={16} strokeWidth={1.8} />
-          </motion.span>
+          </m.span>
         </Button>
       </div>
       <AnimatedHeight>
         <div id={bodyId} className="relative">
           <AnimatePresence initial={false} mode="popLayout">
             {!collapsed && (
-              <motion.div
+              <m.div
                 key="body"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
@@ -113,7 +113,7 @@ export function PermissionGroup({
                     onToggle={(checked) => onToggle([permission], checked)}
                   />
                 ))}
-              </motion.div>
+              </m.div>
             )}
           </AnimatePresence>
         </div>

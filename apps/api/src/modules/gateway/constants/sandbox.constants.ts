@@ -15,15 +15,28 @@ export const SANDBOX_PRELUDE = `(call, log, manifestText) => {
   const format = (parts) => parts.map((part) => (typeof part === "string" ? part : JSON.stringify(part))).join(" ");
   globalThis.console = Object.freeze({ log: (...parts) => log(format(parts)), error: (...parts) => log(format(parts)) });
   const manifest = JSON.parse(manifestText);
-  const tools = {};
-  for (const source of Object.keys(manifest)) {
+  const identifier = (name) => {
+    const clean = name.replace(/[^A-Za-z0-9_$]/g, "_");
+    return /^[0-9]/.test(clean) ? "_" + clean : clean || "_";
+  };
+  const invoke = (source, name) => async (args) =>
+    JSON.parse(await call(source, name, String(JSON.stringify(args === undefined ? {} : args))));
+  const skipped = new Set(["then", "toJSON", "toString", "valueOf", "constructor"]);
+  const lazy = (source) =>
+    new Proxy(Object.freeze({}), {
+      get: (target, name) => (typeof name === "string" && !skipped.has(name) ? invoke(source, name) : undefined),
+    });
+  const fixed = (source, names) => {
     const namespace = {};
-    for (const name of manifest[source]) {
-      namespace[name] = async (args) => JSON.parse(await call(source, name, String(JSON.stringify(args === undefined ? {} : args))));
-    }
-    tools[source] = Object.freeze(namespace);
-  }
+    for (const name of names) namespace[name] = invoke(source, name);
+    for (const name of names) if (!Object.hasOwn(namespace, identifier(name))) namespace[identifier(name)] = namespace[name];
+    return Object.freeze(namespace);
+  };
+  const tools = {};
+  for (const source of Object.keys(manifest)) tools[source] = manifest[source] === null ? lazy(source) : fixed(source, manifest[source]);
+  for (const source of Object.keys(manifest)) if (!Object.hasOwn(tools, identifier(source))) tools[identifier(source)] = tools[source];
   globalThis.tools = Object.freeze(tools);
+  for (const name of Object.keys(tools)) if (identifier(name) === name && !(name in globalThis)) globalThis[name] = tools[name];
 }`;
 
 export const SANDBOX_RUNNER = `(run, done, failed) => {

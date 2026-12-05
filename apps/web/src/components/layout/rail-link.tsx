@@ -1,6 +1,6 @@
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Link } from "@tanstack/react-router";
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { UI_SPRING } from "@/components/ui/display/spring";
 import { Tooltip } from "@/components/ui/overlay/tooltip";
 import { useT } from "@/lib/i18n";
@@ -27,7 +27,7 @@ export function RailLink({ category, active }: RailLinkProps) {
         )}
       >
         {active && (
-          <motion.span
+          <m.span
             layoutId="rail-active"
             transition={UI_SPRING}
             className="absolute inset-0 rounded-lg bg-sidebar-active ring-1 ring-border/70"

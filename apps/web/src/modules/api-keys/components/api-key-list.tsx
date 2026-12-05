@@ -1,5 +1,5 @@
 import type { ApiKeyView } from "@runelay/shared";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { UI_SPRING } from "@/components/ui/display/spring";
 import { useT } from "@/lib/i18n";
 import { ApiKeyRow } from "./api-key-row";
@@ -19,7 +19,7 @@ export function ApiKeyList({ apiKeys }: ApiKeyListProps) {
     <ul className="flex flex-col gap-2">
       <AnimatePresence initial={false}>
         {apiKeys.map((apiKey) => (
-          <motion.li
+          <m.li
             key={apiKey.id}
             layout
             initial={{ opacity: 0, y: -6 }}
@@ -29,7 +29,7 @@ export function ApiKeyList({ apiKeys }: ApiKeyListProps) {
             className="overflow-hidden"
           >
             <ApiKeyRow apiKey={apiKey} />
-          </motion.li>
+          </m.li>
         ))}
       </AnimatePresence>
     </ul>

@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
@@ -45,7 +45,7 @@ export function DropdownMenu({
               collisionPadding={collisionPadding}
               onCloseAutoFocus={onCloseAutoFocus}
             >
-              <motion.div
+              <m.div
                 initial={{ opacity: 0, y: -8, scale: 0.96 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: -6, scale: 0.97 }}
@@ -64,7 +64,7 @@ export function DropdownMenu({
                 )}
               >
                 {children}
-              </motion.div>
+              </m.div>
             </DropdownMenuPrimitive.Content>
           </DropdownMenuPrimitive.Portal>
         )}

@@ -1,6 +1,6 @@
 import { MinusSignIcon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { Checkbox as CheckboxPrimitive } from "radix-ui";
 import { UI_SPRING } from "@/components/ui/display/spring";
 import { cn } from "@/lib/utils";
@@ -32,14 +32,14 @@ export function Checkbox({ id, checked, onCheckedChange, label, disabled = false
       )}
     >
       <CheckboxPrimitive.Indicator asChild>
-        <motion.span
+        <m.span
           initial={{ scale: 0.6, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           transition={UI_SPRING}
           className="flex items-center justify-center"
         >
           <HugeiconsIcon icon={checked === "indeterminate" ? MinusSignIcon : Tick02Icon} size={13} strokeWidth={2.4} />
-        </motion.span>
+        </m.span>
       </CheckboxPrimitive.Indicator>
     </CheckboxPrimitive.Root>
   );

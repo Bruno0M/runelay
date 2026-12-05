@@ -1,6 +1,6 @@
 import { ArrowDown01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { useState } from "react";
 import { Button } from "@/components/ui/action/button";
 import { UI_REDUCED_MOTION, UI_SPRING } from "@/components/ui/display/spring";
@@ -34,7 +34,7 @@ export function AdvancedAgentSetup() {
       </Button>
       <AnimatePresence initial={false}>
         {open && (
-          <motion.div
+          <m.div
             key="advanced"
             id="advanced-agent-setup"
             initial={{ height: 0, opacity: 0 }}
@@ -47,7 +47,7 @@ export function AdvancedAgentSetup() {
               <McpEndpoint />
               <ClientBranches />
             </div>
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
     </div>

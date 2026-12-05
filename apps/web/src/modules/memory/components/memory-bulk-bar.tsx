@@ -1,7 +1,7 @@
 import { FolderTransferIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { MemoryFolderView } from "@runelay/shared";
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { Button } from "@/components/ui/action/button";
 import { UI_SPRING } from "@/components/ui/display/spring";
 import { useT } from "@/lib/i18n";
@@ -19,7 +19,7 @@ export function MemoryBulkBar({ slugs, folders, onDone }: MemoryBulkBarProps) {
   const move = useMoveMemories();
 
   return (
-    <motion.div
+    <m.div
       initial={{ opacity: 0, y: 12, scale: 0.98 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: 12, scale: 0.98 }}
@@ -42,6 +42,6 @@ export function MemoryBulkBar({ slugs, folders, onDone }: MemoryBulkBarProps) {
           </Button>
         }
       />
-    </motion.div>
+    </m.div>
   );
 }

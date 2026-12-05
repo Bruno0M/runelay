@@ -60,6 +60,13 @@ export const listLiveTools = async (
   return ok(enabled.flatMap((source) => live.get(liveKey(source))?.tools ?? []));
 };
 
+export const listSourceTools = async (key: SourceKey): Promise<Result<Tool[]>> => {
+  const current = live.get(liveKey(key));
+  if (current) return ok(current.tools);
+  const connected = await connectSource(key);
+  return connected.error ? connected : ok(connected.data.tools);
+};
+
 export const findTool = async (
   organizationId: string,
   fullName: string,
@@ -68,14 +75,12 @@ export const findTool = async (
   const separator = fullName.indexOf(".");
   if (separator < 1) return fail("TOOL_NOT_FOUND", `Use o nome completo fonte.tool (recebi "${fullName}").`);
   const key = { organizationId, name: fullName.slice(0, separator) };
-  const toolName = fullName.slice(separator + 1);
   const hidden = isSourceHidden(key, viewerId);
   if (hidden.error) return hidden;
   if (hidden.data) return fail("TOOL_NOT_FOUND", `Tool "${fullName}" não encontrada. Use search_tools.`);
-  if (!live.has(liveKey(key))) {
-    const connected = await connectSource(key);
-    if (connected.error) return connected;
-  }
-  const tool = live.get(liveKey(key))?.tools.find((candidate) => candidate.name === toolName);
+  const tools = await listSourceTools(key);
+  if (tools.error) return tools;
+  const toolName = fullName.slice(separator + 1);
+  const tool = tools.data.find((candidate) => candidate.name === toolName);
   return tool ? ok(tool) : fail("TOOL_NOT_FOUND", `Tool "${fullName}" não encontrada. Use search_tools.`);
 };

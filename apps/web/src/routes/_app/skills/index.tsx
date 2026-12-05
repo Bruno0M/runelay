@@ -1,9 +1,9 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { z } from "zod";
 import { HideNamesToggle } from "@/components/ui/action/hide-names-toggle";
 import { PageHeader } from "@/components/ui/display/page-header";
 import { SearchField } from "@/components/ui/form/search-field";
 import { useT } from "@/lib/i18n";
+import { type RawSearch, searchEnum, searchString, searchValidator } from "@/lib/search-params";
 import { AddSkillDialog } from "@/modules/skills/components/add-skill-dialog";
 import { SkillList } from "@/modules/skills/components/skill-list";
 import { SkillsTotal } from "@/modules/skills/components/skills-total";
@@ -11,11 +11,13 @@ import { VisibilityFilter } from "@/modules/teams/components/visibility-filter";
 import { VISIBILITY_VALUES } from "@/modules/teams/constants/teams.constants";
 import { useCan } from "@/modules/teams/hooks/use-can";
 
+const validateSearch = searchValidator((search: RawSearch) => ({
+  query: searchString(search.query),
+  visibility: searchEnum(VISIBILITY_VALUES, search.visibility),
+}));
+
 export const Route = createFileRoute("/_app/skills/")({
-  validateSearch: z.object({
-    query: z.string().optional(),
-    visibility: z.enum(VISIBILITY_VALUES).optional(),
-  }),
+  validateSearch,
   component: SkillsPage,
 });
 

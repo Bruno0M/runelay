@@ -1,5 +1,5 @@
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { UI_REDUCED_MOTION, UI_SPRING } from "@/components/ui/display/spring";
 import { useStartupLoop } from "@/modules/settings/hooks/use-startup-loop";
 
@@ -18,7 +18,7 @@ export function StartupAgentNode({ icon, frames, on, reduce }: StartupAgentNodeP
       <span className="absolute inset-0 flex items-center justify-center rounded-full bg-background/60 text-muted-foreground/45">
         <HugeiconsIcon icon={icon} size={12} strokeWidth={1.8} />
       </span>
-      <motion.span
+      <m.span
         initial={false}
         animate={{ opacity: on ? 1 : 0 }}
         transition={reduce ? UI_REDUCED_MOTION : UI_SPRING}
@@ -31,7 +31,7 @@ export function StartupAgentNode({ icon, frames, on, reduce }: StartupAgentNodeP
           <HugeiconsIcon icon={icon} size={12} strokeWidth={1.8} />
           <span className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-success ring-2 ring-muted" />
         </span>
-      </motion.span>
+      </m.span>
     </div>
   );
 }

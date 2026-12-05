@@ -1,6 +1,6 @@
 import { Brain02Icon, MagicWand01Icon, Wrench01Icon } from "@hugeicons/core-free-icons";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { Skeleton } from "@/components/ui/display/skeleton";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -42,7 +42,7 @@ export function CommandResults({ term, onNavigate }: CommandResultsProps) {
   const stale = memoryHits.isPlaceholderData || skillHits.isPlaceholderData || tools.isPlaceholderData;
 
   return (
-    <motion.div
+    <m.div
       key={term}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
@@ -94,6 +94,6 @@ export function CommandResults({ term, onNavigate }: CommandResultsProps) {
           ))}
         </CommandGroup>
       )}
-    </motion.div>
+    </m.div>
   );
 }

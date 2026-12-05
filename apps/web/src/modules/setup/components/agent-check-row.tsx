@@ -1,6 +1,6 @@
 import { Alert02Icon, Loading03Icon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import type { ReactNode } from "react";
 import { UI_REDUCED_MOTION, UI_SPRING } from "@/components/ui/display/spring";
 import { cn } from "@/lib/utils";
@@ -23,7 +23,7 @@ export function AgentCheckRow({ leading, title, detail, state, stateLabel, actio
   const spring = reduce ? UI_REDUCED_MOTION : UI_SPRING;
 
   return (
-    <motion.li
+    <m.li
       layout
       initial={{ opacity: 0, y: 6, filter: "blur(4px)" }}
       animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
@@ -48,7 +48,7 @@ export function AgentCheckRow({ leading, title, detail, state, stateLabel, actio
         )}
       >
         <AnimatePresence initial={false} mode="popLayout">
-          <motion.span
+          <m.span
             key={state}
             initial={{ opacity: 0, scale: 0.5 }}
             animate={{ opacity: 1, scale: 1 }}
@@ -62,9 +62,9 @@ export function AgentCheckRow({ leading, title, detail, state, stateLabel, actio
               strokeWidth={2.2}
               className={cn(state === "pending" && "animate-spin")}
             />
-          </motion.span>
+          </m.span>
         </AnimatePresence>
       </span>
-    </motion.li>
+    </m.li>
   );
 }

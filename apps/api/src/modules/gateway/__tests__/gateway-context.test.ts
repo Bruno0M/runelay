@@ -30,7 +30,7 @@ const search = async (client: Client, args: Record<string, unknown>) =>
   JSON.parse(textOf(await client.callTool({ name: "search_tools", arguments: args }))) as SearchResult;
 
 beforeAll(async () => {
-  restores.push(withEnv("RUNELAY_ALLOW_PRIVATE_URLS", true));
+  restores.push(withEnv("RUNELAY_ALLOW_PRIVATE_URLS", true), withEnv("RUNELAY_ENABLE_EXECUTE", false));
   owner = await signUp("Context Owner");
   teammate = await joinTeam(owner, "Context Teammate");
   const config = { kind: "mcp", url: upstream.url("/mcp") };
@@ -124,6 +124,33 @@ describe("search_tools context", () => {
       () => ownerGateway.callTool({ name: "search_tools", arguments: { source: "remote" } }),
     );
     expect(result.isError).toBe(true);
+  });
+});
+
+describe("codemode.search context", () => {
+  const codeSearch = async (client: Client, query: string) => {
+    const restore = withEnv("RUNELAY_ENABLE_EXECUTE", true);
+    try {
+      const code = `return (await codemode.search({ query: ${JSON.stringify(query)} })).data;`;
+      const result = await client.callTool({ name: "execute", arguments: { code } });
+      expect(result.isError).toBeFalsy();
+      return (JSON.parse(textOf(result)) as { result: { path: string; context?: ContextEntry }[] }).result;
+    } finally {
+      restore();
+    }
+  };
+
+  test("the first method of a linked account carries the context the viewer can see", async () => {
+    const own = await codeSearch(ownerGateway, "remote echo");
+    const linked = own.filter((entry) => entry.context);
+    expect(linked.map((entry) => entry.context?.source)).toEqual(["remote"]);
+    expect(linked[0]?.context?.memories.map((memory) => memory.slug)).toEqual(["remote-rules"]);
+    const theirs = await codeSearch(teammateGateway, "echo");
+    expect(theirs.map((entry) => entry.path)).not.toContain("mine.echo");
+    expect(theirs.find((entry) => entry.context)?.context?.memories.map((memory) => memory.slug)).toEqual([
+      "remote-rules",
+      "teammate-tips",
+    ]);
   });
 });
 

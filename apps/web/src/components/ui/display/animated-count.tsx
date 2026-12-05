@@ -1,4 +1,4 @@
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { useState } from "react";
 import { formatNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -22,7 +22,7 @@ export function AnimatedCount({ value, className }: AnimatedCountProps) {
   return (
     <span className={cn("relative inline-flex overflow-hidden tabular-nums", className)}>
       <AnimatePresence initial={false} mode="popLayout" custom={offset}>
-        <motion.span
+        <m.span
           key={value}
           custom={offset}
           variants={{
@@ -37,7 +37,7 @@ export function AnimatedCount({ value, className }: AnimatedCountProps) {
           className="inline-block"
         >
           {formatNumber(value)}
-        </motion.span>
+        </m.span>
       </AnimatePresence>
     </span>
   );

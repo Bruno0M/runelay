@@ -1,7 +1,7 @@
 import { Copy01Icon, Delete02Icon, PencilEdit02Icon, SquareLock02Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { RoleView } from "@runelay/shared";
-import { motion, useReducedMotion } from "motion/react";
+import { m, useReducedMotion } from "motion/react";
 import { UI_REDUCED_MOTION, UI_SPRING } from "@/components/ui/display/spring";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -49,7 +49,7 @@ export function RoleRow({ role, selected, editable, canDelete, onSelect, onDupli
   return (
     <div className={cn("group relative flex min-w-0 items-center rounded-xl", !selected && ROW_HOVER)}>
       {selected && (
-        <motion.span
+        <m.span
           layoutId="role-list-active"
           transition={still ? UI_REDUCED_MOTION : UI_SPRING}
           className="absolute inset-0 rounded-xl bg-foreground/[0.07]"

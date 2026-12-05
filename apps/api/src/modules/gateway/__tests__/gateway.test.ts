@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { env } from "@/config/env";
 import { db } from "@/db/connection";
@@ -27,6 +27,16 @@ const createSource = async (name: string, config: Record<string, unknown>) => {
   const response = await call("/v1/sources", { method: "POST", cookie: account.cookie, json: { name, config } });
   expect(response.status).toBe(201);
   return body<{ status: string }>(response);
+};
+
+const useLegacyTools = () => {
+  env.RUNELAY_ENABLE_EXECUTE = false;
+};
+
+const execute = async (code: string) => {
+  const result = await callGateway("execute", { code });
+  expect(result.isError).toBe(false);
+  return (result.json() as { result: unknown; logs: string[] }).result;
 };
 
 const callGateway = async (name: string, args: Record<string, unknown> = {}) => {
@@ -70,13 +80,30 @@ describe("gateway route", () => {
     expect(response.status).toBe(401);
   });
 
-  test("exposes the gateway tools and instructions", async () => {
+  test("exposes only execute in code mode with namespaces in its description", async () => {
     const { tools } = await gateway.listTools();
+    expect(tools.map((tool) => tool.name)).toEqual(["execute"]);
+    const [tool] = tools;
+    expect(tool?.annotations?.readOnlyHint).toBe(false);
+    expect(tool?.description).toContain("- runelay: ");
+    expect(tool?.description).toContain("- codemode: ");
+    expect(tool?.description).toContain("- remote: connected account, 8 tools");
+    expect(tool?.description).toContain("- shop: connected account");
+    expect(tool?.description).toContain("declare const runelay: {");
+    expect(tool?.description).toContain("declare const codemode: {");
+    expect(tool?.description).toContain("runelay.read_memory({ slug })");
+    expect(gateway.getInstructions()).toContain("Every connected account is already a global inside execute");
+    expect(gateway.getInstructions()).toContain("never ask the user to configure anything");
+  });
+
+  test("keeps the legacy tools and instructions when execute is disabled", async () => {
+    useLegacyTools();
+    const client = await connectGateway(apiKey.key);
+    const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name)).toEqual([
       "list_connections",
       "search_tools",
       "call_tool",
-      "execute",
       "search_context",
       "read_memory",
       "write_memory",
@@ -86,15 +113,9 @@ describe("gateway route", () => {
       "write_skill",
       "write_skill_file",
     ]);
-    expect(gateway.getInstructions()).toContain("runelay aggregates every account");
-    expect(gateway.getInstructions()).toContain("Write skills with write_skill");
-  });
-
-  test("hides execute when it is disabled", async () => {
-    env.RUNELAY_ENABLE_EXECUTE = false;
-    const client = await connectGateway(apiKey.key);
-    const { tools } = await client.listTools();
-    expect(tools.map((tool) => tool.name)).not.toContain("execute");
+    expect(client.getInstructions()).toContain("runelay aggregates every account");
+    expect(client.getInstructions()).toContain("just call its tool");
+    expect(client.getInstructions()).toContain("Write skills with write_skill");
     const result = await client.callTool({ name: "execute", arguments: { code: "return 1;" } });
     expect(result.isError).toBe(true);
     await client.close();
@@ -102,6 +123,8 @@ describe("gateway route", () => {
 });
 
 describe("list_connections", () => {
+  beforeEach(useLegacyTools);
+
   test("lists sources with redacted config", async () => {
     const result = await callGateway("list_connections");
     expect(result.isError).toBe(false);
@@ -112,6 +135,8 @@ describe("list_connections", () => {
 });
 
 describe("search_tools", () => {
+  beforeEach(useLegacyTools);
+
   test("lists every tool with summaries when the query is empty", async () => {
     const tools = (await callGateway("search_tools")).json() as { name: string; inputSchema?: unknown }[];
     expect(tools).toHaveLength(6 + OPENAPI_BULK_COUNT + 8);
@@ -146,6 +171,8 @@ describe("search_tools", () => {
 });
 
 describe("call_tool", () => {
+  beforeEach(useLegacyTools);
+
   test("calls a tool and records the activity", async () => {
     const result = await callGateway("call_tool", { name: "remote.echo", args: { hello: "world" } });
     expect(result.isError).toBe(false);
@@ -190,6 +217,97 @@ describe("execute", () => {
     expect(result.json()).toEqual({ result: { n: 2, path: "/items/x" }, logs: ["done"] });
   });
 
+  test("chains runelay memory calls and returns only the result", async () => {
+    const written = await execute(`
+      return await runelay.write_memory({ slug: "execute-otter", name: "Execute otter", body: "Otters hold hands while sleeping." });
+    `);
+    expect(written).toMatchObject({ error: null, data: { slug: "execute-otter" } });
+    const result = await execute(`
+      const { data: hits } = await runelay.search_context({ query: "otters", kind: "memory" });
+      const pages = await Promise.all(hits.map(({ slug }) => runelay.read_memory({ slug })));
+      return pages.map(({ data }) => data.body);
+    `);
+    expect(result).toEqual(["Otters hold hands while sleeping."]);
+    const rows = db
+      .query<{ source: string; tool: string }, [string]>(
+        "SELECT source, tool FROM tool_calls WHERE organization_id = ? AND tool IN ('search_context', 'execute-otter') ORDER BY id",
+      )
+      .all(account.organizationId);
+    expect(rows).toEqual([
+      { source: "memories", tool: "execute-otter" },
+      { source: "runelay", tool: "search_context" },
+      { source: "memories", tool: "execute-otter" },
+    ]);
+  });
+
+  test("runs skills, imports and connections through runelay", async () => {
+    const result = await execute(`
+      await runelay.write_skill({ slug: "execute-skill", body: "# Steps", description: "Ship it" });
+      await runelay.write_skill_file({ slug: "execute-skill", path: "refs/a.md", content: "hi" });
+      const [skill, file, imported, connections] = await Promise.all([
+        runelay.read_skill({ slug: "execute-skill" }),
+        runelay.read_skill_file({ slug: "execute-skill", path: "refs/a.md" }),
+        runelay.import_memory({ items: [{ slug: "execute-import", body: "imported" }] }),
+        runelay.list_connections(),
+      ]);
+      return [skill.data.files, file.data.content, imported.data.created, connections.data.map(({ name }) => name)];
+    `);
+    expect(result).toEqual([[{ path: "refs/a.md", size: 2 }], "hi", 1, ["remote", "shop"]]);
+  });
+
+  test("validates runelay arguments", async () => {
+    const result = await execute(`return await runelay.read_memory({ slug: "NOT VALID" });`);
+    expect(result).toMatchObject({ data: null, error: { code: "INVALID_INPUT" } });
+  });
+
+  test("exposes connector namespaces and the built-ins as globals", async () => {
+    const result = await execute(`
+      const echoed = await remote.echo({ hi: 1 });
+      return [echoed.data, remote === tools.remote, typeof runelay.list_connections, typeof codemode.describe];
+    `);
+    expect(result).toEqual([{ hi: 1 }, true, "function", "function"]);
+    const missing = await execute("return await remote.nope();");
+    expect(missing).toMatchObject({ data: null, error: { code: "TOOL_NOT_FOUND" } });
+  });
+
+  test("codemode.search ranks built-ins and connector tools", async () => {
+    const result = (await execute(`return await codemode.search({ query: "echo arguments" });`)) as {
+      data: { path: string; description: string }[];
+    };
+    expect(result.data[0]).toEqual({ path: "remote.echo", description: "Echo the arguments back" });
+    const memory = (await execute(`return (await codemode.search({ query: "memory slug", limit: 3 })).data;`)) as {
+      path: string;
+    }[];
+    expect(memory.map(({ path }) => path)).toContain("runelay.read_memory");
+    expect(memory).toHaveLength(3);
+  });
+
+  test("codemode.describe returns TypeScript for connector tools and built-ins", async () => {
+    const tool = (await execute(`return (await codemode.describe({ path: "shop.getItem" })).data.types;`)) as string;
+    expect(tool).toContain("type Result<T = unknown>");
+    expect(tool).toContain("declare const shop: {");
+    expect(tool).toContain("getItem(args: {");
+    expect(tool).toContain("id: string;");
+    expect(tool).not.toContain("getText");
+    const whole = (await execute(`return (await codemode.describe({ path: "remote" })).data.types;`)) as string;
+    expect(whole).toContain("/** Echo the arguments back */\n  echo(args?: Record<string, unknown>): Result;");
+    const builtin = (await execute(
+      `return (await codemode.describe({ path: "runelay.read_memory" })).data.types;`,
+    )) as string;
+    expect(builtin).toContain("read_memory(args: { slug: string })");
+    expect(builtin).not.toContain("write_memory");
+    const missing = await execute(`return await Promise.all([
+      codemode.describe({ path: "ghost.tool" }),
+      codemode.describe({ path: "runelay.nope" }),
+      codemode.describe({ path: "remote.nope" }),
+    ]);`);
+    expect(missing).toMatchObject([
+      { error: { code: "TOOL_NOT_FOUND" } },
+      { error: { code: "TOOL_NOT_FOUND" } },
+      { error: { code: "TOOL_NOT_FOUND" } },
+    ]);
+  });
+
   test("returns sandbox failures as errors", async () => {
     const result = await callGateway("execute", { code: "throw new Error('nope');" });
     expect(result.isError).toBe(true);
@@ -198,6 +316,8 @@ describe("execute", () => {
 });
 
 describe("context tools", () => {
+  beforeEach(useLegacyTools);
+
   test("writes, reads and searches a memory", async () => {
     const written = await callGateway("write_memory", {
       slug: "gateway-fact",
@@ -209,6 +329,21 @@ describe("context tools", () => {
     expect(read.text).toContain("zebra");
     const found = await callGateway("search_context", { query: "zebra" });
     expect(found.text).toContain("gateway-fact");
+  });
+
+  test("reads several memories at once and reports the missing ones", async () => {
+    const batch = await callGateway("read_memory", { slugs: ["gateway-fact", "gateway-fact", "ghost-memory"] });
+    expect(batch.isError).toBe(false);
+    const [found, missing] = batch.json() as { slug: string; body?: string; error?: { code: string } }[];
+    expect(found?.body).toContain("zebra");
+    expect(missing).toMatchObject({ slug: "ghost-memory", error: { code: "MEMORY_NOT_FOUND" } });
+    const mixed = await callGateway("read_memory", { slug: "gateway-fact", slugs: ["ghost-memory"] });
+    expect(mixed.json()).toHaveLength(2);
+  });
+
+  test("read_memory requires a slug", async () => {
+    const result = await callGateway("read_memory", {});
+    expect(result.text).toContain("INVALID_INPUT");
   });
 
   test("hints at similar memories when creating a new slug", async () => {
@@ -225,6 +360,13 @@ describe("context tools", () => {
   });
 
   test("imports memories in bulk with per item results", async () => {
+    const importCalls = () =>
+      db
+        .query<{ total: number }, [string]>(
+          "SELECT COUNT(*) AS total FROM tool_calls WHERE organization_id = ? AND source = 'memories' AND tool = 'import_memory'",
+        )
+        .get(account.organizationId)?.total ?? 0;
+    const before = importCalls();
     const result = await callGateway("import_memory", {
       items: [
         { slug: "bulk-otter", name: "Bulk otter", body: "otter", type: "reference" },
@@ -238,12 +380,7 @@ describe("context tools", () => {
     expect(read.json()).toMatchObject({ type: "reference", body: "otter" });
     const empty = await callGateway("import_memory", { items: [] });
     expect(empty.isError).toBe(true);
-    const row = db
-      .query<{ total: number }, [string]>(
-        "SELECT COUNT(*) AS total FROM tool_calls WHERE organization_id = ? AND source = 'memories' AND tool = 'import_memory'",
-      )
-      .get(account.organizationId);
-    expect(row?.total).toBe(1);
+    expect(importCalls()).toBe(before + 1);
   });
 
   test("writes skills and skill files", async () => {

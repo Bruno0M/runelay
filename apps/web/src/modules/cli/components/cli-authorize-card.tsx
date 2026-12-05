@@ -1,7 +1,7 @@
 import type { CliAuthRequestView } from "@runelay/shared";
 import { useMutation } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { LogoMark } from "@/components/brand/logo-mark";
 import { Button } from "@/components/ui/action/button";
 import { UI_SPRING } from "@/components/ui/display/spring";
@@ -37,7 +37,7 @@ export function CliAuthorizeCard({ request }: CliAuthorizeCardProps) {
       {approve.isSuccess ? (
         <CliAuthorized key="done" />
       ) : (
-        <motion.div
+        <m.div
           key="ask"
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
@@ -73,7 +73,7 @@ export function CliAuthorizeCard({ request }: CliAuthorizeCardProps) {
               {t("cli.authorize.cancel")}
             </Button>
           </div>
-        </motion.div>
+        </m.div>
       )}
     </AnimatePresence>
   );

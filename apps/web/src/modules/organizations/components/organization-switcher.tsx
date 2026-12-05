@@ -1,7 +1,7 @@
 import { Add01Icon, UnfoldMoreIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { MeView, OrganizationView } from "@runelay/shared";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { useState } from "react";
 import { Popover } from "@/components/ui/overlay/popover";
 import { useT } from "@/lib/i18n";
@@ -34,14 +34,14 @@ export function OrganizationSwitcher({ me }: OrganizationSwitcherProps) {
         onOpenChange={setOpen}
         className="w-60"
         trigger={
-          <motion.button
+          <m.button
             type="button"
             whileTap={{ scale: 0.97 }}
             disabled={switchOrganization.isPending}
             className="flex min-h-11 w-full min-w-0 items-center gap-2.5 rounded-lg px-1.5 text-left transition-colors duration-200 hover:bg-sidebar-active disabled:opacity-70 lg:min-h-10"
           >
             <AnimatePresence initial={false} mode="popLayout">
-              <motion.span
+              <m.span
                 key={active.id}
                 initial={{ opacity: 0, scale: 0.85 }}
                 animate={{ opacity: 1, scale: 1 }}
@@ -51,7 +51,7 @@ export function OrganizationSwitcher({ me }: OrganizationSwitcherProps) {
               >
                 <OrganizationTile name={active.name} seed={active.id} logo={active.logo} />
                 <span className="min-w-0 flex-1 truncate text-[14px] font-medium">{active.name}</span>
-              </motion.span>
+              </m.span>
             </AnimatePresence>
             <HugeiconsIcon
               icon={UnfoldMoreIcon}
@@ -59,7 +59,7 @@ export function OrganizationSwitcher({ me }: OrganizationSwitcherProps) {
               strokeWidth={1.6}
               className="shrink-0 text-muted-foreground"
             />
-          </motion.button>
+          </m.button>
         }
       >
         <p className="px-2 pt-1 pb-1.5 text-[11px] font-medium tracking-[0.06em] text-muted-foreground uppercase">

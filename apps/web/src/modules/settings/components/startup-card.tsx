@@ -1,7 +1,7 @@
 import { Tick02Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useQuery } from "@tanstack/react-query";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { UI_REDUCED_MOTION, UI_SPRING } from "@/components/ui/display/spring";
 import { Switch } from "@/components/ui/form/switch";
 import { useT } from "@/lib/i18n";
@@ -46,7 +46,7 @@ export function StartupCard({ bridge, onToggle }: StartupCardProps) {
         </span>
         <AnimatePresence initial={false}>
           {on && (
-            <motion.span
+            <m.span
               key="on"
               initial={{ opacity: 0, scale: 0.9, x: 6 }}
               animate={{ opacity: 1, scale: 1, x: 0 }}
@@ -56,7 +56,7 @@ export function StartupCard({ bridge, onToggle }: StartupCardProps) {
             >
               <HugeiconsIcon icon={Tick02Icon} size={12} strokeWidth={2.2} />
               {t("settings.startup.on")}
-            </motion.span>
+            </m.span>
           )}
         </AnimatePresence>
         <Switch

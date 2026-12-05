@@ -7,6 +7,7 @@ import { moveMemories, writeMemory } from "@/modules/memories/services/memory.se
 import { withQueryFault } from "../../../../test/db-fault-helpers";
 import { connectGateway, textOf } from "../../../../test/gateway-helpers";
 import { body, call, createApiKey, signUp, type TestAccount } from "../../../../test/helpers";
+import { withEnv } from "../../../../test/sources-helpers";
 
 let owner: TestAccount;
 let gateway: Client;
@@ -21,7 +22,10 @@ const tool = async (name: string, args: Record<string, unknown>) => {
   return { isError: Boolean(result.isError), text: textOf(result) };
 };
 
+let restoreExecute: () => void;
+
 beforeAll(async () => {
+  restoreExecute = withEnv("RUNELAY_ENABLE_EXECUTE", false);
   owner = await signUp("Folder Context");
   ops = await post<MemoryFolderView>("/v1/memory-folders", { name: "Ops", color: "orange" });
   deploys = await post<MemoryFolderView>("/v1/memory-folders", { name: "Deploys", color: "red", parentId: ops.id });
@@ -37,6 +41,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await gateway.close();
+  restoreExecute();
 });
 
 describe("write_memory with folders", () => {

@@ -1,4 +1,4 @@
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { cn } from "@/lib/utils";
 import { TIMELINE_EASE } from "@/modules/setup/constants/setup.constants";
 import { ClientLogo } from "./client-logo";
@@ -13,7 +13,7 @@ interface ClientChipProps {
 
 export function ClientChip({ client, logo, order, selected, onSelect }: ClientChipProps) {
   return (
-    <motion.button
+    <m.button
       type="button"
       onClick={onSelect}
       aria-pressed={selected}
@@ -28,6 +28,6 @@ export function ClientChip({ client, logo, order, selected, onSelect }: ClientCh
     >
       <ClientLogo logo={logo} inverted={selected} />
       {client}
-    </motion.button>
+    </m.button>
   );
 }

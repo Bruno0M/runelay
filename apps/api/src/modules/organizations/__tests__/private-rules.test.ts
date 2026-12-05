@@ -40,7 +40,7 @@ const expectForbidden = async (response: Response) => {
 };
 
 beforeAll(async () => {
-  restores.push(withEnv("RUNELAY_ALLOW_PRIVATE_URLS", true));
+  restores.push(withEnv("RUNELAY_ALLOW_PRIVATE_URLS", true), withEnv("RUNELAY_ENABLE_EXECUTE", false));
   upstream = startFakeMcp();
   owner = await signUp("Rules Owner");
   admin = await joinTeam(owner, "Rules Admin", "admin");

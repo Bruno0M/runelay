@@ -10,9 +10,11 @@ import { type FakeMcpServer, GOOD_CODE, INLINE_SPEC, startFakeMcp, withEnv } fro
 let account: TestAccount;
 let server: FakeMcpServer;
 let restore: () => void;
+let restoreExecute: () => void;
 
 beforeAll(async () => {
   restore = withEnv("RUNELAY_ALLOW_PRIVATE_URLS", true);
+  restoreExecute = withEnv("RUNELAY_ENABLE_EXECUTE", false);
   account = await signUp("OAuth Owner");
   server = startFakeMcp({ requireToken: true });
   await call("/v1/sources", {
@@ -29,6 +31,7 @@ beforeAll(async () => {
 
 afterAll(() => {
   restore();
+  restoreExecute();
   server.stop();
 });
 

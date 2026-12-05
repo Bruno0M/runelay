@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { maskName, useNamesHidden } from "@/lib/hidden-names";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -20,14 +20,14 @@ export function MaskedName({ value, className }: MaskedNameProps) {
     <span className={cn("inline-grid min-w-0 *:col-start-1 *:row-start-1", className)}>
       <AnimatePresence initial={false}>
         {hidden ? (
-          <motion.span
+          <m.span
             key="masked"
             aria-label={t("layout.ui.hiddenName")}
             exit={{ ...BLURRED, y: -3, transition: { duration: 0.16 } }}
             className="truncate tracking-[0.12em]"
           >
             {Array.from(maskName(value), (_, position) => position).map((position) => (
-              <motion.span
+              <m.span
                 key={position}
                 initial={{ ...BLURRED, y: 5, scale: 0.6 }}
                 animate={{ ...SHARP, scale: 1 }}
@@ -35,11 +35,11 @@ export function MaskedName({ value, className }: MaskedNameProps) {
                 className="inline-block"
               >
                 *
-              </motion.span>
+              </m.span>
             ))}
-          </motion.span>
+          </m.span>
         ) : (
-          <motion.span
+          <m.span
             key="value"
             initial={{ ...BLURRED, y: 4 }}
             animate={SHARP}
@@ -48,7 +48,7 @@ export function MaskedName({ value, className }: MaskedNameProps) {
             className="truncate"
           >
             {value}
-          </motion.span>
+          </m.span>
         )}
       </AnimatePresence>
     </span>

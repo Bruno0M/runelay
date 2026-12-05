@@ -11,7 +11,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { SKILL_DOCUMENT_LIMIT, skillDocumentFilenameSchema, type Visibility } from "@runelay/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { motion, useReducedMotion } from "motion/react";
+import { m, useReducedMotion } from "motion/react";
 import { type FormEvent, useState } from "react";
 import { Button } from "@/components/ui/action/button";
 import { IconAction } from "@/components/ui/action/icon-action";
@@ -191,13 +191,13 @@ export function AddSkillDialog() {
                   event.target.value = "";
                 }}
               />
-              <motion.span
+              <m.span
                 className="grid size-11 place-items-center rounded-xl bg-background/75 text-foreground shadow-sm ring-1 ring-border/75 ring-inset"
                 animate={{ scale: dragging ? 1.1 : 1, y: dragging ? -2 : 0 }}
                 transition={reducedMotion ? UI_REDUCED_MOTION : UI_SPRING}
               >
                 <HugeiconsIcon icon={Upload04Icon} size={20} strokeWidth={1.6} aria-hidden />
-              </motion.span>
+              </m.span>
               <span className="flex flex-col gap-1">
                 <span className="text-sm font-medium">{t(dragging ? "skills.add.dropNow" : "skills.add.upload")}</span>
                 <span className="text-xs text-muted-foreground">{t("skills.add.uploadHint")}</span>
