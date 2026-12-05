@@ -23,6 +23,47 @@ export interface GraphPalette {
   font: string;
 }
 
+const CLUSTER_COLORS = MEMORY_FOLDER_COLORS.filter((color) => color !== "gray");
+const CLUSTER_ROUNDS = 12;
+const CLUSTER_MIN_SIZE = 8;
+const CLUSTER_MAX = 5;
+
+export const clusterColors = (neighbors: Map<string, Set<string>>) => {
+  const order = [...neighbors.keys()].sort();
+  const label = new Map(order.map((slug) => [slug, slug]));
+  for (let round = 0; round < CLUSTER_ROUNDS; round++) {
+    let changed = false;
+    for (const slug of order) {
+      const counts = new Map<string, number>();
+      for (const neighbor of neighbors.get(slug) ?? []) {
+        const value = label.get(neighbor) ?? neighbor;
+        counts.set(value, (counts.get(value) ?? 0) + 1);
+      }
+      let best = label.get(slug) ?? slug;
+      let bestCount = counts.get(best) ?? 0;
+      for (const [value, count] of counts)
+        if (count > bestCount || (count === bestCount && value < best)) [best, bestCount] = [value, count];
+      if (best !== label.get(slug)) {
+        label.set(slug, best);
+        changed = true;
+      }
+    }
+    if (!changed) break;
+  }
+  const sizes = new Map<string, number>();
+  for (const value of label.values()) sizes.set(value, (sizes.get(value) ?? 0) + 1);
+  const ranked = [...sizes]
+    .filter(([, size]) => size >= CLUSTER_MIN_SIZE)
+    .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))
+    .slice(0, CLUSTER_MAX);
+  const colorOf = new Map(ranked.map(([value], index) => [value, CLUSTER_COLORS[index]]));
+  return new Map(
+    [...label].flatMap(([slug, value]) =>
+      colorOf.has(value) ? [[slug, colorOf.get(value) as MemoryFolderColor]] : [],
+    ),
+  );
+};
+
 export const buildGraph = ({ nodes, edges, folders }: MemoryGraphView) => {
   const colorOf = new Map(folders.map((folder) => [folder.id, folder.color]));
   const neighbors = new Map<string, Set<string>>(nodes.map((node) => [node.slug, new Set<string>()]));
@@ -30,11 +71,12 @@ export const buildGraph = ({ nodes, edges, folders }: MemoryGraphView) => {
     neighbors.get(source)?.add(target);
     neighbors.get(target)?.add(source);
   }
+  const clusterOf = clusterColors(neighbors);
   return {
     neighbors,
     nodes: nodes.map<GraphNode>((node) => ({
       ...node,
-      color: node.folderId ? colorOf.get(node.folderId) : undefined,
+      color: (node.folderId ? colorOf.get(node.folderId) : undefined) ?? clusterOf.get(node.slug),
       radius: Math.min(GRAPH.nodeRadius + Math.sqrt(node.degree) * GRAPH.nodeRadiusGrowth, GRAPH.nodeRadiusMax),
     })),
     links: edges.map<GraphLink>((edge) => ({ ...edge })),
