@@ -213,12 +213,12 @@ test("a key that disappeared before the revoke does not fail the rotation", asyn
 test("an agent key inherits the expiry of the key that issued it and cannot outlive it", async () => {
   const expiring = await createExpiringKey(account.organizationId, account.userId, "CLI expiring", 30 * 24 * 60 * 60);
   const issued = (await body<AgentApiKeyView>(await issue("Cursor · expiring", expiring.data?.key))).data;
-  const parentTtl = new Date(expiring.data?.expiresAt ?? 0).getTime() - Date.now();
-  const ttl = new Date(issued.expiresAt ?? 0).getTime() - Date.now();
-  expect(ttl).toBeGreaterThan(parentTtl - 60_000);
-  expect(ttl).toBeLessThanOrEqual(parentTtl);
+  const expiry = (view: { expiresAt?: string | Date | null } | null | undefined) =>
+    new Date(view?.expiresAt ?? 0).getTime();
+  expect(expiry(issued)).toBeGreaterThan(expiry(expiring.data) - 60_000);
+  expect(expiry(issued)).toBeLessThan(expiry(expiring.data));
   const chained = (await body<AgentApiKeyView>(await issue("Codex · expiring", issued.key))).data;
-  expect(new Date(chained.expiresAt ?? 0).getTime()).toBeLessThanOrEqual(new Date(expiring.data?.expiresAt ?? 0).getTime());
+  expect(expiry(chained)).toBeLessThan(expiry(issued));
   const unlimited = (await body<AgentApiKeyView>(await issue("Cursor · unlimited"))).data;
   expect(unlimited.expiresAt).toBeNull();
 });

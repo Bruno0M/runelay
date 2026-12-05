@@ -52,12 +52,14 @@ export const createApiKey = async (
 };
 
 const MIN_AGENT_KEY_TTL_SECONDS = 24 * 60 * 60;
+const AGENT_KEY_TTL_MARGIN_SECONDS = 5;
 
 const inheritedTtl = (organizationId: string, callerKeyId: string): Result<number | undefined> => {
   const caller = findApiKeyView(organizationId, callerKeyId);
   if (caller.error) return caller;
   if (!caller.data.expiresAt) return ok(undefined);
-  const remaining = Math.floor((new Date(caller.data.expiresAt).getTime() - Date.now()) / 1000);
+  const remaining =
+    Math.floor((new Date(caller.data.expiresAt).getTime() - Date.now()) / 1000) - AGENT_KEY_TTL_MARGIN_SECONDS;
   return remaining < MIN_AGENT_KEY_TTL_SECONDS ? fail("API_KEY_EXPIRING") : ok(remaining);
 };
 
