@@ -18,12 +18,17 @@ import { AddAccountDialog } from "@/modules/catalog/components/add-account-dialo
 import { ConnectorIcon } from "@/modules/catalog/components/connector-icon";
 import { addSourceAccount } from "@/modules/sources/api/sources.api";
 import { KIND_LABEL, STATUS_LABEL } from "@/modules/sources/constants/source.constants";
+import { useBulkSourceActions } from "@/modules/sources/hooks/use-bulk-source-actions";
 import { useSourceActions } from "@/modules/sources/hooks/use-source-actions";
 import { isAgentLocal } from "@/modules/sources/utils/agent-local";
+import { PrivateBadge } from "@/modules/teams/components/private-badge";
+import { VisibilityRow } from "@/modules/teams/components/visibility-row";
+import { useCan } from "@/modules/teams/hooks/use-can";
 import { GoogleOAuthClientForm } from "./google-oauth-client-form";
 import { GoogleSourcePanel } from "./google-source-panel";
 import { RenameSourceDialog } from "./rename-source-dialog";
 import { SourceConnectButton } from "./source-connect-button";
+import { SourceContextSection } from "./source-context-section";
 import { SourceEditor } from "./source-editor";
 import { SourceStatusDot } from "./source-status-dot";
 
@@ -36,10 +41,14 @@ export function SourceDetail({ source, oauthError }: SourceDetailProps) {
   const t = useT();
   const { name, config, status, error, toolCount, enabled, connectedAt } = source;
   const { test, remove } = useSourceActions(name);
+  const { visibility } = useBulkSourceActions();
   const navigate = useNavigate();
   const [renaming, setRenaming] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [adding, setAdding] = useState(false);
+  const canEdit = useCan("connections.edit");
+  const canDelete = useCan("connections.delete");
+  const canCreate = useCan("connections.create");
   const canAddAccount =
     config.kind === "google" ||
     (config.kind === "mcp" &&
@@ -65,10 +74,17 @@ export function SourceDetail({ source, oauthError }: SourceDetailProps) {
             <SourceStatusDot status={status} enabled={enabled} local={local} />
             <ConnectorIcon name={name} icon={source.icon} />
             <h1 className="truncate text-lg font-semibold">{name}</h1>
-            <IconAction icon={PencilEdit02Icon} label={t("sources.rename.action")} onClick={() => setRenaming(true)} />
+            {canEdit && (
+              <IconAction
+                icon={PencilEdit02Icon}
+                label={t("sources.rename.action")}
+                onClick={() => setRenaming(true)}
+              />
+            )}
             <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
               {t(KIND_LABEL[config.kind])}
             </span>
+            {source.visibility === "private" && <PrivateBadge />}
           </div>
           <p className="text-[13px] text-muted-foreground">
             {!enabled ? t("sources.status.paused") : local ? t("sources.status.agentLocal") : t(STATUS_LABEL[status])} ·{" "}
@@ -83,20 +99,22 @@ export function SourceDetail({ source, oauthError }: SourceDetailProps) {
             spinning={test.isPending}
             disabled={test.isPending}
           />
-          <ConfirmPopover
-            open={removing}
-            onOpenChange={setRemoving}
-            trigger={<IconAction icon={Delete02Icon} label={t("sources.remove")} tone="destructive" />}
-            title={t("sources.removeTitle", { name })}
-            description={t.plural("sources.removeDescription", toolCount)}
-            confirmLabel={t("sources.remove")}
-            onConfirm={() => {
-              remove.mutate();
-              navigate({ to: "/connectors", search: { tab: "installed" } });
-            }}
-          />
+          {canDelete && (
+            <ConfirmPopover
+              open={removing}
+              onOpenChange={setRemoving}
+              trigger={<IconAction icon={Delete02Icon} label={t("sources.remove")} tone="destructive" />}
+              title={t("sources.removeTitle", { name })}
+              description={t.plural("sources.removeDescription", toolCount)}
+              confirmLabel={t("sources.remove")}
+              onConfirm={() => {
+                remove.mutate();
+                navigate({ to: "/connectors", search: { tab: "installed" } });
+              }}
+            />
+          )}
           <SourceConnectButton source={source} />
-          {canAddAccount && (
+          {canCreate && canAddAccount && (
             <AddAccountDialog
               key={name}
               name={name}
@@ -126,6 +144,13 @@ export function SourceDetail({ source, oauthError }: SourceDetailProps) {
           </p>
         )
       )}
+
+      <VisibilityRow
+        area="sources"
+        value={source.visibility}
+        onChange={(next) => visibility.mutate({ names: [name], visibility: next })}
+      />
+      <SourceContextSection source={source} />
 
       {config.kind === "google" ? (
         <>

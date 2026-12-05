@@ -1,4 +1,5 @@
 import { MagicWand01Icon } from "@hugeicons/core-free-icons";
+import type { Visibility } from "@runelay/shared";
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
 import { LoadMoreSentinel } from "@/components/ui/data/load-more-sentinel";
@@ -15,12 +16,13 @@ const PLACEHOLDERS = [0, 1, 2, 3, 4, 5];
 
 interface SkillListProps {
   query: string;
+  visibility?: Visibility;
 }
 
-export function SkillList({ query }: SkillListProps) {
+export function SkillList({ query, visibility }: SkillListProps) {
   const t = useT();
   const { data, isPending, isPlaceholderData, hasNextPage, isFetchingNextPage, fetchNextPage } = useInfiniteQuery({
-    ...skillsQuery(query),
+    ...skillsQuery(query, visibility),
     placeholderData: keepPreviousData,
   });
 

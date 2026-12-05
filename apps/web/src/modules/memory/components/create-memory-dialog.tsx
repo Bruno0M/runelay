@@ -1,4 +1,4 @@
-import { createMemorySchema, type MemoryType } from "@runelay/shared";
+import { createMemorySchema, type MemoryFolderView, type MemoryType, type Visibility } from "@runelay/shared";
 import { useMutation } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
@@ -13,19 +13,32 @@ import { toast } from "@/lib/toast";
 import { createMemory } from "@/modules/memory/api/memories.api";
 import { MEMORY_TYPE_OPTIONS } from "@/modules/memory/constants/memory.constants";
 import { useMemoryCache } from "@/modules/memory/hooks/use-memory-cache";
+import { VisibilityControl } from "@/modules/teams/components/visibility-control";
+import { MemoryFolderPicker } from "./memory-folder-picker";
 
 interface CreateMemoryDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  folders: MemoryFolderView[];
+  defaultFolderId?: string | null;
 }
 
-const EMPTY_DRAFT = { slug: "", name: "", description: "", type: "project" as MemoryType, body: "" };
+const EMPTY_DRAFT = {
+  slug: "",
+  name: "",
+  description: "",
+  type: "project" as MemoryType,
+  visibility: "shared" as Visibility,
+  folderId: null as string | null,
+  body: "",
+};
 
-export function CreateMemoryDialog({ open, onOpenChange }: CreateMemoryDialogProps) {
+export function CreateMemoryDialog({ open, onOpenChange, folders, defaultFolderId = null }: CreateMemoryDialogProps) {
   const t = useT();
   const navigate = useNavigate();
   const storeMemory = useMemoryCache();
-  const [draft, setDraft] = useState(EMPTY_DRAFT);
+  const initialDraft = { ...EMPTY_DRAFT, folderId: defaultFolderId };
+  const [draft, setDraft] = useState(initialDraft);
   const [submitted, setSubmitted] = useState(false);
   const parsed = createMemorySchema.safeParse(draft);
   const issueFor = (field: keyof typeof EMPTY_DRAFT) => {
@@ -39,7 +52,7 @@ export function CreateMemoryDialog({ open, onOpenChange }: CreateMemoryDialogPro
   const close = (next: boolean) => {
     onOpenChange(next);
     if (next) return;
-    setDraft(EMPTY_DRAFT);
+    setDraft(initialDraft);
     setSubmitted(false);
   };
 
@@ -97,6 +110,21 @@ export function CreateMemoryDialog({ open, onOpenChange }: CreateMemoryDialogPro
             value={draft.type}
             onChange={(type) => setDraft({ ...draft, type })}
           />
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <span className="text-[13px] font-medium">{t("teams.visibility.label")}</span>
+            <VisibilityControl value={draft.visibility} onChange={(visibility) => setDraft({ ...draft, visibility })} />
+          </div>
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <span className="text-[13px] font-medium">{t("memory.folders.field")}</span>
+            <MemoryFolderPicker
+              folders={folders}
+              value={draft.folderId}
+              onChange={(folderId) => setDraft({ ...draft, folderId })}
+              className="w-fit"
+            />
+          </div>
         </div>
         <Field label={t("memory.fields.body")} error={issueFor("body")}>
           <Textarea

@@ -1,5 +1,5 @@
 import { apiKey } from "@better-auth/api-key";
-import { updateProfileSchema } from "@runelay/shared";
+import { INVITE_TOKEN_HEADER, updateProfileSchema } from "@runelay/shared";
 import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
 import { organization } from "better-auth/plugins/organization";
@@ -16,6 +16,13 @@ import { accessControl, organizationRoles } from "@/modules/auth/lib/access-cont
 import { isSetupToken, SETUP_TOKEN_HEADER } from "@/modules/auth/lib/setup-token";
 import { ensurePersonalOrganization } from "@/modules/auth/repositories/membership.repository";
 import { countUsers } from "@/modules/auth/repositories/user.repository";
+import { findInviteByHash } from "@/modules/organizations/repositories/invitation.repository";
+import { hashToken } from "@/shared/crypto";
+
+const hasValidInvite = (headers: Headers | undefined) => {
+  const token = headers?.get(INVITE_TOKEN_HEADER);
+  return Boolean(token && findInviteByHash(hashToken(token)).data?.active);
+};
 
 export const auth = betterAuth({
   appName: "runelay",
@@ -39,7 +46,7 @@ export const auth = betterAuth({
             if (isSetupToken(context?.headers?.get(SETUP_TOKEN_HEADER))) return { data: user };
             throw new APIError("FORBIDDEN", { message: SETUP_TOKEN_REQUIRED_MESSAGE });
           }
-          if (env.ALLOW_SIGNUP) return { data: user };
+          if (env.ALLOW_SIGNUP || hasValidInvite(context?.headers)) return { data: user };
           throw new APIError("FORBIDDEN", { message: SIGNUP_CLOSED_MESSAGE });
         },
         after: async (user) => {

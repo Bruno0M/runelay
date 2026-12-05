@@ -31,4 +31,9 @@ export const ORGANIZATION_DATA_TABLES = [
   "api_key_secrets",
   "audit_events",
   "cli_auth_requests",
+  "source_context",
+  "api_key_owners",
+  "organization_invites",
+  "memory_folders",
+  "organization_roles",
 ] as const;

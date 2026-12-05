@@ -1,5 +1,6 @@
 import {
   activityRangeSchema,
+  bulkMemoryFolderSchema,
   createMemorySchema,
   importMemoriesSchema,
   listMemoriesSchema,
@@ -16,30 +17,46 @@ import {
   importMemories,
   listMemories,
   listMemoryVersions,
+  moveMemories,
   updateMemory,
 } from "@/modules/memories/services/memory.service";
+import { requirePermission } from "@/modules/organizations/middlewares/require-permission";
 import { respond } from "@/shared/http";
 import type { AppEnv } from "@/shared/types/app.types";
+import { allowVisibility } from "@/shared/utils/visibility";
 import { validate } from "@/shared/validator";
 
 export const memoriesRoutes = new Hono<AppEnv>()
   .use(requireOrganization)
   .get("/", validate("query", listMemoriesSchema), (c) =>
-    respond(c, listMemories(c.var.organizationId, c.req.valid("query"))),
+    respond(c, listMemories(c.var.organizationId, c.req.valid("query"), c.var.viewerId)),
   )
-  .post("/", validate("json", createMemorySchema), (c) =>
-    respond(c, createMemory(c.var.organizationId, c.req.valid("json")), 201),
-  )
+  .post("/", requirePermission("memories.write"), validate("json", createMemorySchema), async (c) => {
+    const input = c.req.valid("json");
+    const allowed = await allowVisibility(input.visibility, c.var.viewerId);
+    if (allowed.error) return respond(c, allowed);
+    return respond(c, createMemory(c.var.organizationId, input, null, c.var.viewerId), 201);
+  })
   .get("/health", validate("query", activityRangeSchema), (c) =>
-    respond(c, describeMemoryHealth(c.var.organizationId, c.req.valid("query").days)),
+    respond(c, describeMemoryHealth(c.var.organizationId, c.req.valid("query").days, c.var.viewerId)),
   )
-  .get("/graph", (c) => respond(c, describeMemoryGraph(c.var.organizationId)))
-  .post("/import", validate("json", importMemoriesSchema), (c) =>
-    respond(c, importMemories(c.var.organizationId, c.req.valid("json"))),
+  .get("/graph", (c) => respond(c, describeMemoryGraph(c.var.organizationId, c.var.viewerId)))
+  .post("/bulk/folder", requirePermission("memories.write"), validate("json", bulkMemoryFolderSchema), (c) =>
+    respond(c, moveMemories(c.var.organizationId, c.req.valid("json"), c.var.viewerId)),
   )
-  .get("/:slug", (c) => respond(c, findMemory(c.var.organizationId, c.req.param("slug"))))
-  .patch("/:slug", validate("json", updateMemorySchema), async (c) =>
-    respond(c, updateMemory(c.var.organizationId, c.req.param("slug"), c.req.valid("json"))),
+  .post("/import", requirePermission("memories.write"), validate("json", importMemoriesSchema), (c) =>
+    respond(c, importMemories(c.var.organizationId, c.req.valid("json"), c.var.viewerId)),
   )
-  .delete("/:slug", (c) => respond(c, deleteMemory(c.var.organizationId, c.req.param("slug"))))
-  .get("/:slug/versions", (c) => respond(c, listMemoryVersions(c.var.organizationId, c.req.param("slug"))));
+  .get("/:slug", (c) => respond(c, findMemory(c.var.organizationId, c.req.param("slug"), c.var.viewerId)))
+  .patch("/:slug", requirePermission("memories.write"), validate("json", updateMemorySchema), async (c) => {
+    const input = c.req.valid("json");
+    const allowed = await allowVisibility(input.visibility, c.var.viewerId);
+    if (allowed.error) return respond(c, allowed);
+    return respond(c, updateMemory(c.var.organizationId, c.req.param("slug"), input, c.var.viewerId));
+  })
+  .delete("/:slug", requirePermission("memories.delete"), (c) =>
+    respond(c, deleteMemory(c.var.organizationId, c.req.param("slug"), c.var.viewerId)),
+  )
+  .get("/:slug/versions", (c) =>
+    respond(c, listMemoryVersions(c.var.organizationId, c.req.param("slug"), c.var.viewerId)),
+  );

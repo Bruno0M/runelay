@@ -3,8 +3,8 @@ import { db } from "@/db/connection";
 import { seal, unseal } from "@/shared/crypto";
 
 const VIEW_SELECT = `SELECT k.id, k.name, k.start, k.createdAt, k.lastRequest,
-    CASE WHEN s.key_id IS NULL THEN 0 ELSE 1 END AS recoverable
-  FROM apikey k LEFT JOIN api_key_secrets s ON s.key_id = k.id`;
+    CASE WHEN s.key_id IS NULL THEN 0 ELSE 1 END AS recoverable, o.user_id AS ownerId
+  FROM apikey k LEFT JOIN api_key_secrets s ON s.key_id = k.id LEFT JOIN api_key_owners o ON o.key_id = k.id`;
 
 type ApiKeyRow = Omit<ApiKeyView, "recoverable"> & { recoverable: 0 | 1 };
 
@@ -43,6 +43,32 @@ export const saveApiKeySecret = (organizationId: string, keyId: string, key: str
   return saved.error ? saved : ok(null);
 };
 
+export const saveApiKeyOwner = (organizationId: string, keyId: string, userId: string): Result<null> => {
+  const saved = attemptSync(
+    () =>
+      db
+        .query("INSERT OR REPLACE INTO api_key_owners (key_id, organization_id, user_id) VALUES (?, ?, ?)")
+        .run(keyId, organizationId, userId),
+    "STORAGE_FAILED",
+  );
+  return saved.error ? saved : ok(null);
+};
+
+export const findApiKeyOwner = (keyId: string): Result<string | null> => {
+  const row = attemptSync(
+    () =>
+      db
+        .query<{ userId: string }, [string]>(
+          `SELECT o.user_id AS userId FROM api_key_owners o
+           JOIN member m ON m.userId = o.user_id AND m.organizationId = o.organization_id
+           WHERE o.key_id = ?`,
+        )
+        .get(keyId),
+    "STORAGE_FAILED",
+  );
+  return row.error ? row : ok(row.data?.userId ?? null);
+};
+
 export const findApiKeySecret = (organizationId: string, keyId: string): Result<ApiKeySecretView> => {
   const row = attemptSync(
     () =>
@@ -64,6 +90,7 @@ export const deleteApiKeyRow = (organizationId: string, id: string): Result<null
     () =>
       db.transaction(() => {
         db.query("DELETE FROM api_key_secrets WHERE organization_id = ? AND key_id = ?").run(organizationId, id);
+        db.query("DELETE FROM api_key_owners WHERE organization_id = ? AND key_id = ?").run(organizationId, id);
         return db.query("DELETE FROM apikey WHERE referenceId = ? AND id = ?").run(organizationId, id);
       })(),
     "STORAGE_FAILED",

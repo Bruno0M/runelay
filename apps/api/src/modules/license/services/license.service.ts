@@ -10,6 +10,7 @@ import {
   LICENSE_SIGNATURE_BYTES,
   LICENSE_VERSION,
   NEW_INSTALL_KIND,
+  TEAMS_LICENSE_MESSAGE,
   UPGRADE_OFFER_UNTIL,
 } from "@/modules/license/constants/license.constants";
 import {
@@ -124,6 +125,9 @@ export const describeLicense = async (): Promise<Result<LicenseView>> => {
 };
 
 export const isLicensed = async () => (await describeLicense()).data?.licensed ?? false;
+
+export const requireTeamsLicense = async (): Promise<Result<null>> =>
+  (await isLicensed()) ? ok(null) : fail("LICENSE_REQUIRED", TEAMS_LICENSE_MESSAGE);
 
 export const isInstanceAdmin = (userId: string) => findInstanceAdminId() === userId;
 

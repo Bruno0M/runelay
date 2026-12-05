@@ -3,10 +3,10 @@ import { Hono } from "hono";
 import {
   checkAgentApiKey,
   createApiKey,
-  deleteApiKey,
   issueAgentApiKey,
   listApiKeys,
   listKeyActivity,
+  removeApiKey,
   revealApiKey,
 } from "@/modules/api-keys/services/api-key.service";
 import { requireOrganization, requireSession } from "@/modules/auth/middlewares/authenticate";
@@ -36,7 +36,7 @@ const sessionKeyRoutes = new Hono<SessionEnv>()
     const { cursor, limit } = c.req.valid("query");
     return respond(c, listKeyActivity(c.var.organizationId, c.req.param("id"), cursor, limit));
   })
-  .get("/:id/secret", (c) => respond(c, revealApiKey(c.var.organizationId, c.req.param("id"))))
-  .delete("/:id", (c) => respond(c, deleteApiKey(c.var.organizationId, c.req.param("id"))));
+  .get("/:id/secret", (c) => respond(c, revealApiKey(c.var.organizationId, c.var.userId, c.req.param("id"))))
+  .delete("/:id", (c) => respond(c, removeApiKey(c.var.organizationId, c.var.userId, c.req.param("id"))));
 
 export const apiKeysRoutes = new Hono().route("/agent", agentKeyRoutes).route("/", sessionKeyRoutes);

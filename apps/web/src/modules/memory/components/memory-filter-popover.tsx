@@ -9,6 +9,7 @@ import {
   UserIcon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
+import type { Visibility } from "@runelay/shared";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/action/button";
 import { Switch } from "@/components/ui/form/switch";
@@ -16,6 +17,7 @@ import { Popover } from "@/components/ui/overlay/popover";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { MEMORY_TYPE_OPTIONS, type MemoryFilter } from "@/modules/memory/constants/memory.constants";
+import { VisibilityFilter } from "@/modules/teams/components/visibility-filter";
 
 type TypeFilter = Exclude<MemoryFilter, "pinned">;
 
@@ -31,20 +33,28 @@ interface MemoryFilterPopoverProps {
   type: TypeFilter;
   pinned: boolean;
   onChange: (type: TypeFilter, pinned: boolean) => void;
+  visibility?: Visibility;
+  onVisibilityChange: (visibility: Visibility | undefined) => void;
 }
 
-export function MemoryFilterPopover({ type, pinned, onChange }: MemoryFilterPopoverProps) {
+export function MemoryFilterPopover({
+  type,
+  pinned,
+  onChange,
+  visibility,
+  onVisibilityChange,
+}: MemoryFilterPopoverProps) {
   const t = useT();
   const pinnedId = useId();
   const [open, setOpen] = useState(false);
-  const active = type !== "all" || pinned;
+  const active = type !== "all" || pinned || Boolean(visibility);
 
   return (
     <Popover
       open={open}
       onOpenChange={setOpen}
       align="end"
-      className="w-52"
+      className="w-60"
       trigger={
         <Button
           size="icon"
@@ -86,6 +96,10 @@ export function MemoryFilterPopover({ type, pinned, onChange }: MemoryFilterPopo
           onCheckedChange={(checked) => onChange(type, checked)}
           label={t("memory.filters.pinned")}
         />
+      </div>
+      <div className="mt-1 flex flex-col gap-1.5 px-1 pb-1">
+        <span className="px-1.5 text-[12px] font-medium text-muted-foreground">{t("teams.visibility.label")}</span>
+        <VisibilityFilter fullWidth value={visibility} onChange={onVisibilityChange} />
       </div>
     </Popover>
   );

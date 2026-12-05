@@ -1,0 +1,209 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import type { ApiKeyView, MemoryView, RoleView } from "@runelay/shared";
+import { db } from "@/db/connection";
+import {
+  API_KEY_MANAGE_FORBIDDEN_MESSAGE,
+  ORGANIZATION_SETTINGS_FORBIDDEN_MESSAGE,
+  ROLE_FORBIDDEN_MESSAGE,
+} from "@/modules/organizations/constants/role.constants";
+import { PRIVATE_SHARED_FORBIDDEN_MESSAGE } from "@/modules/organizations/constants/team.constants";
+import { connectGateway, textOf } from "../../../../test/gateway-helpers";
+import { body, call, createApiKey, signUp, type TestAccount } from "../../../../test/helpers";
+import { changeRole, createRole, joinTeam, memberIdOf } from "../../../../test/team-helpers";
+
+type Auth = { cookie: string } | { bearer: string };
+
+let owner: TestAccount;
+let member: TestAccount;
+let reader: TestAccount;
+let readerRole: RoleView;
+let readerKey: string;
+let legacyKey: string;
+let gateway: Client;
+
+const send = (auth: Auth, method: string, path: string, json: unknown = {}) => call(path, { method, ...auth, json });
+
+const createMemory = (auth: Auth, slug: string) =>
+  send(auth, "POST", "/v1/memories", { slug, name: slug, type: "project", body: `body ${slug}` });
+
+const createSkill = (auth: Auth, slug: string) =>
+  send(auth, "POST", "/v1/skills", { slug, name: slug, body: `skill ${slug}` });
+
+const assign = async (account: TestAccount, role: string) =>
+  expect((await changeRole(owner, await memberIdOf(owner, account), role)).status).toBe(200);
+
+const WRITE_ROUTES: [string, string][] = [
+  ["POST", "/v1/memories"],
+  ["PATCH", "/v1/memories/team-memo"],
+  ["DELETE", "/v1/memories/team-memo"],
+  ["POST", "/v1/memories/import"],
+  ["POST", "/v1/memories/bulk/folder"],
+  ["POST", "/v1/skills"],
+  ["POST", "/v1/skills/import"],
+  ["POST", "/v1/skills/upload"],
+  ["POST", "/v1/skills/github/install"],
+  ["PATCH", "/v1/skills/team-flow"],
+  ["DELETE", "/v1/skills/team-flow"],
+  ["POST", "/v1/memory-folders"],
+  ["PATCH", "/v1/memory-folders/any"],
+  ["DELETE", "/v1/memory-folders/any"],
+  ["POST", "/v1/sources"],
+  ["POST", "/v1/sources/import"],
+  ["PATCH", "/v1/sources/bulk/visibility"],
+  ["POST", "/v1/sources/bulk/context"],
+  ["PATCH", "/v1/sources/any"],
+  ["DELETE", "/v1/sources/any"],
+  ["POST", "/v1/sources/any/accounts"],
+  ["POST", "/v1/sources/any/oauth"],
+  ["POST", "/v1/catalog/install"],
+];
+
+beforeAll(async () => {
+  owner = await signUp("Perm Owner");
+  member = await joinTeam(owner, "Perm Member");
+  reader = await joinTeam(owner, "Perm Reader");
+  readerRole = (await createRole(owner, "Leitor", [])).data;
+  await assign(reader, readerRole.id);
+  readerKey = (await createApiKey(reader, "reader")).key;
+  gateway = await connectGateway(readerKey);
+  const legacy = await createApiKey(owner, "legacy");
+  db.query("DELETE FROM api_key_owners WHERE key_id = ?").run(legacy.id);
+  legacyKey = legacy.key;
+  expect((await createMemory({ cookie: owner.cookie }, "team-memo")).status).toBe(201);
+  expect((await createSkill({ cookie: owner.cookie }, "team-flow")).status).toBe(201);
+});
+
+afterAll(async () => {
+  await gateway.close();
+});
+
+describe("panel routes", () => {
+  test("a role without permissions reads everything but writes nothing, by session or by key", async () => {
+    for (const auth of [{ cookie: reader.cookie }, { bearer: readerKey }]) {
+      for (const path of ["/v1/memories", "/v1/skills", "/v1/sources", "/v1/memory-folders"])
+        expect((await call(path, auth)).status).toBe(200);
+      for (const [method, path] of WRITE_ROUTES) {
+        const response = await send(auth, method, path);
+        expect([method, path, response.status]).toEqual([method, path, 403]);
+        expect((await body(response)).error).toMatchObject({ code: "FORBIDDEN", message: ROLE_FORBIDDEN_MESSAGE });
+      }
+    }
+    expect((await body<MemoryView>(await call("/v1/memories/team-memo", { cookie: owner.cookie }))).data.body).toBe(
+      "body team-memo",
+    );
+  });
+
+  test("granting a permission takes effect on the next request", async () => {
+    const { data: writer } = await createRole(owner, "Escritor", ["memories.write"]);
+    await assign(reader, writer.id);
+    expect((await createMemory({ bearer: readerKey }, "reader-note")).status).toBe(201);
+    expect((await send({ cookie: reader.cookie }, "DELETE", "/v1/memories/reader-note")).status).toBe(403);
+    await assign(reader, readerRole.id);
+    expect((await createMemory({ cookie: reader.cookie }, "reader-again")).status).toBe(403);
+  });
+
+  test("the built-in member writes content but deletes nothing", async () => {
+    expect((await createMemory({ cookie: member.cookie }, "member-note")).status).toBe(201);
+    expect((await createSkill({ cookie: member.cookie }, "member-flow")).status).toBe(201);
+    expect((await send({ cookie: member.cookie }, "DELETE", "/v1/memories/member-note")).status).toBe(403);
+    expect((await send({ cookie: member.cookie }, "DELETE", "/v1/skills/member-flow")).status).toBe(403);
+    expect((await send({ cookie: owner.cookie }, "DELETE", "/v1/memories/member-note")).status).toBe(200);
+  });
+
+  test("privatizing a shared memory needs memories.delete", async () => {
+    const { data: curator } = await createRole(owner, "Curador", ["memories.write", "memories.delete"]);
+    const { data: writer } = await createRole(owner, "Redator", ["memories.write"]);
+    await assign(reader, writer.id);
+    const refused = await send({ cookie: reader.cookie }, "PATCH", "/v1/memories/team-memo", { visibility: "private" });
+    expect((await body(refused)).error?.message).toBe(PRIVATE_SHARED_FORBIDDEN_MESSAGE);
+    await assign(reader, curator.id);
+    const allowed = await send({ cookie: reader.cookie }, "PATCH", "/v1/memories/team-memo", { visibility: "private" });
+    expect((await body<MemoryView>(allowed)).data.visibility).toBe("private");
+    await send({ cookie: reader.cookie }, "PATCH", "/v1/memories/team-memo", { visibility: "shared" });
+    await assign(reader, readerRole.id);
+  });
+});
+
+describe("gateway writes", () => {
+  test("write tools refuse a key whose owner lacks the permission, reads still work", async () => {
+    const calls = [
+      { name: "write_memory", arguments: { slug: "gw-note", body: "x" } },
+      { name: "import_memory", arguments: { items: [{ slug: "gw-import", body: "x" }] } },
+      { name: "write_skill", arguments: { slug: "gw-flow", body: "x" } },
+      { name: "write_skill_file", arguments: { slug: "team-flow", path: "run.sh", content: "echo" } },
+    ];
+    for (const request of calls) {
+      const result = await gateway.callTool(request);
+      expect(result.isError).toBe(true);
+      expect(textOf(result)).toContain(ROLE_FORBIDDEN_MESSAGE);
+    }
+    const read = await gateway.callTool({ name: "read_memory", arguments: { slug: "team-memo" } });
+    expect(read.isError).toBeFalsy();
+    expect((await call("/v1/memories/gw-note", { cookie: owner.cookie })).status).toBe(404);
+  });
+
+  test("write tools work once the role allows them", async () => {
+    const { data: writer } = await createRole(owner, "Agente", ["memories.write", "skills.write"]);
+    await assign(reader, writer.id);
+    const memory = await gateway.callTool({ name: "write_memory", arguments: { slug: "gw-ok", body: "ok" } });
+    expect(memory.isError).toBeFalsy();
+    const skill = await gateway.callTool({ name: "write_skill", arguments: { slug: "gw-ok-flow", body: "ok" } });
+    expect(skill.isError).toBeFalsy();
+    await assign(reader, readerRole.id);
+  });
+});
+
+describe("legacy keys", () => {
+  test("keep member content permissions plus deleting memories and skills, without connection deletes", async () => {
+    const auth = { bearer: legacyKey };
+    expect((await createMemory(auth, "legacy-note")).status).toBe(201);
+    expect((await send(auth, "DELETE", "/v1/memories/legacy-note")).status).toBe(200);
+    expect((await createSkill(auth, "legacy-flow")).status).toBe(201);
+    expect((await send(auth, "DELETE", "/v1/skills/legacy-flow")).status).toBe(200);
+    expect((await send(auth, "POST", "/v1/memory-folders", { name: "Legacy", color: "blue" })).status).toBe(201);
+    const removal = await send(auth, "DELETE", "/v1/sources/any");
+    expect(removal.status).toBe(403);
+    expect((await body(removal)).error?.message).toBe(ROLE_FORBIDDEN_MESSAGE);
+    expect((await call("/v1/organizations/roles", auth)).status).toBe(401);
+  });
+});
+
+describe("api keys", () => {
+  test("anyone manages their own keys, others need apiKeys.manage", async () => {
+    const own = await createApiKey(member, "member-own");
+    const ownerKey = await createApiKey(owner, "owner-own");
+    const listed = (await body<ApiKeyView[]>(await call("/v1/api-keys", { cookie: member.cookie }))).data;
+    expect(listed.find((key) => key.id === own.id)?.ownerId).toBe(member.userId);
+    expect(listed.find((key) => key.id === ownerKey.id)?.ownerId).toBe(owner.userId);
+    expect((await call(`/v1/api-keys/${own.id}/secret`, { cookie: member.cookie })).status).toBe(200);
+    for (const response of [
+      await call(`/v1/api-keys/${ownerKey.id}/secret`, { cookie: member.cookie }),
+      await call(`/v1/api-keys/${ownerKey.id}`, { method: "DELETE", cookie: member.cookie }),
+    ]) {
+      expect(response.status).toBe(403);
+      expect((await body(response)).error?.message).toBe(API_KEY_MANAGE_FORBIDDEN_MESSAGE);
+    }
+    expect((await call(`/v1/api-keys/${own.id}`, { method: "DELETE", cookie: member.cookie })).status).toBe(200);
+    expect((await call("/v1/api-keys/missing", { method: "DELETE", cookie: member.cookie })).status).toBe(404);
+    const { data: keeper } = await createRole(owner, "Chaveiro", ["apiKeys.manage"]);
+    await assign(reader, keeper.id);
+    expect((await call(`/v1/api-keys/${ownerKey.id}/secret`, { cookie: reader.cookie })).status).toBe(200);
+    expect((await call(`/v1/api-keys/${ownerKey.id}`, { method: "DELETE", cookie: reader.cookie })).status).toBe(200);
+    await assign(reader, readerRole.id);
+  });
+});
+
+describe("organization settings", () => {
+  test("editing the organization follows organization.settings", async () => {
+    const path = `/v1/organizations/${owner.organizationId}`;
+    const refused = await send({ cookie: reader.cookie }, "PATCH", path, { name: "Nope" });
+    expect(refused.status).toBe(403);
+    expect((await body(refused)).error?.message).toBe(ORGANIZATION_SETTINGS_FORBIDDEN_MESSAGE);
+    const { data: settings } = await createRole(owner, "Configurador", ["organization.settings"]);
+    await assign(reader, settings.id);
+    expect((await send({ cookie: reader.cookie }, "PATCH", path, { name: "Renomeado" })).status).toBe(200);
+    expect((await send({ cookie: reader.cookie }, "DELETE", path)).status).toBe(403);
+    await assign(reader, readerRole.id);
+  });
+});

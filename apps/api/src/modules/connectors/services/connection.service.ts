@@ -3,7 +3,12 @@ import { connectMcpRemote, connectStdio } from "@/modules/connectors/clients/mcp
 import { connectOpenApi } from "@/modules/connectors/clients/openapi.client";
 import type { Connection, Tool } from "@/modules/connectors/types/connector.types";
 import { connectGoogle } from "@/modules/google/clients/google.client";
-import { findSource, listSources, updateStatus } from "@/modules/sources/repositories/source.repository";
+import {
+  findSource,
+  isSourceHidden,
+  listSources,
+  updateStatus,
+} from "@/modules/sources/repositories/source.repository";
 import type { Source, SourceKey } from "@/modules/sources/types/source.types";
 
 const live = new Map<string, Connection>();
@@ -40,8 +45,11 @@ export const connectSource = async (key: SourceKey): Promise<Result<Connection>>
   return connection;
 };
 
-export const listLiveTools = async (organizationId: string): Promise<Result<Tool[]>> => {
-  const sources = listSources(organizationId);
+export const listLiveTools = async (
+  organizationId: string,
+  viewerId: string | null = null,
+): Promise<Result<Tool[]>> => {
+  const sources = listSources(organizationId, viewerId);
   if (sources.error) return sources;
   const enabled = sources.data.filter((source) => source.enabled);
   await Promise.all(
@@ -52,11 +60,18 @@ export const listLiveTools = async (organizationId: string): Promise<Result<Tool
   return ok(enabled.flatMap((source) => live.get(liveKey(source))?.tools ?? []));
 };
 
-export const findTool = async (organizationId: string, fullName: string): Promise<Result<Tool>> => {
+export const findTool = async (
+  organizationId: string,
+  fullName: string,
+  viewerId: string | null = null,
+): Promise<Result<Tool>> => {
   const separator = fullName.indexOf(".");
   if (separator < 1) return fail("TOOL_NOT_FOUND", `Use o nome completo fonte.tool (recebi "${fullName}").`);
   const key = { organizationId, name: fullName.slice(0, separator) };
   const toolName = fullName.slice(separator + 1);
+  const hidden = isSourceHidden(key, viewerId);
+  if (hidden.error) return hidden;
+  if (hidden.data) return fail("TOOL_NOT_FOUND", `Tool "${fullName}" não encontrada. Use search_tools.`);
   if (!live.has(liveKey(key))) {
     const connected = await connectSource(key);
     if (connected.error) return connected;

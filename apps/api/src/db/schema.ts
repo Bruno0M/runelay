@@ -118,4 +118,59 @@ export const MIGRATIONS = [
     value TEXT NOT NULL,
     updated_at TEXT NOT NULL DEFAULT (${SQL_NOW})
   )`,
+  "ALTER TABLE sources ADD COLUMN owner_user_id TEXT",
+  "ALTER TABLE memories ADD COLUMN owner_user_id TEXT",
+  "ALTER TABLE skills ADD COLUMN owner_user_id TEXT",
+  `CREATE TABLE IF NOT EXISTS source_context (
+    organization_id TEXT NOT NULL,
+    source_name TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('memory', 'skill')),
+    slug TEXT NOT NULL,
+    PRIMARY KEY (organization_id, source_name, kind, slug)
+  )`,
+  "CREATE INDEX IF NOT EXISTS source_context_slug ON source_context (organization_id, kind, slug)",
+  `CREATE TABLE IF NOT EXISTS api_key_owners (
+    key_id TEXT PRIMARY KEY,
+    organization_id TEXT NOT NULL,
+    user_id TEXT NOT NULL
+  )`,
+  "CREATE INDEX IF NOT EXISTS api_key_owners_user ON api_key_owners (organization_id, user_id)",
+  `CREATE TABLE IF NOT EXISTS organization_invites (
+    id TEXT PRIMARY KEY,
+    token_hash TEXT NOT NULL UNIQUE,
+    organization_id TEXT NOT NULL,
+    role TEXT NOT NULL,
+    created_by TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    revoked_at TEXT,
+    created_at TEXT NOT NULL DEFAULT (${SQL_NOW})
+  )`,
+  "CREATE INDEX IF NOT EXISTS organization_invites_organization ON organization_invites (organization_id, expires_at)",
+  `CREATE TABLE IF NOT EXISTS memory_folders (
+    organization_id TEXT NOT NULL,
+    id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    color TEXT NOT NULL,
+    parent_id TEXT,
+    position INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (${SQL_NOW}),
+    updated_at TEXT NOT NULL DEFAULT (${SQL_NOW}),
+    PRIMARY KEY (organization_id, id)
+  )`,
+  "CREATE UNIQUE INDEX IF NOT EXISTS memory_folders_name ON memory_folders (organization_id, COALESCE(parent_id, ''), name COLLATE NOCASE)",
+  "ALTER TABLE memories ADD COLUMN folder_id TEXT",
+  "CREATE INDEX IF NOT EXISTS memories_folder ON memories (organization_id, folder_id)",
+  `CREATE TABLE IF NOT EXISTS organization_roles (
+    organization_id TEXT NOT NULL,
+    id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    permissions TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (${SQL_NOW}),
+    updated_at TEXT NOT NULL DEFAULT (${SQL_NOW}),
+    PRIMARY KEY (organization_id, id)
+  )`,
+  "CREATE UNIQUE INDEX IF NOT EXISTS organization_roles_name ON organization_roles (organization_id, name COLLATE NOCASE)",
+  "ALTER TABLE organization_roles ADD COLUMN icon TEXT NOT NULL DEFAULT 'shield'",
+  "ALTER TABLE organization_roles ADD COLUMN color TEXT NOT NULL DEFAULT 'blue'",
+  "ALTER TABLE organization_invites ADD COLUMN label TEXT",
 ];

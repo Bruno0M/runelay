@@ -24,6 +24,7 @@ import { SQL_NOW } from "@/shared/constants/sql.constants";
 import { toFtsQuery } from "@/shared/utils/fts-query";
 import { pageOf } from "@/shared/utils/page";
 import { isStoredNewer } from "@/shared/utils/stored-newer";
+import { ownerFor, visibleTo } from "@/shared/utils/visibility";
 
 const syncSearch = (organizationId: string, { slug, name, description, body }: SkillContent) => {
   db.query("DELETE FROM skills_fts WHERE organization_id = ? AND slug = ?").run(organizationId, slug);
@@ -60,14 +61,18 @@ const isSameSkill = (stored: StoredSkillRow, files: SkillFileInput[], skill: Imp
 
 export const listSkills = (
   organizationId: string,
-  { query, enabled, cursor, limit }: ListSkillsInput,
+  { query, enabled, visibility, cursor, limit }: ListSkillsInput,
+  viewerId: string | null = null,
 ): Result<Page<SkillListItemView>> => {
   const match = query ? toFtsQuery(query, "AND") : null;
-  const params: SQLQueryBindings[] = match ? [organizationId, match] : [organizationId];
+  const params: SQLQueryBindings[] = match ? [organizationId, match, viewerId] : [organizationId, viewerId];
   const from = match
     ? "skills s JOIN skills_fts ON skills_fts.organization_id = s.organization_id AND skills_fts.slug = s.slug"
     : "skills s";
-  const conditions = match ? ["s.organization_id = ?", "skills_fts MATCH ?"] : ["s.organization_id = ?"];
+  const conditions = match
+    ? ["s.organization_id = ?", "skills_fts MATCH ?", visibleTo("s")]
+    : ["s.organization_id = ?", visibleTo("s")];
+  if (visibility) conditions.push(visibility === "shared" ? "s.owner_user_id IS NULL" : "s.owner_user_id IS NOT NULL");
   if (enabled !== undefined) {
     conditions.push("s.enabled = ?");
     params.push(enabled ? 1 : 0);
@@ -92,18 +97,18 @@ export const listSkills = (
   }, "STORAGE_FAILED");
 };
 
-export const findSkill = (organizationId: string, slug: string): Result<SkillView> => {
+export const findSkill = (organizationId: string, slug: string, viewerId: string | null = null): Result<SkillView> => {
   const row = attemptSync(
     () =>
       db
-        .query<SkillDetailRow, [string, string]>(
+        .query<SkillDetailRow, [string, string, string | null]>(
           `SELECT ${SKILL_LIST_COLUMNS}, s.body, s.created_at AS createdAt,
              (SELECT json_group_array(json_object('path', path, 'size', size)) FROM (
                SELECT path, size FROM skill_files WHERE organization_id = s.organization_id AND skill_slug = s.slug
                ORDER BY path)) AS files
-           FROM skills s WHERE s.organization_id = ? AND s.slug = ?`,
+           FROM skills s WHERE s.organization_id = ? AND s.slug = ? AND ${visibleTo("s")}`,
         )
-        .get(organizationId, slug),
+        .get(organizationId, slug, viewerId),
     "STORAGE_FAILED",
   );
   if (row.error) return row;
@@ -115,15 +120,20 @@ export const findSkill = (organizationId: string, slug: string): Result<SkillVie
   );
 };
 
-export const exportSkills = (organizationId: string, slugs: string[]): Result<SkillExportView[]> =>
+export const exportSkills = (
+  organizationId: string,
+  slugs: string[],
+  viewerId: string | null = null,
+): Result<SkillExportView[]> =>
   attemptSync(() => {
     const placeholders = slugs.map(() => "?").join(", ");
     const rows = db
       .query<Omit<SkillDetailRow, "files">, SQLQueryBindings[]>(
         `SELECT ${SKILL_LIST_COLUMNS}, s.body, s.created_at AS createdAt
-         FROM skills s WHERE s.organization_id = ? AND s.slug IN (${placeholders}) ORDER BY s.slug`,
+         FROM skills s WHERE s.organization_id = ? AND s.slug IN (${placeholders}) AND ${visibleTo("s")}
+         ORDER BY s.slug`,
       )
-      .all(organizationId, ...slugs);
+      .all(organizationId, ...slugs, viewerId);
     const files = db
       .query<SkillFileView & { slug: string }, SQLQueryBindings[]>(
         `SELECT skill_slug AS slug, path, content FROM skill_files
@@ -137,23 +147,34 @@ export const exportSkills = (organizationId: string, slugs: string[]): Result<Sk
     }));
   }, "STORAGE_FAILED");
 
-export const findSkillFile = (organizationId: string, slug: string, path: string): Result<SkillFileView> => {
+export const findSkillFile = (
+  organizationId: string,
+  slug: string,
+  path: string,
+  viewerId: string | null = null,
+): Result<SkillFileView> => {
   const row = attemptSync(
     () =>
       db
-        .query<SkillFileView, [string, string, string]>(
-          "SELECT path, content FROM skill_files WHERE organization_id = ? AND skill_slug = ? AND path = ?",
+        .query<SkillFileView, [string, string, string, string | null]>(
+          `SELECT f.path, f.content FROM skill_files f
+           WHERE f.organization_id = ? AND f.skill_slug = ? AND f.path = ?
+             AND EXISTS (SELECT 1 FROM skills s WHERE s.organization_id = f.organization_id AND s.slug = f.skill_slug
+               AND ${visibleTo("s")})`,
         )
-        .get(organizationId, slug, path),
+        .get(organizationId, slug, path, viewerId),
     "STORAGE_FAILED",
   );
   if (row.error) return row;
   return row.data ? ok(row.data) : fail("SKILL_FILE_NOT_FOUND", `Arquivo "${path}" não encontrado em "${slug}".`);
 };
 
-export const skillExists = (organizationId: string, slug: string): Result<boolean> => {
+export const skillExists = (organizationId: string, slug: string, viewerId: string | null = null): Result<boolean> => {
   const row = attemptSync(
-    () => db.query("SELECT 1 FROM skills WHERE organization_id = ? AND slug = ?").get(organizationId, slug),
+    () =>
+      db
+        .query(`SELECT 1 FROM skills WHERE organization_id = ? AND slug = ? AND ${visibleTo("skills")}`)
+        .get(organizationId, slug, viewerId),
     "STORAGE_FAILED",
   );
   return row.error ? row : ok(row.data !== null);
@@ -163,12 +184,15 @@ export const upsertSkillFile = (
   organizationId: string,
   slug: string,
   { path, content }: SkillFileInput,
+  viewerId: string | null = null,
 ): Result<null> => {
   const written = attemptSync(
     db.transaction(() => {
       const touched = db
-        .query(`UPDATE skills SET updated_at = ${SQL_NOW} WHERE organization_id = ? AND slug = ?`)
-        .run(organizationId, slug);
+        .query(
+          `UPDATE skills SET updated_at = ${SQL_NOW} WHERE organization_id = ? AND slug = ? AND ${visibleTo("skills")}`,
+        )
+        .run(organizationId, slug, viewerId);
       if (!touched.changes) return false;
       db.query(
         "INSERT OR REPLACE INTO skill_files (organization_id, skill_slug, path, content, size) VALUES (?, ?, ?, ?, ?)",
@@ -181,15 +205,20 @@ export const upsertSkillFile = (
   return written.data ? ok(null) : fail("SKILL_NOT_FOUND", `Habilidade "${slug}" não encontrada.`);
 };
 
-export const insertSkill = (organizationId: string, input: CreateSkillInput): Result<null> => {
+export const insertSkill = (
+  organizationId: string,
+  input: CreateSkillInput,
+  ownerId: string | null = null,
+): Result<null> => {
   const written = attemptSync(
     db.transaction(() => {
       const inserted = db
         .query(
-          `INSERT INTO skills (organization_id, slug, name, description, body, enabled) VALUES (?, ?, ?, ?, ?, ?)
+          `INSERT INTO skills (organization_id, slug, name, description, body, enabled, owner_user_id)
+           VALUES (?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT(organization_id, slug) DO NOTHING`,
         )
-        .run(organizationId, input.slug, input.name, input.description, input.body, input.enabled ? 1 : 0);
+        .run(organizationId, input.slug, input.name, input.description, input.body, input.enabled ? 1 : 0, ownerId);
       if (!inserted.changes) return false;
       replaceFiles(organizationId, input.slug, input.files);
       syncSearch(organizationId, input);
@@ -201,15 +230,22 @@ export const insertSkill = (organizationId: string, input: CreateSkillInput): Re
   return written.data ? ok(null) : fail("ALREADY_EXISTS", `Já existe uma habilidade "${input.slug}".`);
 };
 
-export const updateSkillRow = (organizationId: string, slug: string, input: UpdateSkillInput): Result<null> => {
+export const updateSkillRow = (
+  organizationId: string,
+  slug: string,
+  input: UpdateSkillInput,
+  viewerId: string | null = null,
+): Result<null> => {
+  const owner = ownerFor(input.visibility, viewerId);
   const written = attemptSync(
     db.transaction(() => {
       const updated = db
         .query<SkillContent, SQLQueryBindings[]>(
           `UPDATE skills SET
              name = COALESCE(?, name), description = COALESCE(?, description), body = COALESCE(?, body),
-             enabled = COALESCE(?, enabled), updated_at = ${SQL_NOW}
-           WHERE organization_id = ? AND slug = ?
+             enabled = COALESCE(?, enabled), owner_user_id = CASE WHEN ? THEN ? ELSE owner_user_id END,
+             updated_at = ${SQL_NOW}
+           WHERE organization_id = ? AND slug = ? AND ${visibleTo("skills")}
            RETURNING slug, name, description, body`,
         )
         .get(
@@ -217,8 +253,11 @@ export const updateSkillRow = (organizationId: string, slug: string, input: Upda
           input.description ?? null,
           input.body ?? null,
           input.enabled === undefined ? null : input.enabled ? 1 : 0,
+          owner === undefined ? 0 : 1,
+          owner ?? null,
           organizationId,
           slug,
+          viewerId,
         );
       if (!updated) return false;
       if (input.files) replaceFiles(organizationId, slug, input.files);
@@ -231,10 +270,17 @@ export const updateSkillRow = (organizationId: string, slug: string, input: Upda
   return written.data ? ok(null) : fail("SKILL_NOT_FOUND", `Habilidade "${slug}" não encontrada.`);
 };
 
-export const deleteSkillRow = (organizationId: string, slug: string): Result<null> => {
+export const deleteSkillRow = (organizationId: string, slug: string, viewerId: string | null = null): Result<null> => {
   const deleted = attemptSync(
     db.transaction(() => {
-      const removed = db.query("DELETE FROM skills WHERE organization_id = ? AND slug = ?").run(organizationId, slug);
+      const removed = db
+        .query(`DELETE FROM skills WHERE organization_id = ? AND slug = ? AND ${visibleTo("skills")}`)
+        .run(organizationId, slug, viewerId);
+      if (!removed.changes) return 0;
+      db.query("DELETE FROM source_context WHERE organization_id = ? AND kind = 'skill' AND slug = ?").run(
+        organizationId,
+        slug,
+      );
       db.query("DELETE FROM skill_files WHERE organization_id = ? AND skill_slug = ?").run(organizationId, slug);
       db.query("DELETE FROM skills_fts WHERE organization_id = ? AND slug = ?").run(organizationId, slug);
       return removed.changes;
@@ -245,11 +291,15 @@ export const deleteSkillRow = (organizationId: string, slug: string): Result<nul
   return deleted.data ? ok(null) : fail("SKILL_NOT_FOUND", `Habilidade "${slug}" não encontrada.`);
 };
 
-export const upsertSkills = (organizationId: string, skills: ImportedSkillInput[]): Result<ImportResultView> =>
+export const upsertSkills = (
+  organizationId: string,
+  skills: ImportedSkillInput[],
+  viewerId: string | null = null,
+): Result<ImportResultView> =>
   attemptSync(
     db.transaction(() => {
       const stored = db.query<StoredSkillRow, [string, string]>(
-        `SELECT name, description, body, enabled, updated_at AS updatedAt FROM skills
+        `SELECT name, description, body, enabled, updated_at AS updatedAt, owner_user_id AS ownerId FROM skills
          WHERE organization_id = ? AND slug = ?`,
       );
       const storedFiles = db.query<SkillFileInput, [string, string]>(
@@ -265,6 +315,10 @@ export const upsertSkills = (organizationId: string, skills: ImportedSkillInput[
       const unchanged: string[] = [];
       for (const skill of skills) {
         const current = stored.get(organizationId, skill.slug);
+        if (current?.ownerId && current.ownerId !== viewerId) {
+          skipped.push(skill.slug);
+          continue;
+        }
         if (current && isSameSkill(current, storedFiles.all(organizationId, skill.slug), skill)) {
           unchanged.push(skill.slug);
           continue;

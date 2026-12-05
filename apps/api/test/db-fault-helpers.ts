@@ -15,10 +15,15 @@ export const withQueryFault = <T>(matches: (sql: string) => boolean, run: () => 
   }
 };
 
-export const withQueryFaultAsync = async <T>(matches: (sql: string) => boolean, run: () => Promise<T>): Promise<T> => {
+export const withQueryFaultAsync = async <T>(
+  matches: (sql: string) => boolean,
+  run: () => T | Promise<T>,
+  fault?: () => unknown,
+): Promise<T> => {
   const original = db.query.bind(db);
   const spy = spyOn(db, "query").mockImplementation(((sql: string) => {
     if (!matches(sql)) return original(sql);
+    if (fault) return fault();
     throw new Error("disk I/O error");
   }) as typeof db.query);
   try {

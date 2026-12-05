@@ -11,7 +11,9 @@ import { toast } from "@/lib/toast";
 import { updateMemory } from "@/modules/memory/api/memories.api";
 import { MEMORY_TYPE_OPTIONS } from "@/modules/memory/constants/memory.constants";
 import { useMemoryCache } from "@/modules/memory/hooks/use-memory-cache";
+import { MemoryFolderRow } from "./memory-folder-row";
 import { MemoryPinSwitch } from "./memory-pin-switch";
+import { MemoryVisibilityRow } from "./memory-visibility-row";
 
 interface MemoryEditorProps {
   memory: MemoryView;
@@ -75,6 +77,8 @@ export function MemoryEditor({ memory }: MemoryEditorProps) {
         />
       </Field>
       <MemoryPinSwitch memory={memory} />
+      <MemoryFolderRow memory={memory} />
+      <MemoryVisibilityRow memory={memory} />
       <Field label={t("memory.fields.body")} error={issueFor("body")}>
         <Textarea
           value={draft.body}

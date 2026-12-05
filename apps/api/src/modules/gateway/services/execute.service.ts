@@ -6,7 +6,7 @@ import { callTrackedTool } from "@/modules/gateway/services/tool-call.service";
 import type { ExecuteOutput, GatewayCaller, ToolNamespace } from "@/modules/gateway/types/gateway.types";
 
 export const runCode = async (caller: GatewayCaller, code: string): Promise<Result<ExecuteOutput>> => {
-  const tools = await listLiveTools(caller.organizationId);
+  const tools = await listLiveTools(caller.organizationId, caller.viewerId);
   if (tools.error) return tools;
 
   const namespace: ToolNamespace = {};

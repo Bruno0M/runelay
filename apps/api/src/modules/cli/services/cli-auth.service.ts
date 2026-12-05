@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomInt } from "node:crypto";
+import { randomBytes, randomInt } from "node:crypto";
 import {
   type CliAuthPollView,
   type CliAuthRequestView,
@@ -26,11 +26,9 @@ import {
   insertCliAuthRequest,
   markCliAuthApproved,
 } from "@/modules/cli/repositories/cli-auth.repository";
-import { seal, unseal } from "@/shared/crypto";
+import { hashToken, seal, unseal } from "@/shared/crypto";
 
 export { findCliStatus as describeCliStatus } from "@/modules/cli/repositories/cli-auth.repository";
-
-const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
 export const generateCliAuthCode = () => {
   const characters = Array.from(

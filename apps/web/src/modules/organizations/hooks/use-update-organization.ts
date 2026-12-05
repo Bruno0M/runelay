@@ -6,7 +6,7 @@ import { meQuery } from "@/modules/auth/api/session.api";
 import { updateOrganization } from "@/modules/organizations/api/organizations.api";
 
 const patchOrganization = (me: MeView, organizationId: string, patch: UpdateOrganizationInput): MeView => {
-  const apply = (organization: OrganizationView) =>
+  const apply = <T extends OrganizationView>(organization: T): T =>
     organization.id === organizationId ? { ...organization, ...patch } : organization;
   return { ...me, organization: apply(me.organization), organizations: me.organizations.map(apply) };
 };

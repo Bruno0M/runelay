@@ -20,6 +20,11 @@ export const LICENSE_SIGNATURE_BYTES = 64;
 
 export const LICENSE_TOOL_CALL_METHOD = "tools/call";
 
+export const TEAMS_LICENSE_MESSAGE = "Times e contexto privado precisam de uma licença ativa do runelay.";
+
+export const PRIVATE_OWNER_REQUIRED_MESSAGE =
+  "Só um membro do time pode deixar algo privado. Use o painel ou uma chave criada por um membro.";
+
 export const LICENSE_ACTIVATE_FORBIDDEN_MESSAGE = "Só o administrador da instância pode ativar a licença do runelay.";
 
 export const LICENSE_REQUIRED_MESSAGE =

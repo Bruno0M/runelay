@@ -10,6 +10,10 @@ export const gatewayRoutes = new Hono<AppEnv>().all("/", requireOrganization, re
     sessionIdGenerator: undefined,
     enableJsonResponse: true,
   });
-  await createGatewayServer({ organizationId: c.var.organizationId, apiKeyId: c.var.apiKeyId }).connect(transport);
+  await createGatewayServer({
+    organizationId: c.var.organizationId,
+    apiKeyId: c.var.apiKeyId,
+    viewerId: c.var.viewerId,
+  }).connect(transport);
   return transport.handleRequest(c.req.raw);
 });

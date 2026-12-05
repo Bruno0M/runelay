@@ -1,4 +1,7 @@
 import {
+  type BulkSourceContextInput,
+  type BulkSourceVisibilityInput,
+  type BulkUpdateView,
   type CreateSourceInput,
   fail,
   type ImportedOAuthInput,
@@ -13,20 +16,27 @@ import {
 } from "@runelay/shared";
 import { parseClientConfig } from "@runelay/shared/importers";
 import { connectSource, disconnectSource } from "@/modules/connectors/services/connection.service";
+import { PRIVATE_OWNER_REQUIRED_MESSAGE } from "@/modules/license/constants/license.constants";
+import { requireTeamsLicense } from "@/modules/license/services/license.service";
 import {
   deleteSource,
   findSource,
   findSourceView,
   insertSource,
+  isSourceHidden,
   renameSource,
   updateEnabled,
   updateOAuth,
+  updateSourceOwner,
+  updateSourcesOwner,
   upsertSource,
   upsertSources,
 } from "@/modules/sources/repositories/source.repository";
+import { linkSourceContext } from "@/modules/sources/repositories/source-context.repository";
 import { checkSourcePolicy } from "@/modules/sources/services/source-policy.service";
 import type { OAuthState, SourceKey } from "@/modules/sources/types/source.types";
 import type { SourceActor } from "@/modules/sources/types/source-policy.types";
+import { allowPrivatize, allowVisibility, canPrivatizeShared, ownerFor } from "@/shared/utils/visibility";
 
 export { findSourceView, listSourceViews, summarizeSources } from "@/modules/sources/repositories/source.repository";
 
@@ -40,6 +50,14 @@ const GOOGLE_SECRET_REQUIRED = "O Google exige o client secret do seu cliente OA
 const clearedLogin = (kind: string): Partial<OAuthState> =>
   kind === "google" ? { ...CLEARED_LOGIN, google: undefined } : CLEARED_LOGIN;
 
+const nameTaken = (name: string) => fail("ALREADY_EXISTS", `Já existe uma conexão chamada "${name}".`);
+
+export const ensureSourceVisible = (key: SourceKey, viewerId: string | null): Result<null> => {
+  const hidden = isSourceHidden(key, viewerId);
+  if (hidden.error) return hidden;
+  return hidden.data ? fail("SOURCE_NOT_FOUND", `Conexão "${key.name}" não encontrada.`) : ok(null);
+};
+
 export const createSource = async (
   organizationId: string,
   input: CreateSourceInput,
@@ -51,8 +69,19 @@ export const createSource = async (
   if (input.config.kind === "google" && input.oauthClient && !input.oauthClient.clientSecret) {
     return fail("INVALID_INPUT", GOOGLE_SECRET_REQUIRED);
   }
+  const viewerId = actor.viewerId ?? null;
+  const visibility = await allowVisibility(input.visibility, viewerId);
+  if (visibility.error) return visibility;
+  const hidden = isSourceHidden({ organizationId, name: input.name }, viewerId);
+  if (hidden.error) return hidden;
+  if (hidden.data) return nameTaken(input.name);
   const saved = createOnly ? insertSource(organizationId, input) : upsertSource(organizationId, input);
   if (saved.error) return saved;
+  const owner = ownerFor(input.visibility, viewerId);
+  if (owner !== undefined) {
+    const owned = updateSourceOwner({ organizationId, name: input.name }, owner);
+    if (owned.error) return owned;
+  }
   if (oauth) updateOAuth({ organizationId, name: input.name }, oauth);
   if (input.oauthClient && OWN_CLIENT_KINDS.has(input.config.kind)) {
     updateOAuth(
@@ -61,7 +90,7 @@ export const createSource = async (
     );
   }
   await connectSource({ organizationId, name: input.name });
-  return findSourceView({ organizationId, name: input.name });
+  return findSourceView({ organizationId, name: input.name }, viewerId);
 };
 
 export const addSourceAccount = async (
@@ -69,7 +98,7 @@ export const addSourceAccount = async (
   name: string,
   actor: SourceActor,
 ): Promise<Result<SourceView>> => {
-  const view = findSourceView(key);
+  const view = findSourceView(key, actor.viewerId ?? null);
   if (view.error) return view;
   const { config, auth, oauthClientId, status } = view.data;
   if (config.kind === "google") return createSource(key.organizationId, { name, config }, actor, { createOnly: true });
@@ -102,12 +131,21 @@ export const updateSource = async (
   input: UpdateSourceInput,
   actor: SourceActor,
 ): Promise<Result<SourceView>> => {
+  const viewerId = actor.viewerId ?? null;
+  const visible = ensureSourceVisible(key, viewerId);
+  if (visible.error) return visible;
   const current = findSource(key);
   if (current.error) return current;
   if (input.config) {
     const allowed = await checkSourcePolicy(input.config, actor);
     if (allowed.error) return allowed;
   }
+  const visibility = await allowVisibility(input.visibility, viewerId);
+  if (visibility.error) return visibility;
+  const privatized = allowPrivatize(key.organizationId, viewerId, "connections.share", input.visibility, () =>
+    findSourceView(key, viewerId),
+  );
+  if (privatized.error) return privatized;
   const kind = (input.config ?? current.data.config).kind;
   const ownClient = input.oauthClient !== undefined && OWN_CLIENT_KINDS.has(kind);
   const customClient = ownClient
@@ -131,29 +169,39 @@ export const updateSource = async (
     const toggled = updateEnabled(target, input.enabled);
     if (toggled.error) return toggled;
   }
+  const owner = ownerFor(input.visibility, viewerId);
+  if (owner !== undefined) {
+    const owned = updateSourceOwner(target, owner);
+    if (owned.error) return owned;
+  }
   const renameOnly = input.config === undefined && input.enabled === undefined && input.oauthClient === undefined;
+  const visibilityOnly = renameOnly && target.name === key.name && input.visibility !== undefined;
   if (input.enabled === false) await disconnectSource(target);
-  else if (!renameOnly || current.data.enabled) await connectSource(target);
-  return findSourceView(target);
+  else if (!visibilityOnly && (!renameOnly || current.data.enabled)) await connectSource(target);
+  return findSourceView(target, viewerId);
 };
 
 const renameTo = async (key: SourceKey, name: string | undefined): Promise<Result<SourceKey>> => {
   if (name === undefined || name === key.name) return ok(key);
   const target = { organizationId: key.organizationId, name };
   const taken = findSource(target);
-  if (!taken.error) return fail("ALREADY_EXISTS", `Já existe uma conexão chamada "${name}".`);
+  if (!taken.error) return nameTaken(name);
   if (taken.error.code !== "SOURCE_NOT_FOUND") return taken;
   await disconnectSource(key);
   const renamed = renameSource(key, name);
   return renamed.error ? renamed : ok(target);
 };
 
-export const testSource = async (key: SourceKey): Promise<Result<SourceView>> => {
+export const testSource = async (key: SourceKey, viewerId: string | null = null): Promise<Result<SourceView>> => {
+  const visible = ensureSourceVisible(key, viewerId);
+  if (visible.error) return visible;
   await connectSource(key);
-  return findSourceView(key);
+  return findSourceView(key, viewerId);
 };
 
-export const removeSource = async (key: SourceKey): Promise<Result<null>> => {
+export const removeSource = async (key: SourceKey, viewerId: string | null = null): Promise<Result<null>> => {
+  const visible = ensureSourceVisible(key, viewerId);
+  if (visible.error) return visible;
   const current = findSource(key);
   if (current.error) return current;
   await disconnectSource(key);
@@ -194,11 +242,19 @@ export const importSources = async (
   const parsed: Result<ImportSourceInput[]> =
     "config" in input ? parseClientConfig(input.config, {}) : ok(input.sources);
   if (parsed.error) return parsed;
-  const checks = await Promise.all(parsed.data.map((source) => checkSourcePolicy(source.config, actor)));
+  const viewerId = actor.viewerId ?? null;
+  const checks = await Promise.all(
+    parsed.data.map(async (source) => {
+      const allowed = await checkSourcePolicy(source.config, actor);
+      if (allowed.error) return allowed;
+      const visible = ensureSourceVisible({ organizationId, name: source.name }, viewerId);
+      return visible.error?.code === "SOURCE_NOT_FOUND" ? nameTaken(source.name) : visible;
+    }),
+  );
   const permitted = parsed.data.filter((_, index) => !checks[index]?.error);
   const alreadyConnected = new Set(
     permitted
-      .filter((source) => findSourceView({ organizationId, name: source.name }).data?.status === "ok")
+      .filter((source) => findSourceView({ organizationId, name: source.name }, viewerId).data?.status === "ok")
       .map((source) => source.name),
   );
   const allowed = permitted.filter((source) => !alreadyConnected.has(source.name));
@@ -217,4 +273,31 @@ export const importSources = async (
     connected: [...alreadyConnected, ...allowed.filter((_, index) => results[index]).map((source) => source.name)],
     skipped,
   });
+};
+
+export const setSourcesVisibility = async (
+  organizationId: string,
+  { names, visibility }: BulkSourceVisibilityInput,
+  viewerId: string | null,
+): Promise<Result<BulkUpdateView>> => {
+  const licensed = await requireTeamsLicense();
+  if (licensed.error) return licensed;
+  if (visibility === "private" && !viewerId) return fail("FORBIDDEN", PRIVATE_OWNER_REQUIRED_MESSAGE);
+  const privileged =
+    visibility === "private" ? canPrivatizeShared(organizationId, viewerId, "connections.share") : ok(true);
+  if (privileged.error) return privileged;
+  const owner = ownerFor(visibility, viewerId) ?? null;
+  const updated = updateSourcesOwner(organizationId, names, owner, viewerId, !privileged.data);
+  return updated.error ? updated : ok({ updated: updated.data });
+};
+
+export const linkSourcesContext = async (
+  organizationId: string,
+  input: BulkSourceContextInput,
+  viewerId: string | null,
+): Promise<Result<BulkUpdateView>> => {
+  const licensed = await requireTeamsLicense();
+  if (licensed.error) return licensed;
+  const linked = linkSourceContext(organizationId, input, viewerId);
+  return linked.error ? linked : ok({ updated: linked.data });
 };

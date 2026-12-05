@@ -7,36 +7,49 @@ import { useT } from "@/lib/i18n";
 import { AddSkillDialog } from "@/modules/skills/components/add-skill-dialog";
 import { SkillList } from "@/modules/skills/components/skill-list";
 import { SkillsTotal } from "@/modules/skills/components/skills-total";
+import { VisibilityFilter } from "@/modules/teams/components/visibility-filter";
+import { VISIBILITY_VALUES } from "@/modules/teams/constants/teams.constants";
+import { useCan } from "@/modules/teams/hooks/use-can";
 
 export const Route = createFileRoute("/_app/skills/")({
-  validateSearch: z.object({ query: z.string().optional() }),
+  validateSearch: z.object({
+    query: z.string().optional(),
+    visibility: z.enum(VISIBILITY_VALUES).optional(),
+  }),
   component: SkillsPage,
 });
 
 function SkillsPage() {
   const t = useT();
-  const { query = "" } = Route.useSearch();
+  const { query = "", visibility } = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
+  const canWrite = useCan("skills.write");
 
   return (
     <section className="flex flex-col gap-5">
       <PageHeader
         title={t("skills.page.title")}
-        description={<SkillsTotal query={query} />}
+        description={<SkillsTotal query={query} visibility={visibility} />}
         actions={
           <>
             <HideNamesToggle />
-            <AddSkillDialog />
+            {canWrite && <AddSkillDialog />}
           </>
         }
       />
-      <SearchField
-        value={query}
-        placeholder={t("skills.page.search")}
-        onSearch={(value) => navigate({ search: { query: value || undefined }, replace: true })}
-        className="sm:max-w-sm"
-      />
-      <SkillList query={query} />
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <SearchField
+          value={query}
+          placeholder={t("skills.page.search")}
+          onSearch={(value) => navigate({ search: (prev) => ({ ...prev, query: value || undefined }), replace: true })}
+          className="sm:max-w-sm"
+        />
+        <VisibilityFilter
+          value={visibility}
+          onChange={(next) => navigate({ search: (prev) => ({ ...prev, visibility: next }), replace: true })}
+        />
+      </div>
+      <SkillList query={query} visibility={visibility} />
     </section>
   );
 }

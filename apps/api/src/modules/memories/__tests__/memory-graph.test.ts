@@ -38,16 +38,17 @@ describe("memory graph route", () => {
     expect(response.status).toBe(200);
     const { data } = await body<MemoryGraphView>(response);
     expect(data.nodes).toEqual([
-      { slug: "hub", name: "Hub", type: "project", pinned: false, degree: 3 },
-      { slug: "leaf-a", name: "Leaf A", type: "reference", pinned: true, degree: 2 },
-      { slug: "leaf-b", name: "Leaf B", type: "user", pinned: false, degree: 1 },
-      { slug: "lonely", name: "Lonely", type: "feedback", pinned: false, degree: 0 },
+      { slug: "hub", name: "Hub", type: "project", pinned: false, folderId: null, degree: 3 },
+      { slug: "leaf-a", name: "Leaf A", type: "reference", pinned: true, folderId: null, degree: 2 },
+      { slug: "leaf-b", name: "Leaf B", type: "user", pinned: false, folderId: null, degree: 1 },
+      { slug: "lonely", name: "Lonely", type: "feedback", pinned: false, folderId: null, degree: 0 },
     ]);
     expect(data.edges).toEqual([
       { source: "hub", target: "leaf-a" },
       { source: "hub", target: "leaf-b" },
       { source: "leaf-a", target: "hub" },
     ]);
+    expect(data.folders).toEqual([]);
   });
 
   test("isolates the graph between organizations", async () => {

@@ -1,5 +1,7 @@
 import type { z } from "zod";
+import type { Visibility } from "../visibility/visibility.types";
 import type {
+  bulkMemoryFolderSchema,
   createMemorySchema,
   importedMemorySchema,
   importMemoriesSchema,
@@ -9,6 +11,7 @@ import type {
   memoryWriteSchema,
   updateMemorySchema,
 } from "./memory.schema";
+import type { MemoryFolderView } from "./memory-folder.types";
 
 export type MemoryType = z.infer<typeof memoryTypeSchema>;
 export type CreateMemoryInput = z.infer<typeof createMemorySchema>;
@@ -18,6 +21,7 @@ export type ImportMemoriesInput = z.infer<typeof importMemoriesSchema>;
 export type ImportedMemoryInput = z.infer<typeof importedMemorySchema>;
 export type MemoryWriteInput = z.infer<typeof memoryWriteSchema>;
 export type MemoryImportItemInput = z.infer<typeof memoryImportItemSchema>;
+export type BulkMemoryFolderInput = z.infer<typeof bulkMemoryFolderSchema>;
 
 export interface ImportResultView {
   imported: number;
@@ -34,6 +38,8 @@ export interface MemoryListItemView {
   pinned: boolean;
   linkCount: number;
   backlinkCount: number;
+  visibility: Visibility;
+  folderId: string | null;
   updatedAt: string;
 }
 
@@ -72,6 +78,7 @@ export interface MemoryGraphNodeView {
   name: string;
   type: MemoryType;
   pinned: boolean;
+  folderId: string | null;
   degree: number;
 }
 
@@ -83,4 +90,5 @@ export interface MemoryGraphEdgeView {
 export interface MemoryGraphView {
   nodes: MemoryGraphNodeView[];
   edges: MemoryGraphEdgeView[];
+  folders: MemoryFolderView[];
 }
