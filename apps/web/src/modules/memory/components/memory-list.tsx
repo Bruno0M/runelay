@@ -22,12 +22,16 @@ const PLACEHOLDERS = [0, 1, 2, 3, 4, 5];
 
 interface MemoryListProps {
   filter: MemoryListFilter;
+  selecting?: boolean;
+  onSelectingChange?: (selecting: boolean) => void;
 }
 
-export function MemoryList({ filter }: MemoryListProps) {
+export function MemoryList({ filter, selecting: selectingProp, onSelectingChange }: MemoryListProps) {
   const t = useT();
   const { data: folders = [] } = useQuery(memoryFoldersQuery);
-  const [selecting, setSelecting] = useState(false);
+  const [ownSelecting, setOwnSelecting] = useState(false);
+  const selecting = selectingProp ?? ownSelecting;
+  const setSelecting = onSelectingChange ?? setOwnSelecting;
   const [selected, setSelected] = useState<string[]>([]);
   const { data, isPending, isPlaceholderData, hasNextPage, isFetchingNextPage, fetchNextPage } = useInfiniteQuery({
     ...memoriesQuery(filter),
@@ -68,7 +72,7 @@ export function MemoryList({ filter }: MemoryListProps) {
 
   return (
     <FadeIn className={cn("-mx-3 flex flex-col transition-opacity duration-200", isPlaceholderData && "opacity-60")}>
-      <div className="flex min-h-9 items-center gap-3 px-3">
+      {(selecting || !onSelectingChange) && <div className="flex min-h-9 items-center gap-3 px-3">
         {selecting ? (
           <>
             <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -91,7 +95,7 @@ export function MemoryList({ filter }: MemoryListProps) {
             {t("teams.bulk.select")}
           </Button>
         )}
-      </div>
+      </div>}
       <ul className="flex flex-col">
         <AnimatePresence initial={false}>
           {memories.map((memory) => (
