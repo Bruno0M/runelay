@@ -17,6 +17,7 @@ import { pipeline } from "node:stream/promises";
 import {
   app,
   BrowserWindow,
+  clipboard,
   dialog,
   ipcMain,
   Menu,
@@ -24,6 +25,8 @@ import {
   nativeImage,
   nativeTheme,
   safeStorage,
+  screen,
+  session,
   shell,
   Tray,
 } from "electron";
@@ -56,6 +59,38 @@ const UPDATE_FIRST_CHECK_MS = 15_000;
 const UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const TRAY_ICON_SIZE = { win32: 16, linux: 22 };
 const TRAY_PLACE = process.platform === "darwin" ? "na barra de menus" : "na bandeja do sistema";
+const PANEL_WIDTH = 360;
+const PANEL_MIN_HEIGHT = 160;
+const PANEL_MAX_HEIGHT = 1200;
+const PANEL_GAP = process.platform === "darwin" ? 4 : 8;
+const PANEL_REOPEN_MS = 250;
+const PANEL_FETCH_MS = 4_000;
+const PANEL_SHADOW_MS = 200;
+const PANEL_PAGES = Object.freeze({
+  home: "/",
+  settings: "/settings",
+  connectors: "/connectors",
+  reconnect: "/connectors/reconnect",
+  activity: "/activity",
+});
+const PANEL_RECENT_CALLS = 3;
+const PANEL_CATALOG_ICONS = 3;
+const PANEL_SEARCH_LIMIT = 5;
+const PANEL_LOCALE_MS = 500;
+const PANEL_LOCALES = ["pt-BR", "en"];
+const PANEL_ITEMS = Object.freeze({
+  memory: { path: "/memory/", pattern: /^[a-z0-9]+(?:-[a-z0-9]+)*$/ },
+  skill: { path: "/skills/", pattern: /^[a-z0-9]+(?:[-:][a-z0-9]+)*$/ },
+});
+const MAX_SLUG_LENGTH = 120;
+const MAX_QUERY_LENGTH = 300;
+const MAX_NOTE_LENGTH = 100_000;
+const NOTE_SLUG_WORDS = 6;
+const NOTE_SLUG_LENGTH = 80;
+const NOTE_NAME_LENGTH = 60;
+const NOTE_ATTEMPTS = 4;
+const RESERVED_SOURCES = new Set(["skills", "memories", "runelay"]);
+const SIMPLE_ICONS_URL = "https://cdn.simpleicons.org";
 
 const ERRORS = {
   invalidUrl: "Endereço inválido. Use algo como https://runelay.exemplo.com.",
@@ -91,6 +126,11 @@ let localPort = PREFERRED_PORT;
 let localOrigin = originFor(PREFERRED_PORT);
 let launched = false;
 let pendingLicense = null;
+let panel = null;
+let panelHeight = 420;
+let panelPlacement = "below";
+let panelHiddenAt = 0;
+let panelSearch = null;
 
 const SERVER = process.platform === "win32" ? "runelay-server.exe" : "runelay-server";
 
@@ -1008,6 +1048,8 @@ const createWindow = async (url) => {
   window.on("closed", () => {
     window = null;
     applyDock();
+    const others = BrowserWindow.getAllWindows().filter((entry) => entry !== panel && !entry.isDestroyed() && entry.isVisible());
+    if (panel && others.length === 0) notifyBackground();
   });
   if (activeServer().kind !== "remote") return window.loadURL(url);
   window.webContents.on("did-fail-load", promptRemoteFailure);
@@ -1152,16 +1194,368 @@ const trayMenu = () =>
   ]);
 
 const refreshTrayMenu = () => {
-  if (tray) return tray.setContextMenu(trayMenu());
+  if (tray) {
+    if (process.platform !== "darwin") tray.setContextMenu(trayMenu());
+    return;
+  }
   if (process.platform === "darwin" && config) Menu.setApplicationMenu(buildMenu());
 };
+
+const mcpEndpoint = () => `${activeOrigin}/v1/mcp`;
+
+const panelBounds = () => {
+  const anchor = tray.getBounds();
+  const center = { x: Math.round(anchor.x + anchor.width / 2), y: Math.round(anchor.y + anchor.height / 2) };
+  const { bounds, workArea } = screen.getDisplayNearestPoint(center);
+  const below = center.y < bounds.y + bounds.height / 2;
+  const minX = workArea.x + PANEL_GAP;
+  const maxX = workArea.x + workArea.width - PANEL_WIDTH - PANEL_GAP;
+  const x = Math.min(Math.max(center.x - Math.round(PANEL_WIDTH / 2), minX), maxX);
+  const height = Math.min(panelHeight, workArea.height - PANEL_GAP * 2);
+  const y = below
+    ? Math.max(anchor.y + anchor.height + PANEL_GAP, workArea.y)
+    : Math.min(anchor.y - height - PANEL_GAP, workArea.y + workArea.height - height - PANEL_GAP);
+  panelPlacement = below ? "below" : "above";
+  return { x, y, width: PANEL_WIDTH, height };
+};
+
+const placePanel = () => {
+  if (!panel || panel.isDestroyed() || !tray) return;
+  const bounds = panelBounds();
+  panel.setBounds(bounds);
+  if (panel.getBounds().height !== bounds.height) {
+    panel.setResizable(true);
+    panel.setBounds(bounds);
+    panel.setResizable(false);
+  }
+  if (process.platform === "darwin") panel.invalidateShadow();
+};
+
+const hidePanel = () => {
+  if (!panel || panel.isDestroyed() || !panel.isVisible()) return;
+  panelHiddenAt = Date.now();
+  panel.hide();
+};
+
+const createPanel = () => {
+  panel = new BrowserWindow({
+    width: PANEL_WIDTH,
+    height: panelHeight,
+    show: false,
+    frame: false,
+    transparent: true,
+    backgroundColor: "#00000000",
+    hasShadow: process.platform === "darwin",
+    resizable: false,
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    title: "runelay",
+    webPreferences: { ...securePreferences(appFile("tray", "preload.cjs")), backgroundThrottling: false },
+  });
+  if (process.platform === "darwin") panel.setVisibleOnAllWorkspaces(true, { skipTransformProcessType: true });
+  panel.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  panel.webContents.on("will-navigate", (event) => event.preventDefault());
+  panel.on("blur", hidePanel);
+  panel.on("hide", () => panel?.webContents.send("tray:hidden"));
+  panel.on("closed", () => {
+    panel = null;
+  });
+  panel.loadFile(appFile("tray", "index.html"));
+  return panel;
+};
+
+const revealPanel = () => {
+  if (!panel || panel.isDestroyed()) return;
+  placePanel();
+  panel.webContents.send("tray:shown", {
+    placement: panelPlacement,
+    server: { name: activeServer().name, endpoint: mcpEndpoint() },
+    locale: knownLocale(),
+  });
+  panel.show();
+  panel.focus();
+  if (process.platform === "darwin") setTimeout(() => panel?.invalidateShadow(), PANEL_SHADOW_MS);
+};
+
+const showPanel = () => {
+  const anchor = tray.getBounds();
+  if (!anchor.width && !anchor.height) return showWindow();
+  if (panel && !panel.isDestroyed()) return revealPanel();
+  createPanel().once("ready-to-show", revealPanel);
+};
+
+const togglePanel = () => {
+  if (panel && !panel.isDestroyed() && panel.isVisible()) return hidePanel();
+  if (Date.now() - panelHiddenAt < PANEL_REOPEN_MS) return;
+  showPanel();
+};
+
+const panelRequest = async (path, { method = "GET", body, signal } = {}) => {
+  try {
+    const response = await session.defaultSession.fetch(`${activeOrigin}${path}`, {
+      method,
+      credentials: "include",
+      headers: body === undefined ? undefined : { "content-type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(PANEL_FETCH_MS)]) : AbortSignal.timeout(PANEL_FETCH_MS),
+    });
+    const payload = await response.json().catch(() => null);
+    return { status: response.status, data: payload?.data ?? null };
+  } catch {
+    return { status: 0, data: null };
+  }
+};
+
+const systemLocale = () =>
+  (app.getPreferredSystemLanguages()[0] ?? app.getLocale()).toLowerCase().startsWith("pt") ? "pt-BR" : "en";
+
+const knownLocale = () => readPrefs().panelLocale ?? systemLocale();
+
+const storedLocale = async () => {
+  if (!window || window.isDestroyed() || !isInternal(window.webContents.getURL())) return null;
+  try {
+    const value = await Promise.race([
+      window.webContents.executeJavaScript('localStorage.getItem("runelay-locale")'),
+      wait(PANEL_LOCALE_MS).then(() => null),
+    ]);
+    return PANEL_LOCALES.includes(value) ? value : null;
+  } catch {
+    return null;
+  }
+};
+
+const panelLocale = async () => {
+  const stored = await storedLocale();
+  if (stored && stored !== readPrefs().panelLocale) writePrefs({ panelLocale: stored });
+  return stored ?? knownLocale();
+};
+
+const plainText = (value) =>
+  String(value ?? "")
+    .replace(/\*\*/g, "")
+    .replace(/[`#>]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+const cancelPanelSearch = () => {
+  panelSearch?.abort();
+  panelSearch = null;
+};
+
+const searchPanel = async (query) => {
+  cancelPanelSearch();
+  const controller = new AbortController();
+  panelSearch = controller;
+  const { status, data } = await panelRequest(
+    `/v1/context/search?${new URLSearchParams({ query, limit: String(PANEL_SEARCH_LIMIT) })}`,
+    { signal: controller.signal },
+  );
+  if (panelSearch === controller) panelSearch = null;
+  if (controller.signal.aborted) return { error: "aborted", results: [] };
+  if (!Array.isArray(data)) return { error: status === 401 ? "unauthorized" : "failed", results: [] };
+  return {
+    error: null,
+    results: data
+      .filter(({ kind, slug }) => Object.hasOwn(PANEL_ITEMS, kind) && typeof slug === "string")
+      .map(({ kind, slug, name, description, snippet }) => {
+        const title = plainText(name) || slug;
+        const same = (value) => [title, slug].some((other) => other.trim().toLowerCase() === value.trim().toLowerCase());
+        const text = [plainText(snippet), plainText(description)].find((value) => value && !same(value)) ?? "";
+        return { kind, slug, name: title, text };
+      }),
+  };
+};
+
+const noteSlug = (text) =>
+  text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, NOTE_SLUG_WORDS)
+    .join("-")
+    .slice(0, NOTE_SLUG_LENGTH)
+    .replace(/-+$/, "") || "nota";
+
+const noteName = (text) => {
+  const line = text.trim().split("\n")[0].trim();
+  return line.length > NOTE_NAME_LENGTH ? `${line.slice(0, NOTE_NAME_LENGTH).trimEnd()}…` : line;
+};
+
+const captureNote = async (text) => {
+  const base = noteSlug(text);
+  const slugs = [base, ...Array.from({ length: NOTE_ATTEMPTS - 1 }, () => `${base}-${100 + Math.floor(Math.random() * 900)}`)];
+  for (const slug of slugs) {
+    const { status } = await panelRequest("/v1/memories", {
+      method: "POST",
+      body: { slug, name: noteName(text), description: "", type: "project", body: text },
+    });
+    if (status === 409) continue;
+    if (status === 200 || status === 201) return { error: null, slug };
+    return { error: status === 401 ? "unauthorized" : status === 0 ? "offline" : "failed", slug: null };
+  }
+  return { error: "failed", slug: null };
+};
+
+const countOf = (value) => (Number.isFinite(value) ? value : null);
+
+const iconOf = (icon) => {
+  if (typeof icon !== "string" || !icon) return null;
+  if (icon.endsWith(".png")) return { url: new URL(icon, activeOrigin).href, tint: false, bleed: true };
+  if (icon.startsWith("/")) return { url: new URL(icon, activeOrigin).href, tint: true, bleed: false };
+  return { url: `${SIMPLE_ICONS_URL}/${encodeURIComponent(icon)}/e4e4e7`, tint: false, bleed: false };
+};
+
+const panelSnapshot = async () => {
+  const { name } = activeServer();
+  const [health, memories, skills, sources, activity, calls, catalog] = await Promise.all([
+    panelRequest("/health"),
+    panelRequest("/v1/memories?limit=1"),
+    panelRequest("/v1/skills?limit=1"),
+    panelRequest("/v1/sources"),
+    panelRequest("/v1/activity/summary?days=7"),
+    panelRequest(`/v1/activity/calls?limit=${PANEL_RECENT_CALLS}`),
+    panelRequest("/v1/catalog"),
+  ]);
+  const accounts = Array.isArray(sources.data)
+    ? sources.data.map(({ name: source, icon, status }) => ({ name: source, icon: iconOf(icon), needsAuth: status === "needs_auth" }))
+    : null;
+  const iconFor = (source) => accounts?.find((account) => account.name === source)?.icon ?? null;
+  const week = Array.isArray(activity.data?.daily)
+    ? activity.data.daily.map(({ day, calls: count, errors }) => ({ day, calls: count, errors }))
+    : null;
+  const connectors = Array.isArray(catalog.data?.sections)
+    ? catalog.data.sections.flatMap(({ items }) => (Array.isArray(items) ? items : [])).filter(({ installed }) => !installed)
+    : null;
+  return {
+    server: { name, endpoint: mcpEndpoint(), online: health.status === 200 },
+    signedIn: ![memories, skills, sources, activity, calls, catalog].some(({ status }) => status === 401),
+    memories: countOf(memories.data?.total),
+    skills: countOf(skills.data?.total),
+    accounts,
+    week,
+    recent: Array.isArray(calls.data?.items)
+      ? calls.data.items.map(({ id, source, tool, ok, createdAt }) => ({
+          id,
+          source,
+          tool,
+          ok,
+          at: createdAt,
+          runelay: RESERVED_SOURCES.has(source),
+          icon: iconFor(source),
+        }))
+      : null,
+    catalog: connectors
+      ? {
+          available: connectors.length,
+          icons: connectors
+            .map(({ name: connector, icon }) => ({ name: connector, icon: iconOf(icon) }))
+            .filter(({ icon }) => icon)
+            .slice(0, PANEL_CATALOG_ICONS),
+        }
+      : null,
+    skillSync: { state: skillSyncState() },
+    locale: await panelLocale(),
+  };
+};
+
+const openPage = async (path) => {
+  const page = new URL(path, activeOrigin).href;
+  if (!window || window.isDestroyed()) {
+    pendingEntry ??= page;
+    return showWindow();
+  }
+  await showWindow();
+  const current = window.webContents.getURL();
+  if (current && new URL(current).pathname !== path) await window.loadURL(page).catch(() => null);
+};
+
+const panelGuard = (handler) => (event, ...args) => {
+  if (!isFromWindow(event, panel)) throw new Error("forbidden");
+  return handler(...args);
+};
+
+const registerPanelBridge = () => {
+  ipcMain.handle(
+    "tray:snapshot",
+    panelGuard(() => panelSnapshot()),
+  );
+  ipcMain.handle(
+    "tray:open",
+    panelGuard(async (target, slug) => {
+      const item = Object.hasOwn(PANEL_ITEMS, target) ? PANEL_ITEMS[target] : null;
+      const validItem = item && typeof slug === "string" && slug.length <= MAX_SLUG_LENGTH && item.pattern.test(slug);
+      if (!validItem && (slug !== undefined || !Object.hasOwn(PANEL_PAGES, target))) return { error: ERRORS.invalidRequest };
+      hidePanel();
+      if (validItem) await openPage(`${item.path}${slug}`);
+      else if (target === "home") await showWindow();
+      else await openPage(PANEL_PAGES[target]);
+      return { error: null };
+    }),
+  );
+  ipcMain.handle(
+    "tray:search",
+    panelGuard((query) => {
+      if (typeof query !== "string" || query.trim().length < 2 || query.length > MAX_QUERY_LENGTH) {
+        return { error: "invalid", results: [] };
+      }
+      return searchPanel(query.trim());
+    }),
+  );
+  ipcMain.handle(
+    "tray:cancel-search",
+    panelGuard(() => cancelPanelSearch()),
+  );
+  ipcMain.handle(
+    "tray:capture",
+    panelGuard((text) => {
+      if (typeof text !== "string" || !text.trim() || text.length > MAX_NOTE_LENGTH) return { error: "invalid", slug: null };
+      return captureNote(text.trim());
+    }),
+  );
+  ipcMain.handle(
+    "tray:copy-endpoint",
+    panelGuard(() => {
+      clipboard.writeText(mcpEndpoint());
+      return { error: null };
+    }),
+  );
+  ipcMain.handle(
+    "tray:quit",
+    panelGuard(() => app.quit()),
+  );
+  ipcMain.handle(
+    "tray:hide",
+    panelGuard(() => hidePanel()),
+  );
+  ipcMain.handle(
+    "tray:resize",
+    panelGuard((height) => {
+      if (!Number.isFinite(height)) return;
+      const next = Math.min(Math.max(Math.ceil(height), PANEL_MIN_HEIGHT), PANEL_MAX_HEIGHT);
+      if (next === panelHeight && panel.getBounds().height === panelBounds().height) return;
+      panelHeight = next;
+      placePanel();
+    }),
+  );
+};
+
+const popTrayMenu = () => tray.popUpContextMenu(trayMenu());
 
 const createTray = () => {
   if (tray) return;
   tray = new Tray(trayIcon());
   tray.setToolTip("runelay");
-  tray.setContextMenu(trayMenu());
-  tray.on("click", () => showWindow());
+  if (process.platform === "darwin") tray.on("right-click", popTrayMenu);
+  else tray.setContextMenu(trayMenu());
+  tray.on("click", (event) => (process.platform === "darwin" && event.ctrlKey ? popTrayMenu() : togglePanel()));
   Menu.setApplicationMenu(buildMenu());
   applyDock();
 };
@@ -1401,6 +1795,7 @@ app.whenReady().then(async () => {
   if (!app.isPackaged && process.platform === "darwin") app.dock?.setIcon(devIcon());
   Menu.setApplicationMenu(buildMenu());
   registerBridge();
+  registerPanelBridge();
   const stored = readConfig();
   config = stored ?? (await chooseServer());
   Menu.setApplicationMenu(buildMenu());
