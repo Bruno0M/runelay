@@ -3,7 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { Button } from "@/components/ui/action/button";
-import { SegmentedControl } from "@/components/ui/display/segmented-control";
+import { Select } from "@/components/ui/form/select";
 import { Field } from "@/components/ui/form/field";
 import { Input } from "@/components/ui/form/input";
 import { Textarea } from "@/components/ui/form/textarea";
@@ -104,7 +104,7 @@ export function CreateMemoryDialog({ open, onOpenChange, folders, defaultFolderI
         </Field>
         <div className="flex flex-col gap-1.5">
           <span className="text-[13px] font-medium">{t("memory.fields.type")}</span>
-          <SegmentedControl
+          <Select
             label={t("memory.fields.type")}
             options={typeOptions}
             value={draft.type}

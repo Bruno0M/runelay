@@ -15,11 +15,8 @@ export function MemoryFolderRow({ memory }: MemoryFolderRowProps) {
   const move = useMoveMemories();
 
   return (
-    <div className="flex min-h-11 flex-wrap items-center gap-3 rounded-lg bg-muted/50 px-3 py-1.5 sm:min-h-10">
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="text-[13px] font-medium">{t("memory.folders.field")}</span>
-        <span className="text-[12px] text-muted-foreground">{t("memory.folders.rowDescription")}</span>
-      </span>
+    <div className="flex items-center gap-2.5" title={t("memory.folders.rowDescription")}>
+      <span className="text-[13px] font-medium text-muted-foreground">{t("memory.folders.field")}</span>
       <MemoryFolderPicker
         folders={folders}
         value={memory.folderId}
