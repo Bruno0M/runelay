@@ -73,11 +73,14 @@ export const createGatewayServer = (caller: GatewayCaller) => {
     return response;
   };
 
-  server.registerTool("list_connections", { description: TOOL_DESCRIPTIONS.listConnections, inputSchema: {}, annotations: READ_ONLY }, () =>
-    track(RESERVED_SOURCES.runelay, "list_connections", () => {
-      const views = listSourceViews(organizationId);
-      return toToolResponse(views.error ? views : ok(views.data.map(redactView)));
-    }),
+  server.registerTool(
+    "list_connections",
+    { description: TOOL_DESCRIPTIONS.listConnections, inputSchema: {}, annotations: READ_ONLY },
+    () =>
+      track(RESERVED_SOURCES.runelay, "list_connections", () => {
+        const views = listSourceViews(organizationId);
+        return toToolResponse(views.error ? views : ok(views.data.map(redactView)));
+      }),
   );
 
   server.registerTool(
