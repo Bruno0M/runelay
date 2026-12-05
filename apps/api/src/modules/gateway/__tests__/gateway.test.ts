@@ -331,6 +331,21 @@ describe("context tools", () => {
     expect(found.text).toContain("gateway-fact");
   });
 
+  test("reads several memories at once and reports the missing ones", async () => {
+    const batch = await callGateway("read_memory", { slugs: ["gateway-fact", "gateway-fact", "ghost-memory"] });
+    expect(batch.isError).toBe(false);
+    const [found, missing] = batch.json() as { slug: string; body?: string; error?: { code: string } }[];
+    expect(found?.body).toContain("zebra");
+    expect(missing).toMatchObject({ slug: "ghost-memory", error: { code: "MEMORY_NOT_FOUND" } });
+    const mixed = await callGateway("read_memory", { slug: "gateway-fact", slugs: ["ghost-memory"] });
+    expect(mixed.json()).toHaveLength(2);
+  });
+
+  test("read_memory requires a slug", async () => {
+    const result = await callGateway("read_memory", {});
+    expect(result.text).toContain("INVALID_INPUT");
+  });
+
   test("hints at similar memories when creating a new slug", async () => {
     const written = await callGateway("write_memory", {
       slug: "gateway-fact-two",

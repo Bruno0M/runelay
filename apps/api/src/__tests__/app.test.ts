@@ -32,3 +32,13 @@ test("session cookie and api key both authenticate", async () => {
   const memories = await call("/v1/memories", { bearer: key.key });
   expect(memories.status).toBe(200);
 });
+
+test("hashed assets are cached immutably while html is not", async () => {
+  const asset = await call("/assets/app.js");
+  expect(asset.status).toBe(200);
+  expect(asset.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+  const missing = await call("/assets/missing.js");
+  expect(missing.headers.get("cache-control")).toBeNull();
+  const page = await call("/some/page");
+  expect(page.headers.get("cache-control")).toBeNull();
+});
