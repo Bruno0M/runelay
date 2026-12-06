@@ -165,6 +165,12 @@ export const teamsMessages = {
     apiKeys: {
       manage: { label: "Gerenciar chaves de API", description: "Ver e revogar chaves de outras pessoas." },
     },
+    secrets: {
+      manage: {
+        label: "Gerenciar segredos",
+        description: "Criar, trocar e apagar segredos e escolher quais chaves de API leem cada um.",
+      },
+    },
   },
   invite: {
     title: "Entrar em {name}",

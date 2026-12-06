@@ -79,3 +79,9 @@ export const requireOrganization = createMiddleware<AppEnv>(async (c, next) => {
   c.set("role", findMembershipRole(session.user.id, organization.data).data ?? null);
   await next();
 });
+
+export const refuseApiKeys = (message?: string) =>
+  createMiddleware<AppEnv>(async (c, next) => {
+    if (c.var.authMethod !== "session") return respondError(c, "FORBIDDEN", message);
+    await next();
+  });

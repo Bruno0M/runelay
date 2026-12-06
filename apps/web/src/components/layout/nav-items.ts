@@ -9,6 +9,7 @@ import {
   InformationCircleIcon,
   Key01Icon,
   LicenseIcon,
+  Lock02Icon,
   MagicWand01Icon,
   PlugSocketIcon,
   ServerStack01Icon,
@@ -91,12 +92,13 @@ export const NAV_CATEGORIES: NavCategory[] = [
     label: "layout.nav.access",
     icon: Key01Icon,
     link: linkOptions({ to: "/api-keys" }),
-    paths: ["/api-keys", "/setup"],
+    paths: ["/api-keys", "/secrets", "/setup"],
     sections: [
       {
         label: "layout.nav.agents",
         items: [
           { label: "layout.nav.apiKeys", icon: Key01Icon, link: linkOptions({ to: "/api-keys" }) },
+          { label: "layout.nav.secrets", icon: Lock02Icon, link: linkOptions({ to: "/secrets" }) },
           { label: "layout.nav.setupAgents", icon: ComputerTerminal01Icon, link: linkOptions({ to: "/setup" }) },
         ],
       },

@@ -16,6 +16,7 @@ export const ERROR_CATALOG = {
   },
   MEMORY_NOT_FOUND: { status: 404, message: "Memória não encontrada." },
   MEMORY_FOLDER_NOT_FOUND: { status: 404, message: "Pasta não encontrada." },
+  SECRET_NOT_FOUND: { status: 404, message: "Segredo não encontrado." },
   SKILL_NOT_FOUND: { status: 404, message: "Habilidade não encontrada." },
   SKILL_FILE_NOT_FOUND: { status: 404, message: "Arquivo da habilidade não encontrado." },
   CATALOG_ITEM_NOT_FOUND: { status: 404, message: "Conector não está no catálogo." },

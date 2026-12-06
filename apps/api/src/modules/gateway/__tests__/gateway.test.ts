@@ -4,6 +4,7 @@ import { env } from "@/config/env";
 import { db } from "@/db/connection";
 import { PINNED_TRUNCATED } from "@/modules/context/constants/context.constants";
 import { GATEWAY_INSTRUCTIONS_MAX_CHARS } from "@/modules/gateway/constants/gateway.constants";
+import { runCode } from "@/modules/gateway/services/execute.service";
 import {
   connectGateway,
   OPENAPI_BULK_COUNT,
@@ -454,5 +455,74 @@ describe("instructions", () => {
     expect(instructions).not.toContain("ddd");
     expect(instructions.endsWith(PINNED_TRUNCATED)).toBe(true);
     await client.close();
+  });
+});
+
+describe("read_secret", () => {
+  const VALUE = "qa-password-123";
+
+  const createSecret = async (name: string, apiKeyIds: string[]) => {
+    const response = await call("/v1/secrets", {
+      method: "POST",
+      cookie: account.cookie,
+      json: { name, value: VALUE, apiKeyIds },
+    });
+    expect(response.status).toBe(201);
+  };
+
+  beforeAll(async () => {
+    await createSecret("qa-login", [apiKey.id]);
+    await createSecret("not-granted", []);
+  });
+
+  test("is refused inside execute", async () => {
+    const result = await execute(`return await runelay.read_secret({ name: "qa-login" });`);
+    expect(result).toMatchObject({ data: null, error: { code: "FORBIDDEN" } });
+    expect((result as { error: { message: string } }).error.message).toContain("execute_write");
+    expect(JSON.stringify(result)).not.toContain(VALUE);
+  });
+
+  test("is refused for a secret not granted to the calling key", async () => {
+    const result = await execute(`return await runelay.read_secret({ name: "not-granted" });`, "execute_write");
+    expect(result).toMatchObject({ data: null, error: { code: "FORBIDDEN" } });
+    expect(JSON.stringify(result)).not.toContain(VALUE);
+    const missing = await execute(`return await runelay.read_secret({ name: "does-not-exist" });`, "execute_write");
+    expect(missing).toMatchObject({ data: null, error: { code: "FORBIDDEN" } });
+  });
+
+  test("is refused without an api key", async () => {
+    const result = await runCode(
+      { organizationId: account.organizationId, apiKeyId: null, viewerId: account.userId },
+      `return await runelay.read_secret({ name: "qa-login" });`,
+      { allowWrites: true },
+    );
+    expect(result.data?.result).toMatchObject({ data: null, error: { code: "FORBIDDEN" } });
+    expect(JSON.stringify(result)).not.toContain(VALUE);
+  });
+
+  test("returns the value inside execute_write for a granted key and logs the read without the value", async () => {
+    const result = await execute(`return await runelay.read_secret({ name: "qa-login" });`, "execute_write");
+    expect(result).toEqual({ data: { name: "qa-login", value: VALUE }, error: null });
+    const rows = db
+      .query<{ source: string; tool: string; ok: number; apiKeyId: string }, [string]>(
+        `SELECT source, tool, ok, api_key_id AS apiKeyId FROM tool_calls
+         WHERE organization_id = ? AND tool LIKE 'read_secret:%' ORDER BY id`,
+      )
+      .all(account.organizationId);
+    expect(rows.at(-1)).toEqual({ source: "runelay", tool: "read_secret:qa-login", ok: 1, apiKeyId: apiKey.id });
+    expect(rows.some((row) => row.tool === "read_secret:not-granted" && row.ok === 0)).toBe(true);
+    expect(JSON.stringify(rows)).not.toContain(VALUE);
+    const activity = await call(`/v1/api-keys/${apiKey.id}/activity?limit=100`, { cookie: account.cookie });
+    const text = await activity.text();
+    expect(text).toContain("runelay.read_secret:qa-login");
+    expect(text).not.toContain(VALUE);
+  });
+
+  test("is listed in the runelay declarations", async () => {
+    const result = (await execute(
+      `return (await codemode.describe({ path: "runelay.read_secret" })).data.types;`,
+    )) as string;
+    expect(result).toContain("read_secret");
+    expect(result).toContain("execute_write");
   });
 });

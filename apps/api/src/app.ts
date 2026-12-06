@@ -15,6 +15,7 @@ import { oauthRoutes } from "@/modules/oauth/routes/oauth.routes";
 import { meRoutes, organizationsRoutes } from "@/modules/organizations/routes/organizations.routes";
 import { rolesRoutes } from "@/modules/organizations/routes/role.routes";
 import { invitationsRoutes, membersRoutes, teamInvitationsRoutes } from "@/modules/organizations/routes/team.routes";
+import { secretsRoutes } from "@/modules/secrets/routes/secrets.routes";
 import { skillsRoutes } from "@/modules/skills/routes/skills.routes";
 import { sourcesRoutes } from "@/modules/sources/routes/sources.routes";
 import { systemRoutes } from "@/modules/system/routes/system.routes";
@@ -43,6 +44,7 @@ const v1 = new Hono()
   .route("/memories", memoriesRoutes)
   .route("/memory-folders", memoryFoldersRoutes)
   .route("/skills", skillsRoutes)
+  .route("/secrets", secretsRoutes)
   .route("/context", contextRoutes)
   .route("/activity", activityRoutes)
   .route("/onboarding", onboardingRoutes)

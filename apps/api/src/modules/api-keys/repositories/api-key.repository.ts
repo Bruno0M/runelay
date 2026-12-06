@@ -56,6 +56,7 @@ export const deleteApiKeyRow = (organizationId: string, id: string): Result<null
     () =>
       db.transaction(() => {
         db.query("DELETE FROM api_key_owners WHERE organization_id = ? AND key_id = ?").run(organizationId, id);
+        db.query("DELETE FROM user_secret_grants WHERE organization_id = ? AND api_key_id = ?").run(organizationId, id);
         return db.query("DELETE FROM apikey WHERE referenceId = ? AND id = ?").run(organizationId, id);
       })(),
     "STORAGE_FAILED",

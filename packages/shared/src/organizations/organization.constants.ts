@@ -21,6 +21,7 @@ export const TEAM_PERMISSIONS = [
   "skills.write",
   "skills.delete",
   "apiKeys.manage",
+  "secrets.manage",
 ] as const;
 
 export type TeamPermission = (typeof TEAM_PERMISSIONS)[number];
@@ -35,6 +36,7 @@ export const SENSITIVE_PERMISSIONS: readonly TeamPermission[] = [
   "memories.pin",
   "skills.delete",
   "apiKeys.manage",
+  "secrets.manage",
 ];
 
 export const TEAM_PERMISSION_GROUPS = [
@@ -60,7 +62,7 @@ export const TEAM_PERMISSION_GROUPS = [
       "skills.delete",
     ],
   },
-  { id: "access", permissions: ["apiKeys.manage"] },
+  { id: "access", permissions: ["apiKeys.manage", "secrets.manage"] },
 ] as const satisfies readonly { id: string; permissions: readonly TeamPermission[] }[];
 
 export const BUILT_IN_ROLES = ["owner", "admin", "member"] as const;
