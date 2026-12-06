@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.1.8
+
+### Web
+
+- The bulk action bar for memories and sources sizes to its content and stays on one line, instead of stretching to the list width and pushing the last action onto a second row.
+
+### Desktop
+
+- Running the desktop app unpackaged on macOS no longer registers the bare Electron binary as a login item.
+
 ## v1.1.7
 
 ### MCP
