@@ -8,6 +8,7 @@ import type {
   Page,
 } from "@runelay/shared";
 import { db } from "@/db/connection";
+import { MEMORY_PIN_API_KEY_MESSAGE } from "@/modules/memories/constants/memory.constants";
 import {
   deleteMemoryRow,
   describeHealth,
@@ -226,6 +227,45 @@ describe("memories routes", () => {
     expect(view.data?.pinned).toBe(true);
     expect(view.data?.links).toEqual([]);
     expect(listVersions(owner.organizationId, "imported-one").data?.map((version) => version.name)).toEqual(["One"]);
+  });
+
+  test("only a dashboard session pins: api keys get 403 on create and update, import keeps the stored pin", async () => {
+    const byKey = (method: string, path: string, json: unknown) => call(path, { method, bearer: ownerKey, json });
+    const refused = await byKey("POST", "/v1/memories", {
+      slug: "key-pin",
+      name: "K",
+      type: "project",
+      body: "k",
+      pinned: true,
+    });
+    expect(refused.status).toBe(403);
+    expect((await body(refused)).error?.message).toBe(MEMORY_PIN_API_KEY_MESSAGE);
+    expect((await call("/v1/memories/key-pin", { cookie: owner.cookie })).status).toBe(404);
+    const plain = await byKey("POST", "/v1/memories", { slug: "key-pin", name: "K", type: "project", body: "k" });
+    expect(plain.status).toBe(201);
+    for (const pinned of [true, false]) {
+      const patched = await byKey("PATCH", "/v1/memories/key-pin", { pinned });
+      expect(patched.status).toBe(403);
+      expect((await body(patched)).error?.message).toBe(MEMORY_PIN_API_KEY_MESSAGE);
+    }
+    const edited = await byKey("PATCH", "/v1/memories/key-pin", { body: "edited" });
+    expect(edited.status).toBe(200);
+    expect((await body<MemoryView>(edited)).data).toMatchObject({ body: "edited", pinned: false });
+    const bySession = await call("/v1/memories/key-pin", {
+      method: "PATCH",
+      cookie: owner.cookie,
+      json: { pinned: true },
+    });
+    expect((await body<MemoryView>(bySession)).data.pinned).toBe(true);
+    const imported = await byKey("POST", "/v1/memories/import", {
+      memories: [{ slug: "key-pin", name: "K", type: "project", body: "pushed", pinned: false }],
+    });
+    expect(imported.status).toBe(200);
+    expect(findMemory(owner.organizationId, "key-pin").data).toMatchObject({ body: "pushed", pinned: true });
+    await byKey("POST", "/v1/memories/import", {
+      memories: [{ slug: "key-import", name: "I", type: "project", body: "i", pinned: true }],
+    });
+    expect(findMemory(owner.organizationId, "key-import").data?.pinned).toBe(false);
   });
 
   test("deletes a memory with its links, versions and search rows", async () => {

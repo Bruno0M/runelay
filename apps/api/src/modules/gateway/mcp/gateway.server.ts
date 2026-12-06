@@ -3,8 +3,11 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import {
   contextSearchSchema,
   fail,
+  memoryFolderToolSchema,
   memoryImportToolSchema,
+  memoryListToolSchema,
   memorySlugSchema,
+  memoryUpdateToolSchema,
   memoryWriteSchema,
   ok,
   skillFileSchema,
@@ -30,16 +33,18 @@ import {
 import { toToolResponse } from "@/modules/gateway/mcp/tool-response";
 import { executeDescription } from "@/modules/gateway/services/codemode.service";
 import { runCode } from "@/modules/gateway/services/execute.service";
-import { permitted, permittedWrite } from "@/modules/gateway/services/runelay-namespace";
+import { permitted, permittedWrite, runelayNamespace } from "@/modules/gateway/services/runelay-namespace";
 import { searchTools } from "@/modules/gateway/services/search.service";
 import { callTrackedTool } from "@/modules/gateway/services/tool-call.service";
 import type { GatewayCaller } from "@/modules/gateway/types/gateway.types";
-import { findMemory, importMemoryItems, writeMemory } from "@/modules/memories/services/memory.service";
+import { findMemory, writeMemory } from "@/modules/memories/services/memory.service";
 import { findSkill, findSkillFile, writeSkill, writeSkillFile } from "@/modules/skills/services/skill.service";
 import { listSourceViews } from "@/modules/sources/services/source.service";
 import { redactView } from "@/modules/sources/utils/redact-config";
 
 const READ_ONLY = { readOnlyHint: true, openWorldHint: false } as const;
+
+const DESTRUCTIVE = { readOnlyHint: false, destructiveHint: true, openWorldHint: false } as const;
 
 export const createGatewayServer = (caller: GatewayCaller) => {
   const { organizationId, viewerId } = caller;
@@ -183,18 +188,15 @@ export const createGatewayServer = (caller: GatewayCaller) => {
       ),
   );
 
+  const methods = runelayNamespace(caller, { allowWrites: true });
+
   server.registerTool(
     "import_memory",
     {
       description: TOOL_DESCRIPTIONS.importMemory,
       inputSchema: memoryImportToolSchema.shape,
     },
-    ({ items }) =>
-      track(RESERVED_SOURCES.memories, "import_memory", () =>
-        toToolResponse(
-          permitted(caller, "memories.write", () => ok(importMemoryItems(organizationId, items, viewerId))),
-        ),
-      ),
+    async (input) => toToolResponse(await methods.import_memory(input)),
   );
 
   server.registerTool(
@@ -237,6 +239,52 @@ export const createGatewayServer = (caller: GatewayCaller) => {
       track(RESERVED_SOURCES.skills, slug, () =>
         toToolResponse(permitted(caller, "skills.write", () => writeSkillFile(organizationId, slug, file, viewerId))),
       ),
+  );
+
+  server.registerTool(
+    "list_memories",
+    { description: TOOL_DESCRIPTIONS.listMemories, inputSchema: memoryListToolSchema.shape, annotations: READ_ONLY },
+    async (input) => toToolResponse(await methods.list_memories(input)),
+  );
+
+  server.registerTool(
+    "update_memory",
+    { description: TOOL_DESCRIPTIONS.updateMemory, inputSchema: memoryUpdateToolSchema.shape },
+    async (input) => toToolResponse(await methods.update_memory(input)),
+  );
+
+  server.registerTool(
+    "delete_memory",
+    { description: TOOL_DESCRIPTIONS.deleteMemory, inputSchema: { slug: memorySlugSchema }, annotations: DESTRUCTIVE },
+    async (input) => toToolResponse(await methods.delete_memory(input)),
+  );
+
+  server.registerTool(
+    "list_memory_versions",
+    {
+      description: TOOL_DESCRIPTIONS.listMemoryVersions,
+      inputSchema: { slug: memorySlugSchema },
+      annotations: READ_ONLY,
+    },
+    async (input) => toToolResponse(await methods.list_memory_versions(input)),
+  );
+
+  server.registerTool(
+    "list_folders",
+    { description: TOOL_DESCRIPTIONS.listFolders, inputSchema: {}, annotations: READ_ONLY },
+    async () => toToolResponse(await methods.list_folders()),
+  );
+
+  server.registerTool(
+    "create_folder",
+    { description: TOOL_DESCRIPTIONS.createFolder, inputSchema: memoryFolderToolSchema.shape },
+    async (input) => toToolResponse(await methods.create_folder(input)),
+  );
+
+  server.registerTool(
+    "delete_skill",
+    { description: TOOL_DESCRIPTIONS.deleteSkill, inputSchema: { slug: skillSlugSchema }, annotations: DESTRUCTIVE },
+    async (input) => toToolResponse(await methods.delete_skill(input)),
   );
 
   return server;

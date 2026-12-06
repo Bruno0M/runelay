@@ -29,6 +29,12 @@ export const createMemoryFolderSchema = z.object({
   position: folderPositionSchema.optional(),
 });
 
+export const MEMORY_FOLDER_DEFAULT_COLOR = "blue";
+
+export const memoryFolderToolSchema = createMemoryFolderSchema.extend({
+  color: memoryFolderColorSchema.default(MEMORY_FOLDER_DEFAULT_COLOR),
+});
+
 export const updateMemoryFolderSchema = z
   .object({
     name: memoryFolderNameSchema,

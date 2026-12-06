@@ -79,10 +79,29 @@ describe("search_context by folder", () => {
     expect(all.data?.some((hit) => hit.kind === "skill")).toBe(true);
   });
 
+  test("labels each hit with its folder, parent first for subfolders", () => {
+    const hits = searchContext(owner.organizationId, { query: "garnet", limit: 20 }).data ?? [];
+    const folderOf = (slug: string) => hits.find((hit) => hit.slug === slug);
+    expect(folderOf("ops-runbook")).toMatchObject({ folderId: ops.id, folder: "Ops", type: "project" });
+    expect(folderOf("friday-deploy")).toMatchObject({ folderId: deploys.id, folder: "Ops / Deploys" });
+    expect(folderOf("loose-garnet")).toMatchObject({ folderId: null, folder: null });
+    expect(folderOf("garnet-skill")).toMatchObject({ type: null, folderId: null, folder: null });
+  });
+
   test("lists the whole folder for a query without tokens", () => {
     const listed = searchContext(owner.organizationId, { query: "*", folder: deploys.id, limit: 10 });
     expect(listed.data).toEqual([
-      { kind: "memory", slug: "friday-deploy", name: "Friday deploy", description: "", snippet: "" },
+      {
+        kind: "memory",
+        slug: "friday-deploy",
+        name: "Friday deploy",
+        description: "",
+        snippet: "",
+        type: "project",
+        folderId: deploys.id,
+        folder: "Ops / Deploys",
+        updatedAt: expect.any(String),
+      },
     ]);
   });
 

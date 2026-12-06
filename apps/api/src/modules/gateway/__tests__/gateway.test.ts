@@ -118,6 +118,13 @@ describe("gateway route", () => {
       "read_skill_file",
       "write_skill",
       "write_skill_file",
+      "list_memories",
+      "update_memory",
+      "delete_memory",
+      "list_memory_versions",
+      "list_folders",
+      "create_folder",
+      "delete_skill",
     ]);
     expect(client.getInstructions()).toContain("runelay aggregates every account");
     expect(client.getInstructions()).toContain("just call its tool");

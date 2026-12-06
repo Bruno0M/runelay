@@ -14,6 +14,7 @@ import {
   type Result,
   type UpdateMemoryInput,
 } from "@runelay/shared";
+import type { AuthMethod } from "@/modules/auth/types/auth.types";
 import { searchContext } from "@/modules/context/services/context.service";
 import {
   FOLDER_AMBIGUOUS_MESSAGE,
@@ -126,9 +127,9 @@ export const deleteMemories = (
   return deleted.error ? deleted : ok({ deleted: deleted.data });
 };
 
-const folderIdOf = (
+export const folderIdOf = (
   organizationId: string,
-  { folder, folderId }: MemoryWriteInput,
+  { folder, folderId }: Pick<MemoryWriteInput, "folder" | "folderId">,
 ): Result<string | null | undefined> => {
   if (folder === undefined) return ok(folderId);
   if (folderId !== undefined) return fail("INVALID_INPUT", FOLDER_AMBIGUOUS_MESSAGE);
@@ -236,6 +237,7 @@ export const importMemories = (
   organizationId: string,
   { memories }: ImportMemoriesInput,
   viewerId: string | null = null,
+  authMethod: AuthMethod = "session",
 ) => {
   const size = importSizeQuota(memories.length);
   if (size.error) return size;
@@ -244,6 +246,6 @@ export const importMemories = (
     memories.map(({ slug }) => slug),
   );
   if (quota.error) return quota;
-  const canPin = can(organizationId, viewerId, "memories.pin");
+  const canPin = authMethod === "session" ? can(organizationId, viewerId, "memories.pin") : ok(false);
   return canPin.error ? canPin : upsertMemories(organizationId, memories, viewerId, canPin.data);
 };

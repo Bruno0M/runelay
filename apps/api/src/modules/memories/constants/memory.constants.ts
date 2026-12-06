@@ -29,3 +29,6 @@ export const SIMILAR_HINT =
 export const FOLDER_AMBIGUOUS_MESSAGE = "Envie folder (nome) ou folderId, não os dois.";
 
 export const MEMORY_PIN_FORBIDDEN_MESSAGE = "Seu cargo não permite fixar memórias.";
+
+export const MEMORY_PIN_API_KEY_MESSAGE =
+  "Chaves de API não fixam nem desafixam memórias: use o painel, para que um agente não plante instruções para os outros.";
