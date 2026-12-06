@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### API
+
+- Agent keys created before v1.1 can write again: on startup, keys with no owner are given to the organization owner, so `write_memory` and other writes no longer fail with "Seu cargo não tem permissão para isso." after upgrading.
+
 ## v1.1.3
 
 ### Desktop
