@@ -21,7 +21,8 @@ export function SecretForm({ secret, apiKeys, onDone }: SecretFormProps) {
   const [name, setName] = useState(secret?.name ?? "");
   const [value, setValue] = useState("");
   const [apiKeyIds, setApiKeyIds] = useState<string[]>(secret?.apiKeyIds ?? []);
-  const changes = { apiKeyIds, ...(value ? { value } : {}) };
+  const renamed = secret && name.trim() !== secret.name ? { name: name.trim() } : {};
+  const changes = { apiKeyIds, ...renamed, ...(value ? { value } : {}) };
   const valid = secret
     ? updateSecretSchema.safeParse(changes).success
     : createSecretSchema.safeParse({ name, value, apiKeyIds }).success;
@@ -49,18 +50,18 @@ export function SecretForm({ secret, apiKeys, onDone }: SecretFormProps) {
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
-      {!secret && (
-        <Field label={t("secrets.form.name")} hint={t("secrets.form.nameHint")}>
-          <Input
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            placeholder={t("secrets.form.namePlaceholder")}
-            autoComplete="off"
-            spellCheck={false}
-            autoFocus
-          />
-        </Field>
-      )}
+      <Field label={t("secrets.form.name")} hint={secret ? t("secrets.form.renameHint") : t("secrets.form.nameHint")}>
+        <Input
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          placeholder={t("secrets.form.namePlaceholder")}
+          autoComplete="off"
+          data-1p-ignore
+          data-lpignore="true"
+          spellCheck={false}
+          autoFocus={!secret}
+        />
+      </Field>
       <Field label={secret ? t("secrets.form.newValue") : t("secrets.form.value")} hint={t("secrets.form.valueHint")}>
         <Input
           type="password"

@@ -25,6 +25,7 @@ export const secretsMessages: MessagesShape<typeof ptBR> = {
     editDescription: "Leave the value empty to keep the current one.",
     name: "Name",
     nameHint: "The agent reads it with runelay.read_secret({ name }).",
+    renameHint: "Agents that still use the old name stop finding it.",
     namePlaceholder: "staging-login",
     value: "Value",
     valueHint: "Write-only: it is never shown back.",

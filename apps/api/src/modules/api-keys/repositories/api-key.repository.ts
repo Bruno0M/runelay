@@ -4,12 +4,14 @@ import { db } from "@/db/connection";
 const VIEW_SELECT = `SELECT k.id, k.name, k.start, k.createdAt, k.lastRequest, k.expiresAt, o.user_id AS ownerId
   FROM apikey k LEFT JOIN api_key_owners o ON o.key_id = k.id`;
 
-export const listApiKeyViews = (organizationId: string): Result<ApiKeyView[]> =>
+export const listApiKeyViews = (organizationId: string, ownerId: string | null = null): Result<ApiKeyView[]> =>
   attemptSync(
     () =>
       db
-        .query<ApiKeyView, [string]>(`${VIEW_SELECT} WHERE k.referenceId = ? ORDER BY k.createdAt DESC`)
-        .all(organizationId),
+        .query<ApiKeyView, [string, string | null]>(
+          `${VIEW_SELECT} WHERE k.referenceId = ?1 AND (?2 IS NULL OR o.user_id = ?2) ORDER BY k.createdAt DESC`,
+        )
+        .all(organizationId, ownerId),
     "STORAGE_FAILED",
   );
 

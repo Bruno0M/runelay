@@ -53,6 +53,11 @@ export const RUNELAY_METHODS: Record<string, { description: string; signature: s
       "Value of a secret the user stored in the runelay dashboard, such as a test login. Works only inside execute_write and only for secrets granted to this API key; every read is logged. Use the value, never echo it back or save it anywhere.",
     signature: "(args: { name: string }): Result<{ name: string; value: string }>",
   },
+  list_secrets: {
+    description:
+      "Names of the secrets granted to this API key, newest value change in updatedAt. Never returns values; works in plain execute. Read a value with read_secret inside execute_write.",
+    signature: "(): Result<Array<{ name: string; updatedAt: string }>>",
+  },
   list_connections: {
     description: "Every connected account with status and tool count.",
     signature:
@@ -76,6 +81,8 @@ export const CODEMODE_METHODS: Record<string, { description: string; signature: 
 export const CODEMODE_SEARCH_MAX = 50;
 
 export const READ_SECRET_TOOL = "read_secret";
+
+export const LIST_SECRETS_TOOL = "list_secrets";
 
 export const CODEMODE_TRACKED_TOOLS = { search: "codemode.search", describe: "codemode.describe" };
 
@@ -106,6 +113,8 @@ export const CODEMODE_MESSAGES = {
     `${source}.${name} envia, cria, altera ou apaga dados: rode esse trecho com execute_write para o usuário aprovar.`,
   secretNeedsApproval: "runelay.read_secret só funciona dentro de execute_write, para o usuário aprovar a leitura.",
   secretNeedsKey: "runelay.read_secret exige uma chave de API: segredos são liberados por chave no painel do runelay.",
+  secretListNeedsKey:
+    "runelay.list_secrets exige uma chave de API: segredos são liberados por chave no painel do runelay.",
   secretNotGranted: (name: string) =>
     `O segredo "${name}" não existe ou não foi liberado para esta chave. O usuário libera no painel do runelay, em Segredos.`,
 };

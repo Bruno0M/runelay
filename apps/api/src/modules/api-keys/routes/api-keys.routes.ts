@@ -1,4 +1,4 @@
-import { checkAgentKeySchema, createApiKeySchema, paginationSchema } from "@runelay/shared";
+import { checkAgentKeySchema, createApiKeySchema, listApiKeysSchema, paginationSchema } from "@runelay/shared";
 import { Hono } from "hono";
 import {
   checkAgentApiKey,
@@ -31,7 +31,9 @@ const agentKeyRoutes = new Hono<AppEnv>()
 
 const sessionKeyRoutes = new Hono<SessionEnv>()
   .use(requireSession)
-  .get("/", (c) => respond(c, listApiKeys(c.var.organizationId)))
+  .get("/", validate("query", listApiKeysSchema), (c) =>
+    respond(c, listApiKeys(c.var.organizationId, c.req.valid("query").owner === "me" ? c.var.userId : null)),
+  )
   .post("/", validate("json", createApiKeySchema), async (c) =>
     respond(c, await createApiKey(c.var.organizationId, c.var.userId, c.req.valid("json").name), 201),
   )

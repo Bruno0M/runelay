@@ -7,6 +7,11 @@ export const apiKeysQuery = queryOptions({
   queryFn: () => api.get<ApiKeyView[]>("/api-keys"),
 });
 
+export const ownApiKeysQuery = queryOptions({
+  queryKey: ["api-keys", "own"],
+  queryFn: () => api.get<ApiKeyView[]>("/api-keys?owner=me"),
+});
+
 const ACTIVITY_PAGE_SIZE = 30;
 
 export const apiKeyActivityQuery = (id: string) =>

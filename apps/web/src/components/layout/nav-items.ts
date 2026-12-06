@@ -50,7 +50,7 @@ export const NAV_CATEGORIES: NavCategory[] = [
     label: "layout.nav.connections",
     icon: PlugSocketIcon,
     link: linkOptions({ to: "/connectors" }),
-    paths: ["/connectors"],
+    paths: ["/connectors", "/secrets"],
     showInstalled: true,
     sections: [
       {
@@ -66,6 +66,7 @@ export const NAV_CATEGORIES: NavCategory[] = [
             icon: CheckmarkCircle02Icon,
             link: linkOptions({ to: "/connectors", search: { tab: "installed" } }),
           },
+          { label: "layout.nav.secrets", icon: LockIcon, link: linkOptions({ to: "/secrets" }) },
         ],
       },
     ],
@@ -92,13 +93,12 @@ export const NAV_CATEGORIES: NavCategory[] = [
     label: "layout.nav.access",
     icon: Key01Icon,
     link: linkOptions({ to: "/api-keys" }),
-    paths: ["/api-keys", "/secrets", "/setup"],
+    paths: ["/api-keys", "/setup"],
     sections: [
       {
         label: "layout.nav.agents",
         items: [
           { label: "layout.nav.apiKeys", icon: Key01Icon, link: linkOptions({ to: "/api-keys" }) },
-          { label: "layout.nav.secrets", icon: LockIcon, link: linkOptions({ to: "/secrets" }) },
           { label: "layout.nav.setupAgents", icon: ComputerTerminal01Icon, link: linkOptions({ to: "/setup" }) },
         ],
       },

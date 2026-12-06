@@ -168,12 +168,6 @@ export const teamsMessages: MessagesShape<typeof ptBR> = {
     apiKeys: {
       manage: { label: "Manage API keys", description: "See and revoke other people's keys." },
     },
-    secrets: {
-      manage: {
-        label: "Manage secrets",
-        description: "Create, rotate and delete secrets and choose which API keys can read each one.",
-      },
-    },
   },
   invite: {
     title: "Join {name}",

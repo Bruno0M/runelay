@@ -182,12 +182,12 @@ export const MIGRATIONS = [
     id TEXT NOT NULL,
     name TEXT NOT NULL,
     sealed TEXT NOT NULL,
-    created_by TEXT,
+    owner_id TEXT NOT NULL,
     created_at TEXT NOT NULL DEFAULT (${SQL_NOW}),
     updated_at TEXT NOT NULL DEFAULT (${SQL_NOW}),
     PRIMARY KEY (organization_id, id)
   )`,
-  "CREATE UNIQUE INDEX IF NOT EXISTS user_secrets_name ON user_secrets (organization_id, name)",
+  "CREATE UNIQUE INDEX IF NOT EXISTS user_secrets_name ON user_secrets (organization_id, owner_id, name)",
   `CREATE TABLE IF NOT EXISTS user_secret_grants (
     organization_id TEXT NOT NULL,
     secret_id TEXT NOT NULL,

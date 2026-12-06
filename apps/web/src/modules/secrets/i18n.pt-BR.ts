@@ -22,6 +22,7 @@ export const secretsMessages = {
     editDescription: "Deixe o valor em branco para manter o atual.",
     name: "Nome",
     nameHint: "O agente lê com runelay.read_secret({ name }).",
+    renameHint: "Agentes que ainda usam o nome antigo deixam de encontrá-lo.",
     namePlaceholder: "login-staging",
     value: "Valor",
     valueHint: "Só gravamos, nunca mostramos de volta.",

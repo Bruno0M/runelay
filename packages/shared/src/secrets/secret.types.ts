@@ -8,7 +8,7 @@ export interface SecretView {
   id: string;
   name: string;
   apiKeyIds: string[];
-  createdBy: string | null;
+  ownerId: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -16,4 +16,9 @@ export interface SecretView {
 export interface SecretValueView {
   name: string;
   value: string;
+}
+
+export interface GrantedSecretView {
+  name: string;
+  updatedAt: string;
 }

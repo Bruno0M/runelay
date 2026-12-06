@@ -68,6 +68,11 @@ export const COMMAND_GUIDE = {
     summary: "Add a skill from GitHub, skills.sh or a local file",
     details: "--skill <name or path> picks a skill, --list shows what's available",
   },
+  secrets: {
+    usage: "secrets [list]",
+    summary: "List the names of the secrets granted to this computer's key",
+    details: "values never leave the server here; create, rotate and delete secrets in the dashboard",
+  },
   sync: {
     usage: "sync",
     summary: "push, then pull",
@@ -86,7 +91,7 @@ export type GuideName = keyof typeof COMMAND_GUIDE;
 
 export const COMMAND_GROUPS: { title: string; commands: GuideName[] }[] = [
   { title: "Get started", commands: ["setup", "login", "connect", "migrate"] },
-  { title: "Daily", commands: ["push", "pull", "sync", "skills", "status", "doctor"] },
+  { title: "Daily", commands: ["push", "pull", "sync", "skills", "secrets", "status", "doctor"] },
   { title: "Other", commands: ["open", "import", "logout", "sponsor", "help"] },
 ];
 
@@ -97,7 +102,7 @@ export const COMMAND_ALIASES = {
 } as const;
 
 export const GLOBAL_FLAGS: [string, string][] = [
-  ["--json", "print the result as one JSON object on stdout (setup, migrate, push, connect, doctor)"],
+  ["--json", "print the result as one JSON object on stdout (setup, migrate, push, connect, doctor, secrets)"],
   ["--no-motion", "turn off animations (also NO_COLOR, CI or RUNELAY_NO_MOTION=1)"],
   ["--verbose", "show error details"],
   ["-v, --version", "print the CLI version"],

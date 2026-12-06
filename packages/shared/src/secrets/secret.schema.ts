@@ -22,7 +22,7 @@ export const createSecretSchema = z.object({
 });
 
 export const updateSecretSchema = z
-  .object({ value: secretValueSchema, apiKeyIds: secretGrantsSchema })
+  .object({ name: secretNameSchema, value: secretValueSchema, apiKeyIds: secretGrantsSchema })
   .partial()
   .refine((body) => Object.keys(body).length > 0, "Envie ao menos um campo");
 

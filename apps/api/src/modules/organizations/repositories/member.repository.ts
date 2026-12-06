@@ -74,6 +74,11 @@ export const deleteMemberRow = (organizationId: string, memberId: string, userId
         organizationId,
         userId,
       );
+      db.query(
+        `DELETE FROM user_secret_grants WHERE organization_id = ?1
+         AND secret_id IN (SELECT id FROM user_secrets WHERE organization_id = ?1 AND owner_id = ?2)`,
+      ).run(organizationId, userId);
+      db.query("DELETE FROM user_secrets WHERE organization_id = ? AND owner_id = ?").run(organizationId, userId);
       db.query(`DELETE FROM apikey WHERE referenceId = ?1 AND id IN (${ownedKeys})`).run(organizationId, userId);
       db.query("DELETE FROM api_key_owners WHERE organization_id = ? AND user_id = ?").run(organizationId, userId);
       db.query(
