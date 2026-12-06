@@ -51,6 +51,24 @@ export const findApiKeyOwner = (keyId: string): Result<string | null> => {
   return row.error ? row : ok(row.data?.userId ?? null);
 };
 
+export const backfillApiKeyOwners = (): Result<number> =>
+  attemptSync(
+    () =>
+      db
+        .query(
+          `INSERT INTO api_key_owners (key_id, organization_id, user_id)
+           SELECT k.id, k.referenceId, (
+             SELECT m.userId FROM member m WHERE m.organizationId = k.referenceId
+             ORDER BY m.role = 'owner' DESC, m.createdAt LIMIT 1
+           )
+           FROM apikey k
+           WHERE NOT EXISTS (SELECT 1 FROM api_key_owners o WHERE o.key_id = k.id)
+             AND EXISTS (SELECT 1 FROM member m WHERE m.organizationId = k.referenceId)`,
+        )
+        .run().changes,
+    "STORAGE_FAILED",
+  );
+
 export const deleteApiKeyRow = (organizationId: string, id: string): Result<null> => {
   const deleted = attemptSync(
     () =>

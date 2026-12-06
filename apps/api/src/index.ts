@@ -1,5 +1,6 @@
 import { app } from "@/app";
 import { env } from "@/config/env";
+import { backfillApiKeyOwners } from "@/modules/api-keys/repositories/api-key.repository";
 import { migrateAuth } from "@/modules/auth/lib/migrate-auth";
 import { setupUrl } from "@/modules/auth/lib/setup-token";
 import { countUsers } from "@/modules/auth/repositories/user.repository";
@@ -7,6 +8,7 @@ import { seedInstallKindOnStartup } from "@/modules/license/services/license.ser
 import { rehashSourceUrls } from "@/modules/sources/repositories/source.repository";
 
 await migrateAuth();
+backfillApiKeyOwners();
 rehashSourceUrls();
 seedInstallKindOnStartup();
 
