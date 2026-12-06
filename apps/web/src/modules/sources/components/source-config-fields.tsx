@@ -32,7 +32,7 @@ export function SourceConfigFields({ draft, onChange, lockKind = false }: Source
   return (
     <div className="flex flex-col gap-3">
       {!lockKind && <KindSwitch value={draft.kind} onChange={(kind) => onChange({ ...draft, kind })} />}
-      <p className="text-xs text-muted-foreground">{t(KIND_HINT[draft.kind])}</p>
+      {!lockKind && <p className="text-xs text-muted-foreground">{t(KIND_HINT[draft.kind])}</p>}
 
       {draft.kind === "mcp" && (
         <Field label="URL" hint={urlHint}>

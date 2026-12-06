@@ -51,6 +51,12 @@ const startMcpLogin = async (
       `${key.name} só aceita endereços de retorno aprovados por ele e recusou este runelay. Use "Usar meu próprio cliente OAuth" com um app OAuth seu, ou peça ao provedor para aprovar ${relayCallbackUrl()}.`,
     );
   }
+  if (result.error && /dynamic (client )?registration/i.test(result.error.message)) {
+    return fail(
+      "OAUTH_FAILED",
+      `${key.name} não aceita registro automático de app. Abra "Usar meu próprio cliente OAuth", cole o Client ID de um app OAuth seu nesse serviço e salve.`,
+    );
+  }
   if (result.error && /HTTP 403/.test(result.error.message)) {
     return fail(
       "OAUTH_FAILED",
