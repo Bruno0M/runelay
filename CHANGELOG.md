@@ -1,5 +1,18 @@
 # Changelog
 
+## v1.1.7
+
+### MCP
+
+- Agents can manage memories without the panel: `runelay.list_memories` (paginated, filter by folder name or id, type, visibility, pinned and query), `list_folders`, `list_memory_versions`, and, inside `execute_write`, `update_memory` (one slug or up to 200, no body needed), `delete_memory`, `delete_skill` and `create_folder`. With `RUNELAY_ENABLE_EXECUTE=false` the same operations are direct tools.
+- `search_context` results carry `type`, `folder`, `folderId` and `updatedAt`, so an agent can choose what to open without reading each memory.
+- `import_memory` keeps `folder`, `folderId` and `visibility` instead of dropping them.
+- The types in `codemode.describe` match what `read_memory` returns (`folderId`, `pinned`, `visibility`, `brokenLinks` and the rest).
+
+### Security
+
+- Pinning is panel-only: with an API key, setting `pinned` on `POST`/`PATCH /v1/memories` returns `403`, and `runelay push` keeps the stored value. Agents can no longer pin a memory by any path.
+
 ## v1.1.6
 
 ### Secrets
