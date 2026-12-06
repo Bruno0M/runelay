@@ -139,3 +139,20 @@ test("activity of another member's key needs apiKeys.manage", async () => {
   expect((await call(`/v1/api-keys/${own.id}/activity`, { cookie: member.cookie })).status).toBe(200);
   expect((await call(`/v1/api-keys/${own.id}/activity`, { cookie: account.cookie })).status).toBe(200);
 });
+
+test("filters the key list by name, case-insensitive and with LIKE wildcards escaped", async () => {
+  const member = await joinTeam(account, "Buscador");
+  const prod = await createApiKey(member, "Busca_Prod");
+  const staging = await createApiKey(member, "busca-staging");
+  await createApiKey(member, "outra");
+  const foreign = await createApiKey(account, "busca-do-dono");
+  const search = async (query: string) => {
+    const response = await call(`/v1/api-keys?owner=me&query=${encodeURIComponent(query)}`, { cookie: member.cookie });
+    expect(response.status).toBe(200);
+    return (await body<ApiKeyView[]>(response)).data.map(({ id }) => id).sort();
+  };
+  expect(await search("BUSCA")).toEqual([prod.id, staging.id].sort());
+  expect(await search("busca_")).toEqual([prod.id]);
+  expect(await search("%")).toEqual([]);
+  expect(await search("busca")).not.toContain(foreign.id);
+});

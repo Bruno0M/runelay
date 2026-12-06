@@ -1,15 +1,23 @@
 import { type ApiKeyView, attemptSync, fail, ok, type Result } from "@runelay/shared";
 import { db } from "@/db/connection";
+import { likePattern } from "@/shared/utils/like-pattern";
 
 const VIEW_SELECT = `SELECT k.id, k.name, k.start, k.createdAt, k.lastRequest, k.expiresAt, o.user_id AS ownerId
   FROM apikey k LEFT JOIN api_key_owners o ON o.key_id = k.id`;
 
-export const listApiKeyViews = (organizationId: string): Result<ApiKeyView[]> =>
+export const listApiKeyViews = (
+  organizationId: string,
+  ownerId: string | null = null,
+  query: string | null = null,
+): Result<ApiKeyView[]> =>
   attemptSync(
     () =>
       db
-        .query<ApiKeyView, [string]>(`${VIEW_SELECT} WHERE k.referenceId = ? ORDER BY k.createdAt DESC`)
-        .all(organizationId),
+        .query<ApiKeyView, [string, string | null, string | null]>(
+          `${VIEW_SELECT} WHERE k.referenceId = ?1 AND (?2 IS NULL OR o.user_id = ?2)
+             AND (?3 IS NULL OR k.name LIKE ?3 ESCAPE '\\') ORDER BY k.createdAt DESC`,
+        )
+        .all(organizationId, ownerId, query ? likePattern(query) : null),
     "STORAGE_FAILED",
   );
 
@@ -74,6 +82,7 @@ export const deleteApiKeyRow = (organizationId: string, id: string): Result<null
     () =>
       db.transaction(() => {
         db.query("DELETE FROM api_key_owners WHERE organization_id = ? AND key_id = ?").run(organizationId, id);
+        db.query("DELETE FROM user_secret_grants WHERE organization_id = ? AND api_key_id = ?").run(organizationId, id);
         return db.query("DELETE FROM apikey WHERE referenceId = ? AND id = ?").run(organizationId, id);
       })(),
     "STORAGE_FAILED",

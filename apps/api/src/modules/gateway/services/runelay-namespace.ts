@@ -6,6 +6,7 @@ import {
   memoryWriteSchema,
   ok,
   type Result,
+  readSecretSchema,
   skillFileSchema,
   skillSlugSchema,
   skillWriteSchema,
@@ -16,9 +17,11 @@ import { z } from "zod";
 import { RESERVED_SOURCES } from "@/modules/activity/constants/activity.constants";
 import { recordToolCall } from "@/modules/activity/repositories/activity.repository";
 import { searchContext } from "@/modules/context/services/context.service";
+import { CODEMODE_MESSAGES, LIST_SECRETS_TOOL, READ_SECRET_TOOL } from "@/modules/gateway/constants/codemode.constants";
 import type { GatewayCaller, ToolFn, ToolSet } from "@/modules/gateway/types/gateway.types";
 import { findMemory, importMemoryItems, writeMemory } from "@/modules/memories/services/memory.service";
 import { ensurePermission } from "@/modules/organizations/services/permission.service";
+import { listGrantedSecrets, readGrantedSecret } from "@/modules/secrets/services/secret.service";
 import { findSkill, findSkillFile, writeSkill, writeSkillFile } from "@/modules/skills/services/skill.service";
 import { listSourceViews } from "@/modules/sources/services/source.service";
 import { redactView } from "@/modules/sources/utils/redact-config";
@@ -67,7 +70,21 @@ export const trackedMethod =
     return result;
   };
 
-export const runelayNamespace = (caller: GatewayCaller): ToolSet => {
+const readSecret = ({ organizationId, apiKeyId }: GatewayCaller, name: string, allowWrites: boolean) => {
+  if (!allowWrites) return fail("FORBIDDEN", CODEMODE_MESSAGES.secretNeedsApproval);
+  if (!apiKeyId) return fail("FORBIDDEN", CODEMODE_MESSAGES.secretNeedsKey);
+  const secret = readGrantedSecret(organizationId, apiKeyId, name);
+  if (secret.error) return secret;
+  return secret.data ? ok(secret.data) : fail("FORBIDDEN", CODEMODE_MESSAGES.secretNotGranted(name));
+};
+
+const listSecrets = ({ organizationId, apiKeyId }: GatewayCaller) =>
+  apiKeyId ? listGrantedSecrets(organizationId, apiKeyId) : fail("FORBIDDEN", CODEMODE_MESSAGES.secretListNeedsKey);
+
+export const runelayNamespace = (
+  caller: GatewayCaller,
+  { allowWrites = false }: { allowWrites?: boolean } = {},
+): ToolSet => {
   const { organizationId, viewerId } = caller;
   const { runelay, memories, skills } = RESERVED_SOURCES;
   return {
@@ -123,6 +140,18 @@ export const runelayNamespace = (caller: GatewayCaller): ToolSet => {
       ({ slug }) => [skills, slug],
       ({ slug, ...file }) =>
         permitted(caller, "skills.write", () => writeSkillFile(organizationId, slug, file, viewerId)),
+    ),
+    read_secret: trackedMethod(
+      caller,
+      readSecretSchema,
+      ({ name }) => [runelay, `${READ_SECRET_TOOL}:${name}`],
+      ({ name }) => readSecret(caller, name, allowWrites),
+    ),
+    list_secrets: trackedMethod(
+      caller,
+      z.object({}),
+      () => [runelay, LIST_SECRETS_TOOL],
+      () => listSecrets(caller),
     ),
     list_connections: trackedMethod(
       caller,

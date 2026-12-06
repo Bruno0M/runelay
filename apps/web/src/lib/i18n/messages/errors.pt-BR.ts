@@ -14,6 +14,7 @@ export const errorMessages = {
     MEMBERS_WITHOUT_ORGANIZATION: "Alguns membros não têm outra organização. Remova-os antes de excluir.",
     MEMORY_NOT_FOUND: "Memória não encontrada.",
     MEMORY_FOLDER_NOT_FOUND: "Pasta não encontrada.",
+    SECRET_NOT_FOUND: "Segredo não encontrado.",
     SKILL_NOT_FOUND: "Habilidade não encontrada.",
     SKILL_FILE_NOT_FOUND: "Arquivo da habilidade não encontrado.",
     CATALOG_ITEM_NOT_FOUND: "Conector não está no catálogo.",

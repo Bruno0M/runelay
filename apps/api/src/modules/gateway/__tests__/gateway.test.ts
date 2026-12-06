@@ -4,6 +4,7 @@ import { env } from "@/config/env";
 import { db } from "@/db/connection";
 import { PINNED_TRUNCATED } from "@/modules/context/constants/context.constants";
 import { GATEWAY_INSTRUCTIONS_MAX_CHARS } from "@/modules/gateway/constants/gateway.constants";
+import { runCode } from "@/modules/gateway/services/execute.service";
 import {
   connectGateway,
   OPENAPI_BULK_COUNT,
@@ -13,6 +14,7 @@ import {
   textOf,
 } from "../../../../test/gateway-helpers";
 import { body, call, createApiKey, resetDatabase, signUp, type TestAccount } from "../../../../test/helpers";
+import { joinTeam } from "../../../../test/team-helpers";
 
 const mcpUpstream = startMcpUpstream();
 const openApiUpstream = startOpenApiUpstream();
@@ -454,5 +456,132 @@ describe("instructions", () => {
     expect(instructions).not.toContain("ddd");
     expect(instructions.endsWith(PINNED_TRUNCATED)).toBe(true);
     await client.close();
+  });
+});
+
+describe("read_secret", () => {
+  const VALUE = "qa-password-123";
+
+  const createSecret = async (name: string, apiKeyIds: string[]) => {
+    const response = await call("/v1/secrets", {
+      method: "POST",
+      cookie: account.cookie,
+      json: { name, value: VALUE, apiKeyIds },
+    });
+    expect(response.status).toBe(201);
+  };
+
+  beforeAll(async () => {
+    await createSecret("qa-login", [apiKey.id]);
+    await createSecret("not-granted", []);
+  });
+
+  test("is refused inside execute", async () => {
+    const result = await execute(`return await runelay.read_secret({ name: "qa-login" });`);
+    expect(result).toMatchObject({ data: null, error: { code: "FORBIDDEN" } });
+    expect((result as { error: { message: string } }).error.message).toContain("execute_write");
+    expect(JSON.stringify(result)).not.toContain(VALUE);
+  });
+
+  test("is refused for a secret not granted to the calling key", async () => {
+    const result = await execute(`return await runelay.read_secret({ name: "not-granted" });`, "execute_write");
+    expect(result).toMatchObject({ data: null, error: { code: "FORBIDDEN" } });
+    expect(JSON.stringify(result)).not.toContain(VALUE);
+    const missing = await execute(`return await runelay.read_secret({ name: "does-not-exist" });`, "execute_write");
+    expect(missing).toMatchObject({ data: null, error: { code: "FORBIDDEN" } });
+  });
+
+  test("is refused without an api key", async () => {
+    const result = await runCode(
+      { organizationId: account.organizationId, apiKeyId: null, viewerId: account.userId },
+      `return await runelay.read_secret({ name: "qa-login" });`,
+      { allowWrites: true },
+    );
+    expect(result.data?.result).toMatchObject({ data: null, error: { code: "FORBIDDEN" } });
+    expect(JSON.stringify(result)).not.toContain(VALUE);
+  });
+
+  test("returns the value inside execute_write for a granted key and logs the read without the value", async () => {
+    const result = await execute(`return await runelay.read_secret({ name: "qa-login" });`, "execute_write");
+    expect(result).toEqual({ data: { name: "qa-login", value: VALUE }, error: null });
+    const rows = db
+      .query<{ source: string; tool: string; ok: number; apiKeyId: string }, [string]>(
+        `SELECT source, tool, ok, api_key_id AS apiKeyId FROM tool_calls
+         WHERE organization_id = ? AND tool LIKE 'read_secret:%' ORDER BY id`,
+      )
+      .all(account.organizationId);
+    expect(rows.at(-1)).toEqual({ source: "runelay", tool: "read_secret:qa-login", ok: 1, apiKeyId: apiKey.id });
+    expect(rows.some((row) => row.tool === "read_secret:not-granted" && row.ok === 0)).toBe(true);
+    expect(JSON.stringify(rows)).not.toContain(VALUE);
+    const activity = await call(`/v1/api-keys/${apiKey.id}/activity?limit=100`, { cookie: account.cookie });
+    const text = await activity.text();
+    expect(text).toContain("runelay.read_secret:qa-login");
+    expect(text).not.toContain(VALUE);
+  });
+
+  test("is listed in the runelay declarations", async () => {
+    const result = (await execute(
+      `return (await codemode.describe({ path: "runelay.read_secret" })).data.types;`,
+    )) as string;
+    expect(result).toContain("read_secret");
+    expect(result).toContain("execute_write");
+  });
+
+  test("list_secrets returns only granted names inside plain execute and logs the call", async () => {
+    const result = (await execute(`return await runelay.list_secrets();`)) as {
+      data: { name: string; updatedAt: string }[];
+      error: null;
+    };
+    expect(result.error).toBeNull();
+    expect(result.data.map(({ name }) => name)).toEqual(["qa-login"]);
+    expect(Object.keys(result.data[0] ?? {}).sort()).toEqual(["name", "updatedAt"]);
+    expect(JSON.stringify(result)).not.toContain(VALUE);
+    const row = db
+      .query<{ source: string; ok: number; apiKeyId: string }, [string]>(
+        `SELECT source, ok, api_key_id AS apiKeyId FROM tool_calls
+         WHERE organization_id = ? AND tool = 'list_secrets' ORDER BY id DESC`,
+      )
+      .get(account.organizationId);
+    expect(row).toEqual({ source: "runelay", ok: 1, apiKeyId: apiKey.id });
+  });
+
+  test("list_secrets is refused without an api key", async () => {
+    const result = await runCode(
+      { organizationId: account.organizationId, apiKeyId: null, viewerId: account.userId },
+      `return await runelay.list_secrets();`,
+      { allowWrites: false },
+    );
+    expect(result.data?.result).toMatchObject({ data: null, error: { code: "FORBIDDEN" } });
+  });
+
+  test("a key owned by someone else is refused even with a grant row", async () => {
+    const member = await joinTeam(account, "Gateway Member");
+    const memberKey = await createApiKey(member, "member-gateway");
+    const secret = db
+      .query<{ id: string }, [string, string]>(
+        "SELECT id FROM user_secrets WHERE organization_id = ? AND owner_id = ? AND name = 'qa-login'",
+      )
+      .get(account.organizationId, account.userId);
+    db.query("INSERT INTO user_secret_grants (organization_id, secret_id, api_key_id) VALUES (?, ?, ?)").run(
+      account.organizationId,
+      secret?.id ?? "",
+      memberKey.id,
+    );
+    const caller = { organizationId: account.organizationId, apiKeyId: memberKey.id, viewerId: member.userId };
+    const read = await runCode(caller, `return await runelay.read_secret({ name: "qa-login" });`, {
+      allowWrites: true,
+    });
+    expect(read.data?.result).toMatchObject({ data: null, error: { code: "FORBIDDEN" } });
+    expect(JSON.stringify(read)).not.toContain(VALUE);
+    const listed = await runCode(caller, `return await runelay.list_secrets();`, { allowWrites: false });
+    expect(listed.data?.result).toEqual({ data: [], error: null });
+  });
+
+  test("list_secrets is listed in the runelay declarations", async () => {
+    const result = (await execute(
+      `return (await codemode.describe({ path: "runelay.list_secrets" })).data.types;`,
+    )) as string;
+    expect(result).toContain("list_secrets");
+    expect(result).toContain("updatedAt");
   });
 });

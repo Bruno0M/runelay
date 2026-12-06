@@ -9,6 +9,7 @@ import {
   InformationCircleIcon,
   Key01Icon,
   LicenseIcon,
+  LockIcon,
   MagicWand01Icon,
   PlugSocketIcon,
   ServerStack01Icon,
@@ -49,7 +50,7 @@ export const NAV_CATEGORIES: NavCategory[] = [
     label: "layout.nav.connections",
     icon: PlugSocketIcon,
     link: linkOptions({ to: "/connectors" }),
-    paths: ["/connectors"],
+    paths: ["/connectors", "/secrets"],
     showInstalled: true,
     sections: [
       {
@@ -65,6 +66,7 @@ export const NAV_CATEGORIES: NavCategory[] = [
             icon: CheckmarkCircle02Icon,
             link: linkOptions({ to: "/connectors", search: { tab: "installed" } }),
           },
+          { label: "layout.nav.secrets", icon: LockIcon, link: linkOptions({ to: "/secrets" }) },
         ],
       },
     ],

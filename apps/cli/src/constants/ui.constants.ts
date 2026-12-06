@@ -49,6 +49,7 @@ export const COMMAND_ICONS: Record<string, { unicode: string; ascii: string }> =
   push: { unicode: "↑", ascii: "^" },
   pull: { unicode: "↓", ascii: "v" },
   sync: { unicode: "↻", ascii: "~" },
+  secrets: { unicode: "▣", ascii: "$" },
   status: { unicode: "●", ascii: "o" },
   doctor: { unicode: "◇", ascii: "%" },
   open: { unicode: "↗", ascii: "/" },

@@ -177,4 +177,22 @@ export const MIGRATIONS = [
   "ALTER TABLE organization_invites ADD COLUMN email TEXT",
   "ALTER TABLE cli_auth_requests ADD COLUMN ip TEXT",
   "ALTER TABLE cli_auth_requests ADD COLUMN user_agent TEXT",
+  `CREATE TABLE IF NOT EXISTS user_secrets (
+    organization_id TEXT NOT NULL,
+    id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    sealed TEXT NOT NULL,
+    owner_id TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (${SQL_NOW}),
+    updated_at TEXT NOT NULL DEFAULT (${SQL_NOW}),
+    PRIMARY KEY (organization_id, id)
+  )`,
+  "CREATE UNIQUE INDEX IF NOT EXISTS user_secrets_name ON user_secrets (organization_id, owner_id, name)",
+  `CREATE TABLE IF NOT EXISTS user_secret_grants (
+    organization_id TEXT NOT NULL,
+    secret_id TEXT NOT NULL,
+    api_key_id TEXT NOT NULL,
+    PRIMARY KEY (organization_id, secret_id, api_key_id)
+  )`,
+  "CREATE INDEX IF NOT EXISTS user_secret_grants_key ON user_secret_grants (organization_id, api_key_id)",
 ];

@@ -58,7 +58,7 @@ const runCodeInSlot = async (
     };
 
   const namespace: ToolNamespace = {
-    runelay: runelayNamespace(caller),
+    runelay: runelayNamespace(caller, { allowWrites }),
     codemode: codemodeNamespace(caller, { sources, toolsOf }),
     ...Object.fromEntries(sources.map(({ name }) => [name, connector(name)])),
   };

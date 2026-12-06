@@ -9,6 +9,7 @@ import {
   type ContextClient,
   fail,
   type GithubSkillCandidate,
+  type GrantedSecretView,
   type ImportedMemoryInput,
   type ImportedSkillInput,
   type ImportResultView,
@@ -78,6 +79,9 @@ export const checkAgentKey = async (connection: Connection, name: string, key: s
 
 export const issueAgentKey = (connection: Connection, name: string) =>
   authed<AgentApiKeyView>(connection, "POST", "/api-keys/agent", { name });
+
+export const listGrantedSecrets = (connection: Connection) =>
+  authed<GrantedSecretView[]>(connection, "GET", "/secrets/granted");
 
 export const revokeCurrentKey = (connection: Connection) => authed<null>(connection, "DELETE", "/cli/key");
 

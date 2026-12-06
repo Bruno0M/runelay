@@ -17,6 +17,7 @@ export const errorMessages: MessagesShape<typeof ptBR> = {
     MEMBERS_WITHOUT_ORGANIZATION: "Some members have no other organization. Remove them before deleting it.",
     MEMORY_NOT_FOUND: "Memory not found.",
     MEMORY_FOLDER_NOT_FOUND: "Folder not found.",
+    SECRET_NOT_FOUND: "Secret not found.",
     SKILL_NOT_FOUND: "Skill not found.",
     SKILL_FILE_NOT_FOUND: "Skill file not found.",
     CATALOG_ITEM_NOT_FOUND: "Connector isn't in the catalog.",

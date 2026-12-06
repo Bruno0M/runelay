@@ -1,7 +1,7 @@
 import type { SourceStatus } from "@runelay/shared";
 
 export const BUILTIN_NAMESPACES = {
-  runelay: "the user's memories, skills and connections",
+  runelay: "the user's memories, skills, connections and the secrets granted to this API key",
   codemode: "search({ query }) finds methods anywhere; describe({ path }) returns their TypeScript types",
 } as const;
 
@@ -48,6 +48,16 @@ export const RUNELAY_METHODS: Record<string, { description: string; signature: s
     description: "Create or replace one extra file of an existing skill.",
     signature: "(args: { slug: string; path: string; content: string }): Result",
   },
+  read_secret: {
+    description:
+      "Value of a secret the user stored in the runelay dashboard, such as a test login. Works only inside execute_write and only for secrets granted to this API key; every read is logged. Use the value, never echo it back or save it anywhere.",
+    signature: "(args: { name: string }): Result<{ name: string; value: string }>",
+  },
+  list_secrets: {
+    description:
+      "Names of the secrets granted to this API key, newest value change in updatedAt. Never returns values; works in plain execute. Read a value with read_secret inside execute_write.",
+    signature: "(): Result<Array<{ name: string; updatedAt: string }>>",
+  },
   list_connections: {
     description: "Every connected account with status and tool count.",
     signature:
@@ -69,6 +79,10 @@ export const CODEMODE_METHODS: Record<string, { description: string; signature: 
 };
 
 export const CODEMODE_SEARCH_MAX = 50;
+
+export const READ_SECRET_TOOL = "read_secret";
+
+export const LIST_SECRETS_TOOL = "list_secrets";
 
 export const CODEMODE_TRACKED_TOOLS = { search: "codemode.search", describe: "codemode.describe" };
 
@@ -97,7 +111,13 @@ export const CODEMODE_MESSAGES = {
   missingNamespace: (path: string) => `Nenhum namespace "${path}". Use codemode.search.`,
   writeNeedsApproval: (source: string, name: string) =>
     `${source}.${name} envia, cria, altera ou apaga dados: rode esse trecho com execute_write para o usuário aprovar.`,
+  secretNeedsApproval: "runelay.read_secret só funciona dentro de execute_write, para o usuário aprovar a leitura.",
+  secretNeedsKey: "runelay.read_secret exige uma chave de API: segredos são liberados por chave no painel do runelay.",
+  secretListNeedsKey:
+    "runelay.list_secrets exige uma chave de API: segredos são liberados por chave no painel do runelay.",
+  secretNotGranted: (name: string) =>
+    `O segredo "${name}" não existe ou não foi liberado para esta chave. O usuário libera no painel do runelay, em Segredos.`,
 };
 
 export const EXECUTE_WRITE_INTRO =
-  "Same as execute, but connector methods that send, create, change or delete data are allowed. Use it only for the step that changes something, after the user asked for it, so the client can ask for approval.";
+  "Same as execute, but connector methods that send, create, change or delete data are allowed, and so is runelay.read_secret. Use it only for the step that changes something or needs a secret, after the user asked for it, so the client can ask for approval.";

@@ -25,6 +25,8 @@ export type * from "./pagination/pagination.types";
 export * from "./result/errors.constants";
 export * from "./result/result";
 export type * from "./result/result.types";
+export * from "./secrets/secret.schema";
+export type * from "./secrets/secret.types";
 export * from "./skills/skill.schema";
 export type * from "./skills/skill.types";
 export * from "./sources/source.schema";

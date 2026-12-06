@@ -8,6 +8,7 @@ import { migrateCommand } from "@/commands/migrate.command";
 import { openCommand } from "@/commands/open.command";
 import { pullCommand } from "@/commands/pull.command";
 import { pushCommand } from "@/commands/push.command";
+import { secretsCommand } from "@/commands/secrets.command";
 import { setupCommand } from "@/commands/setup.command";
 import { skillsCommand } from "@/commands/skills.command";
 import { sponsorCommand } from "@/commands/sponsor.command";
@@ -27,6 +28,7 @@ export const PRIMARY_COMMANDS: Record<Exclude<GuideName, "help">, CommandRunner>
   pull: pullCommand,
   sync: syncCommand,
   skills: skillsCommand,
+  secrets: secretsCommand,
   connect: connectCommand,
   import: importCommand,
   doctor: doctorCommand,

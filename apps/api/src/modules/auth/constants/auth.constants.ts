@@ -60,4 +60,6 @@ export const ORGANIZATION_DATA_TABLES = [
   "organization_invites",
   "memory_folders",
   "organization_roles",
+  "user_secrets",
+  "user_secret_grants",
 ] as const;
