@@ -354,7 +354,7 @@ describe("push freshness", () => {
 });
 
 describe("duplicate hints", () => {
-  test("lists similar memories only when creating a new slug", () => {
+  test("lists similar memories when creating or updating a slug", () => {
     const org = owner.organizationId;
     writeMemory(org, { slug: "quokka-deploy-rules", name: "Quokka deploy rules", body: "never on friday" });
     const created = writeMemory(org, { slug: "quokka-deploy-policy", name: "Quokka deploy policy", body: "x" });
@@ -362,10 +362,18 @@ describe("duplicate hints", () => {
     expect(created.data?.similar?.length).toBeLessThanOrEqual(3);
     expect(created.data?.hint).toContain("write_memory");
     const updated = writeMemory(org, { slug: "quokka-deploy-policy", body: "y" });
-    expect(updated.data?.similar).toBeUndefined();
+    expect(updated.data?.similar?.[0]).toEqual({ slug: "quokka-deploy-rules", name: "Quokka deploy rules" });
+    expect(updated.data?.hint).toContain("write_memory");
     const short = writeMemory(org, { slug: "tiny-words", name: "a b", body: "z" });
     expect(short.data?.similar).toBeUndefined();
     expect(short.data?.hint).toBeUndefined();
+  });
+
+  test("matches memories that share body wording under different names", () => {
+    const org = owner.organizationId;
+    writeMemory(org, { slug: "regra-capivara", name: "Regra da capivara", body: "Platypus migrations wait" });
+    const created = writeMemory(org, { slug: "ferret-guard", name: "Ferret guard", body: "Platypus migrations stop" });
+    expect(created.data?.similar?.[0]).toEqual({ slug: "regra-capivara", name: "Regra da capivara" });
   });
 });
 
@@ -390,7 +398,8 @@ describe("importMemoryItems", () => {
     ]);
     expect(second).toMatchObject({ created: 0, updated: 1, skipped: 1, failed: 0 });
     expect(second.items.map((item) => item.status)).toEqual(["skipped", "updated"]);
-    expect(second.hint).toBeUndefined();
+    expect(second.items[1]?.similar).toContainEqual({ slug: "wombat-intake", name: "Wombat intake" });
+    expect(second.hint).toContain("write_memory");
     expect(findMemory(org, "wombat-intake-form").data?.body).toBe("changed");
     expect(listVersions(org, "wombat-intake-form").data?.map((version) => version.body)).toEqual(["two"]);
   });

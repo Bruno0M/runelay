@@ -1,15 +1,19 @@
-import { FolderTransferIcon, SquareLock02Icon, UserGroupIcon } from "@hugeicons/core-free-icons";
+import { Delete02Icon, FolderTransferIcon, SquareLock02Icon, UserGroupIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { MemoryFolderView, Visibility } from "@runelay/shared";
 import { useQuery } from "@tanstack/react-query";
 import { m } from "motion/react";
+import { useState } from "react";
 import { Button } from "@/components/ui/action/button";
 import { UI_SPRING } from "@/components/ui/display/spring";
+import { ConfirmPopover } from "@/components/ui/overlay/confirm-popover";
 import { useT } from "@/lib/i18n";
+import { useDeleteMemories } from "@/modules/memory/hooks/use-delete-memories";
 import { useMoveMemories } from "@/modules/memory/hooks/use-move-memories";
 import { useSetMemoriesVisibility } from "@/modules/memory/hooks/use-set-memories-visibility";
 import { licenseQuery } from "@/modules/system/api/system.api";
 import { LicenseUpsell } from "@/modules/teams/components/license-upsell";
+import { useCan } from "@/modules/teams/hooks/use-can";
 import { useCanPrivatize } from "@/modules/teams/hooks/use-can-privatize";
 import { MemoryFolderPicker } from "./memory-folder-picker";
 
@@ -25,6 +29,9 @@ export function MemoryBulkBar({ slugs, folders, onDone }: MemoryBulkBarProps) {
   const move = useMoveMemories();
   const visibility = useSetMemoriesVisibility();
   const canPrivatize = useCanPrivatize("memories");
+  const remove = useDeleteMemories();
+  const canDelete = useCan("memories.delete");
+  const [confirming, setConfirming] = useState(false);
 
   const changeVisibility = (next: Visibility) => {
     visibility.mutate({ slugs, visibility: next });
@@ -70,6 +77,27 @@ export function MemoryBulkBar({ slugs, folders, onDone }: MemoryBulkBarProps) {
         </>
       ) : (
         <LicenseUpsell className="px-2" />
+      )}
+      {canDelete && (
+        <ConfirmPopover
+          open={confirming}
+          onOpenChange={setConfirming}
+          side="top"
+          align="center"
+          trigger={
+            <Button variant="ghost" size="sm">
+              <HugeiconsIcon icon={Delete02Icon} strokeWidth={1.6} />
+              {t("memory.delete.label")}
+            </Button>
+          }
+          title={t.plural("memory.bulk.deleteTitle", slugs.length)}
+          description={t("memory.bulk.deleteDescription")}
+          confirmLabel={t("memory.delete.label")}
+          onConfirm={() => {
+            remove.mutate({ slugs });
+            onDone();
+          }}
+        />
       )}
     </m.div>
   );

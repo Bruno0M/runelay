@@ -174,6 +174,9 @@ export const memoryMessages: MessagesShape<typeof ptBR> = {
       other: "{count} memories are now shared with the team.",
     },
     madePrivate: { one: "{count} memory is now only yours.", other: "{count} memories are now only yours." },
+    deleteTitle: { one: "Delete {count} memory?", other: "Delete {count} memories?" },
+    deleteDescription: "Agents stop reading them. Memories that cite them will have broken links.",
+    deleted: { one: "{count} memory deleted.", other: "{count} memories deleted." },
   },
   versions: {
     title: "Versions",

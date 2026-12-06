@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { resolveRefs } from "@/modules/connectors/utils/resolve-refs";
+import { newRefBudget, resolveRefs } from "@/modules/connectors/utils/resolve-refs";
 
 describe("resolveRefs", () => {
   test("returns primitives and null untouched", () => {
@@ -41,4 +41,11 @@ test("stops a spec that expands $ref exponentially", () => {
     schemas[`L${level}`] = { properties: { a: { $ref: `#/s/L${level + 1}` }, b: { $ref: `#/s/L${level + 1}` } } };
   }
   expect(() => resolveRefs({ $ref: "#/s/L0" }, { s: schemas })).toThrow("$ref");
+});
+
+test("a shared parent budget caps the total across separate budgets", () => {
+  const parent = newRefBudget(5);
+  const node = { a: 1, b: 2 };
+  resolveRefs(node, {}, newRefBudget(100, parent));
+  expect(() => resolveRefs(node, {}, newRefBudget(100, parent))).toThrow("$ref");
 });
