@@ -46,7 +46,9 @@ export function MemoryBulkBar({ slugs, folders, onDone }: MemoryBulkBarProps) {
       transition={UI_SPRING}
       className="sticky bottom-4 z-10 mx-auto flex w-fit max-w-full items-center gap-1 overflow-x-auto whitespace-nowrap rounded-xl bg-popover p-1.5 text-popover-foreground shadow-xl"
     >
-      <span className="shrink-0 px-2 text-[13px] font-medium tabular-nums">{t.plural("teams.bulk.selected", slugs.length)}</span>
+      <span className="shrink-0 px-2 text-[13px] font-medium tabular-nums">
+        {t.plural("teams.bulk.selected", slugs.length)}
+      </span>
       <MemoryFolderPicker
         folders={folders}
         side="top"
