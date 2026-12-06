@@ -1,4 +1,5 @@
 import type { CatalogConnectorView } from "@runelay/shared";
+import { Link } from "@tanstack/react-router";
 import { useT } from "@/lib/i18n";
 import { FEATURED_PITCH } from "@/modules/catalog/constants/catalog.constants";
 import { CatalogItemActions } from "./catalog-item-actions";
@@ -14,7 +15,15 @@ export function FeaturedConnectorCard({ connector }: FeaturedConnectorCardProps)
   const pitch = FEATURED_PITCH[connector.id];
 
   return (
-    <div className="flex flex-col gap-4 rounded-2xl bg-muted/50 p-4 sm:flex-row sm:items-center">
+    <div className="relative flex flex-col gap-4 rounded-2xl bg-muted/50 p-4 sm:flex-row sm:items-center">
+      {connector.installed && (
+        <Link
+          to="/connectors/$name"
+          params={{ name: connector.sourceName ?? connector.id }}
+          aria-label={connector.name}
+          className="absolute inset-0 rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
+        />
+      )}
       <div className="flex min-w-0 flex-1 items-center gap-3.5">
         <ConnectorIcon name={connector.name} icon={connector.icon} size="lg" />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -30,7 +39,7 @@ export function FeaturedConnectorCard({ connector }: FeaturedConnectorCardProps)
           </span>
         </div>
       </div>
-      <div className="flex justify-end">
+      <div className="relative flex justify-end">
         <CatalogItemActions connector={connector} prominent />
       </div>
     </div>
