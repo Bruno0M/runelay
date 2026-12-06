@@ -12,8 +12,10 @@ import type {
 } from "@/modules/connectors/types/connector.types";
 import { newRefBudget, resolveRefs } from "@/modules/connectors/utils/resolve-refs";
 import {
+  MAX_REF_NODES,
   MAX_RESPONSE_BYTES,
   MAX_SPEC_BYTES,
+  MAX_SPEC_REF_NODES,
   SPEC_FETCH_TIMEOUT_MS,
 } from "@/modules/sources/constants/network.constants";
 import type { SourceKey } from "@/modules/sources/types/source.types";
@@ -105,12 +107,13 @@ const callOperation = async (
 };
 
 const buildTools = (source: string, doc: OpenApiDocument, config: OpenApiConfig, baseUrl: string): Tool[] => {
-  const budget = newRefBudget();
+  const specBudget = newRefBudget(MAX_SPEC_REF_NODES);
   const tools: Tool[] = [];
   for (const [path, item] of Object.entries(doc.paths ?? {})) {
     for (const verb of OPENAPI_VERBS) {
       const operation = item[verb];
       if (!operation) continue;
+      const budget = newRefBudget(MAX_REF_NODES, specBudget);
       const parameters = resolveRefs([...(item.parameters ?? []), ...(operation.parameters ?? [])], doc, budget);
       const body = resolveRefs(operation.requestBody, doc, budget)?.content?.["application/json"]?.schema;
       tools.push({

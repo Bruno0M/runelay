@@ -2,9 +2,17 @@ import { MAX_REF_NODES } from "@/modules/sources/constants/network.constants";
 
 interface RefBudget {
   left: number;
+  parent?: RefBudget;
 }
 
-export const newRefBudget = (nodes = MAX_REF_NODES): RefBudget => ({ left: nodes });
+export const newRefBudget = (nodes = MAX_REF_NODES, parent?: RefBudget): RefBudget => ({ left: nodes, parent });
+
+const spend = (budget: RefBudget) => {
+  for (let current: RefBudget | undefined = budget; current; current = current.parent) {
+    current.left -= 1;
+    if (current.left < 0) throw new Error("A spec expande $ref demais.");
+  }
+};
 
 const pointer = (root: unknown, ref: string) =>
   ref
@@ -21,8 +29,7 @@ export const resolveRefs = <T>(
   budget: RefBudget = newRefBudget(),
   seen: ReadonlySet<string> = new Set(),
 ): T => {
-  budget.left -= 1;
-  if (budget.left < 0) throw new Error("A spec expande $ref demais.");
+  spend(budget);
   if (Array.isArray(node)) return node.map((item) => resolveRefs(item, root, budget, seen)) as T;
   if (!node || typeof node !== "object") return node;
   const ref = (node as { $ref?: unknown }).$ref;

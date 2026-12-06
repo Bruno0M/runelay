@@ -20,3 +20,5 @@ export const CROSS_ORIGIN_SAFE_HEADERS = new Set([
 export const SPEC_FETCH_TIMEOUT_MS = 15_000;
 
 export const MAX_REF_NODES = 10_000;
+
+export const MAX_SPEC_REF_NODES = 250_000;
