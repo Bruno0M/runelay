@@ -1,6 +1,7 @@
 import {
   ArrowLeft02Icon,
   Delete02Icon,
+  MoreHorizontalIcon,
   PencilEdit02Icon,
   RefreshIcon,
   UserAdd01Icon,
@@ -8,10 +9,12 @@ import {
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { SourceView } from "@runelay/shared";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/ui/action/button";
-import { IconAction } from "@/components/ui/action/icon-action";
 import { ConfirmPopover } from "@/components/ui/overlay/confirm-popover";
+import { DropdownMenu } from "@/components/ui/overlay/dropdown-menu";
+import { DropdownMenuItem } from "@/components/ui/overlay/dropdown-menu-item";
+import { DropdownMenuSeparator } from "@/components/ui/overlay/dropdown-menu-separator";
 import { formatDate } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { AddAccountDialog } from "@/modules/catalog/components/add-account-dialog";
@@ -46,6 +49,9 @@ export function SourceDetail({ source, oauthError }: SourceDetailProps) {
   const [renaming, setRenaming] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const confirmAfterCloseRef = useRef(false);
   const canEdit = useCan("connections.edit");
   const canDelete = useCan("connections.delete");
   const canCreate = useCan("connections.create");
@@ -68,42 +74,77 @@ export function SourceDetail({ source, oauthError }: SourceDetailProps) {
         {t("sources.back")}
       </Link>
 
-      <header className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start">
-        <div className="flex min-w-0 flex-col gap-1 sm:flex-1">
-          <div className="flex items-center gap-2">
-            <SourceStatusDot status={status} enabled={enabled} local={local} />
-            <ConnectorIcon name={name} icon={source.icon} />
-            <h1 className="truncate text-lg font-semibold">{name}</h1>
-            {canEdit && (
-              <IconAction
-                icon={PencilEdit02Icon}
-                label={t("sources.rename.action")}
-                onClick={() => setRenaming(true)}
-              />
-            )}
-            <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
-              {t(KIND_LABEL[config.kind])}
-            </span>
-            {source.visibility === "private" && <PrivateBadge />}
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <ConnectorIcon name={name} icon={source.icon} />
+          <div className="flex min-w-0 flex-col">
+            <div className="flex items-center gap-2">
+              <h1 className="truncate text-lg font-semibold">{name}</h1>
+              <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
+                {t(KIND_LABEL[config.kind])}
+              </span>
+              {source.visibility === "private" && <PrivateBadge />}
+            </div>
+            <p className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+              <SourceStatusDot status={status} enabled={enabled} local={local} />
+              {!enabled ? t("sources.status.paused") : local ? t("sources.status.agentLocal") : t(STATUS_LABEL[status])}{" "}
+              · {t.plural("sources.tools", toolCount)}
+              {connectedAt && <> · {t("sources.loginOn", { date: formatDate(connectedAt) })}</>}
+            </p>
           </div>
-          <p className="text-[13px] text-muted-foreground">
-            {!enabled ? t("sources.status.paused") : local ? t("sources.status.agentLocal") : t(STATUS_LABEL[status])} ·{" "}
-            {t.plural("sources.tools", toolCount)} · {t("sources.loginOn", { date: formatDate(connectedAt) })}
-          </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <IconAction
-            icon={RefreshIcon}
-            label={t("sources.test")}
-            onClick={() => test.mutate()}
-            spinning={test.isPending}
-            disabled={test.isPending}
-          />
+        <div className="flex items-center gap-2">
+          <SourceConnectButton source={source} />
+          <DropdownMenu
+            open={menuOpen}
+            onOpenChange={setMenuOpen}
+            className="w-52"
+            onCloseAutoFocus={(event) => {
+              if (!confirmAfterCloseRef.current) return;
+              confirmAfterCloseRef.current = false;
+              event.preventDefault();
+              setRemoving(true);
+            }}
+            trigger={
+              <Button ref={menuButtonRef} variant="ghost" size="icon-sm" aria-label={t("catalog.options", { name })}>
+                <HugeiconsIcon icon={MoreHorizontalIcon} size={17} strokeWidth={1.6} />
+              </Button>
+            }
+          >
+            <DropdownMenuItem icon={RefreshIcon} disabled={test.isPending} onSelect={() => test.mutate()}>
+              {t("sources.test")}
+            </DropdownMenuItem>
+            {canEdit && (
+              <DropdownMenuItem icon={PencilEdit02Icon} onSelect={() => setRenaming(true)}>
+                {t("sources.rename.action")}
+              </DropdownMenuItem>
+            )}
+            {canCreate && canAddAccount && (
+              <DropdownMenuItem icon={UserAdd01Icon} onSelect={() => setAdding(true)}>
+                {t("catalog.addAccount.action")}
+              </DropdownMenuItem>
+            )}
+            {canDelete && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  icon={Delete02Icon}
+                  destructive
+                  onSelect={() => {
+                    confirmAfterCloseRef.current = true;
+                    setMenuOpen(false);
+                  }}
+                >
+                  {t("sources.remove")}
+                </DropdownMenuItem>
+              </>
+            )}
+          </DropdownMenu>
           {canDelete && (
             <ConfirmPopover
               open={removing}
               onOpenChange={setRemoving}
-              trigger={<IconAction icon={Delete02Icon} label={t("sources.remove")} tone="destructive" />}
+              anchorRef={menuButtonRef}
               title={t("sources.removeTitle", { name })}
               description={t.plural("sources.removeDescription", toolCount)}
               confirmLabel={t("sources.remove")}
@@ -113,7 +154,6 @@ export function SourceDetail({ source, oauthError }: SourceDetailProps) {
               }}
             />
           )}
-          <SourceConnectButton source={source} />
           {canCreate && canAddAccount && (
             <AddAccountDialog
               key={name}
@@ -122,12 +162,6 @@ export function SourceDetail({ source, oauthError }: SourceDetailProps) {
               createAccount={(accountName) => addSourceAccount(name, accountName)}
               open={adding}
               onOpenChange={setAdding}
-              trigger={
-                <Button size="sm" variant="glass">
-                  <HugeiconsIcon icon={UserAdd01Icon} strokeWidth={1.6} />
-                  {t("catalog.addAccount.action")}
-                </Button>
-              }
             />
           )}
         </div>
@@ -138,7 +172,7 @@ export function SourceDetail({ source, oauthError }: SourceDetailProps) {
           {t("sources.agentLocalHint")}
         </p>
       ) : (
-        (loginError ?? error) && (
+        (loginError ?? (status === "needs_auth" ? undefined : error)) && (
           <p className="rounded-lg bg-destructive/10 px-3 py-2 text-[13px] break-words text-destructive">
             {loginError ? t("sources.loginFailed", { error: loginError }) : error}
           </p>
