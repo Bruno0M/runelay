@@ -36,9 +36,11 @@ export function SourceBulkBar({ names, onDone }: SourceBulkBarProps) {
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: 12, scale: 0.98 }}
       transition={UI_SPRING}
-      className="sticky bottom-4 z-10 mx-auto flex max-w-full flex-wrap items-center justify-center gap-1 rounded-xl bg-popover p-1.5 text-popover-foreground shadow-xl"
+      className="sticky bottom-4 z-10 mx-auto flex w-fit max-w-full items-center gap-1 overflow-x-auto whitespace-nowrap rounded-xl bg-popover p-1.5 text-popover-foreground shadow-xl"
     >
-      <span className="px-2 text-[13px] font-medium tabular-nums">{t.plural("teams.bulk.selected", names.length)}</span>
+      <span className="shrink-0 px-2 text-[13px] font-medium tabular-nums">
+        {t.plural("teams.bulk.selected", names.length)}
+      </span>
       {license?.licensed ? (
         <>
           <Button variant="ghost" size="sm" onClick={() => changeVisibility("shared")}>
