@@ -24,7 +24,6 @@ export const skillDirectories = (home, customDir) =>
         join(home, ".agents", "skills"),
         join(home, ".codex", "skills"),
         join(home, ".cursor", "skills"),
-        join(home, ".cursor", "skills-cursor"),
         join(home, ".grok", "skills"),
         join(home, ".gemini", "skills"),
         join(home, ".config", "opencode", "skills"),
