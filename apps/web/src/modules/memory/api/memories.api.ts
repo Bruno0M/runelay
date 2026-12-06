@@ -1,4 +1,6 @@
 import type {
+  BulkDeleteView,
+  BulkMemoryDeleteInput,
   BulkMemoryVisibilityInput,
   BulkUpdateView,
   CreateMemoryInput,
@@ -76,3 +78,6 @@ export const deleteMemory = (slug: string) => api.delete<null>(`/memories/${enco
 
 export const updateMemoriesVisibility = (input: BulkMemoryVisibilityInput) =>
   api.patch<BulkUpdateView>("/memories/bulk/visibility", input);
+
+export const deleteMemories = (input: BulkMemoryDeleteInput) =>
+  api.post<BulkDeleteView>("/memories/bulk/delete", input);

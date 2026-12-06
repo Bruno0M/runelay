@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import type { BulkUpdateView, MemberView, MemoryView, SkillView, SourceView } from "@runelay/shared";
+import type { BulkDeleteView, BulkUpdateView, MemberView, MemoryView, SkillView, SourceView } from "@runelay/shared";
 import { db } from "@/db/connection";
 import { PRIVATE_SHARED_FORBIDDEN_MESSAGE } from "@/modules/organizations/constants/team.constants";
 import { canPrivatizeShared } from "@/shared/utils/visibility";
@@ -135,6 +135,17 @@ describe("turning shared items private", () => {
     expect(byMember.status).toBe(200);
     expect((await body<BulkUpdateView>(byMember)).data).toEqual({ updated: 0 });
     expect((await body<MemoryView>(await call("/v1/memories/team-memo", as(owner)))).data.visibility).toBe("shared");
+  });
+
+  test("bulk memory delete removes only memories the viewer sees", async () => {
+    const remove = (auth: Auth, slugs: string[]) => send(auth, "POST", "/v1/memories/bulk/delete", { slugs });
+    expect((await createMemory(as(owner), "bulk-gone")).status).toBe(201);
+    expect((await createMemory(as(admin), "admin-secret", { visibility: "private" })).status).toBe(201);
+    const byOwner = await remove(as(owner), ["bulk-gone", "admin-secret", "ghost"]);
+    expect((await body<BulkDeleteView>(byOwner)).data).toEqual({ deleted: 1 });
+    expect((await call("/v1/memories/bulk-gone", as(owner))).status).toBe(404);
+    expect((await call("/v1/memories/admin-secret", as(admin))).status).toBe(200);
+    expect((await remove(as(owner), [])).status).toBe(400);
   });
 
   test("role lookups that fail surface as STORAGE_FAILED", async () => {

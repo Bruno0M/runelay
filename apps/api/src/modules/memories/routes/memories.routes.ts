@@ -1,5 +1,6 @@
 import {
   activityRangeSchema,
+  bulkMemoryDeleteSchema,
   bulkMemoryFolderSchema,
   bulkMemoryVisibilitySchema,
   createMemorySchema,
@@ -11,6 +12,7 @@ import { Hono } from "hono";
 import { requireOrganization } from "@/modules/auth/middlewares/authenticate";
 import {
   createMemory,
+  deleteMemories,
   deleteMemory,
   describeMemoryGraph,
   describeMemoryHealth,
@@ -56,6 +58,9 @@ export const memoriesRoutes = new Hono<AppEnv>()
       if (allowed.error) return respond(c, allowed);
       return respond(c, setMemoriesVisibility(c.var.organizationId, input, c.var.viewerId));
     },
+  )
+  .post("/bulk/delete", requirePermission("memories.delete"), validate("json", bulkMemoryDeleteSchema), (c) =>
+    respond(c, deleteMemories(c.var.organizationId, c.req.valid("json"), c.var.viewerId)),
   )
   .post("/import", requirePermission("memories.write"), validate("json", importMemoriesSchema), (c) =>
     respond(c, importMemories(c.var.organizationId, c.req.valid("json"), c.var.viewerId)),

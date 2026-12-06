@@ -320,6 +320,37 @@ export const deleteMemoryRow = (organizationId: string, slug: string, viewerId: 
   return deleted.data ? ok(null) : fail("MEMORY_NOT_FOUND", `Memória "${slug}" não encontrada.`);
 };
 
+export const deleteMemoryRows = (
+  organizationId: string,
+  slugs: string[],
+  viewerId: string | null = null,
+): Result<number> =>
+  attemptSync(
+    db.transaction(() => {
+      const removed = db
+        .query<{ slug: string }, [string, string, string | null]>(
+          `DELETE FROM memories
+           WHERE organization_id = ? AND slug IN (SELECT value FROM json_each(?)) AND ${visibleTo("memories")}
+           RETURNING slug`,
+        )
+        .all(organizationId, JSON.stringify(slugs), viewerId);
+      const targets = JSON.stringify(removed.map(({ slug }) => slug));
+      const bySlug = "IN (SELECT value FROM json_each(?))";
+      db.query(`DELETE FROM source_context WHERE organization_id = ? AND kind = 'memory' AND slug ${bySlug}`).run(
+        organizationId,
+        targets,
+      );
+      db.query(`DELETE FROM memory_links WHERE organization_id = ? AND from_slug ${bySlug}`).run(
+        organizationId,
+        targets,
+      );
+      db.query(`DELETE FROM memory_versions WHERE organization_id = ? AND slug ${bySlug}`).run(organizationId, targets);
+      db.query(`DELETE FROM memories_fts WHERE organization_id = ? AND slug ${bySlug}`).run(organizationId, targets);
+      return removed.length;
+    }),
+    "STORAGE_FAILED",
+  );
+
 export const listVersions = (
   organizationId: string,
   slug: string,

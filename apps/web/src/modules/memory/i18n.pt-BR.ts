@@ -168,6 +168,9 @@ export const memoryMessages = {
   bulk: {
     shared: { one: "{count} memória agora é do time.", other: "{count} memórias agora são do time." },
     madePrivate: { one: "{count} memória agora é só sua.", other: "{count} memórias agora são só suas." },
+    deleteTitle: { one: "Remover {count} memória?", other: "Remover {count} memórias?" },
+    deleteDescription: "Os agentes deixam de ler essas memórias. As que citam elas ficam com link quebrado.",
+    deleted: { one: "{count} memória removida.", other: "{count} memórias removidas." },
   },
   versions: {
     title: "Versões",

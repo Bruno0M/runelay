@@ -19,6 +19,8 @@ export const MEMORY_REF_COLUMNS = "m.slug, m.name, m.updated_at AS updatedAt";
 
 export const SIMILAR_LIMIT = 3;
 
+export const SIMILAR_BODY_TERMS = 12;
+
 export const SIMILAR_TOKEN = /[\p{L}\p{N}_]{4,}/gu;
 
 export const SIMILAR_HINT =
