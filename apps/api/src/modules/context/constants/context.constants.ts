@@ -4,6 +4,8 @@ export const BRIEF_MAX_CHARS = 12_000;
 
 export const BRIEF_MEMORY_SHARE = 0.6;
 
+export const BRIEF_FOLDER_LIST_BUDGET = 3_000;
+
 export const BRIEF_NAME_MAX_CHARS = 120;
 
 export const BRIEF_DESCRIPTION_MAX_CHARS = 300;

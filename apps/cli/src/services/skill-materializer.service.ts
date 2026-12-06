@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 import {
   attemptSync,
@@ -40,6 +40,8 @@ const DEFAULT_DEPS: SkillMaterializeDeps = {
   exportSkills,
 };
 
+const STAGING_SUFFIX = ".runelay-tmp";
+
 const markerOf = (directory: string) => {
   const marker = join(directory, SKILL_MARKER_FILE);
   return existsSync(marker) ? readFileSync(marker, "utf8").trim() : null;
@@ -55,7 +57,7 @@ const entryOf = ({ name, description, body }: SkillExportView) =>
 
 const replaceFolder = (target: string, skill: SkillExportView) =>
   attemptSync(() => {
-    const staging = `${target}.runelay-tmp`;
+    const staging = `${target}${STAGING_SUFFIX}`;
     rmSync(staging, { recursive: true, force: true });
     mkdirSync(staging, { recursive: true });
     writeFileSync(join(staging, SKILL_ENTRY_FILE), entryOf(skill));
@@ -71,6 +73,26 @@ const replaceFolder = (target: string, skill: SkillExportView) =>
     renameSync(staging, target);
     return null;
   }, "STORAGE_FAILED");
+
+const pruneTarget = (root: string, enabledSlugs: ReadonlySet<string>) => {
+  const entries = attemptSync(() => readdirSync(root, { withFileTypes: true }), "STORAGE_FAILED");
+  if (entries.error) return [];
+  return entries.data.flatMap((entry) => {
+    if (!entry.isDirectory()) return [];
+    const path = join(root, entry.name);
+    if (entry.name.endsWith(STAGING_SUFFIX)) {
+      attemptSync(() => rmSync(path, { recursive: true, force: true }), "STORAGE_FAILED");
+      return [];
+    }
+    if (enabledSlugs.has(entry.name) || markerOf(path) === null) return [];
+    const removed = attemptSync(() => rmSync(path, { recursive: true, force: true }), "STORAGE_FAILED");
+    return [
+      removed.error
+        ? { slug: entry.name, outcome: "failed" as const, message: removed.error.message }
+        : { slug: entry.name, outcome: "removed" as const },
+    ];
+  });
+};
 
 export const resolveSkillTargets = ({
   customDir = cliEnv.RUNELAY_SKILLS_DIR,
@@ -129,6 +151,11 @@ export const materializeSkills = async (
     path: target.path,
     results: [],
   }));
+
+  const enabledSlugs = new Set(skills.data.map((skill) => skill.slug));
+  targets.data.forEach((target, targetIndex) => {
+    summaries[targetIndex]?.results.push(...pruneTarget(target.path, enabledSlugs));
+  });
 
   const pendingBySlug = new Map<string, PendingTargetWrite[]>();
 

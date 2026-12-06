@@ -60,7 +60,8 @@ export const COMMAND_GUIDE = {
   pull: {
     usage: "pull",
     summary: "Write the runelay rule to every agent's global instructions and fetch new skills",
-    details: "--agents claude,codex,cursor,grok,gemini,antigravity,opencode,agents | --skills-dir <path>",
+    details:
+      "--agents claude,codex,cursor,grok,gemini,antigravity,opencode,agents | --skills-dir <path> | --folder <name> writes only that folder's memory index to ./CLAUDE.local.md",
   },
   skills: {
     usage: "skills add <source>",

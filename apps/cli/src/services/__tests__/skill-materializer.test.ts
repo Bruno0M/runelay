@@ -186,4 +186,44 @@ describe("materializeSkills", () => {
       ["antigravity", "failed", "server offline"],
     ]);
   });
+  test("removes marked folders no longer enabled on the server and keeps unmarked local folders", async () => {
+    const root = makeTempDir();
+    const staleDir = join(root, "old-skill");
+    mkdirSync(staleDir, { recursive: true });
+    writeFileSync(join(staleDir, "SKILL.md"), "# old\n");
+    writeFileSync(join(staleDir, SKILL_MARKER_FILE), "2026-11-01T00:00:00.000Z\n");
+    const localDir = join(root, "my-local");
+    mkdirSync(localDir, { recursive: true });
+    writeFileSync(join(localDir, "SKILL.md"), "# mine\n");
+    const stagingDir = join(root, "pr.runelay-tmp");
+    mkdirSync(stagingDir, { recursive: true });
+
+    const deps: SkillMaterializeDeps = {
+      listEnabledSkills: async () => ok([]),
+      exportSkills: async () => ok([]),
+    };
+
+    const result = await materializeSkills(CONNECTION, { customDir: root, deps });
+    expect(result.error).toBeNull();
+    expect(result.data?.[0]?.results).toEqual([{ slug: "old-skill", outcome: "removed" }]);
+    expect(existsSync(staleDir)).toBe(false);
+    expect(existsSync(stagingDir)).toBe(false);
+    expect(readFileSync(join(localDir, "SKILL.md"), "utf8")).toBe("# mine\n");
+  });
+
+  test("does not prune when listing skills fails", async () => {
+    const root = makeTempDir();
+    const markedDir = join(root, "kept");
+    mkdirSync(markedDir, { recursive: true });
+    writeFileSync(join(markedDir, SKILL_MARKER_FILE), "2026-11-01T00:00:00.000Z\n");
+
+    const deps: SkillMaterializeDeps = {
+      listEnabledSkills: async () => fail("UPSTREAM_FAILED", "server offline"),
+      exportSkills: async () => ok([]),
+    };
+
+    const result = await materializeSkills(CONNECTION, { customDir: root, deps });
+    expect(result.error?.code).toBe("UPSTREAM_FAILED");
+    expect(existsSync(markedDir)).toBe(true);
+  });
 });

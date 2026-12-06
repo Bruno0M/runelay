@@ -52,7 +52,6 @@ export const SKILL_SOURCES: AgentDirectory[] = cliEnv.RUNELAY_SKILLS_DIR
   ? [{ agent: "Custom", path: cliEnv.RUNELAY_SKILLS_DIR }]
   : deduplicateDirectories([
       ...SKILL_TARGETS.map(({ agent, path }) => ({ agent, path })),
-      { agent: "Cursor", path: `${HOME}/.cursor/skills-cursor` },
       { agent: "Antigravity", path: `${HOME}/.gemini/antigravity-cli/skills` },
     ]);
 
@@ -97,6 +96,8 @@ export const LIMITS = {
 };
 
 export const CONTEXT_START_MARKER = "<!-- runelay:start -->";
+
+export const LOCAL_BRIEF_FILE = "CLAUDE.local.md";
 
 export const CONTEXT_END_MARKER = "<!-- runelay:end -->";
 

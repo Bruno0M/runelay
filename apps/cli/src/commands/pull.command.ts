@@ -1,11 +1,12 @@
+import { join } from "node:path";
 import { fail, ok, type Result } from "@runelay/shared";
 import { cliEnv } from "@/config/env";
-import { INSTRUCTION_TARGETS, SKILL_TARGETS } from "@/constants/context.constants";
+import { INSTRUCTION_TARGETS, LOCAL_BRIEF_FILE, SKILL_TARGETS } from "@/constants/context.constants";
 import { plural, shortPath } from "@/lib/format";
 import { terminalText } from "@/lib/sanitize";
 import { dim } from "@/lib/terminal";
 import { formatRow, printCard, startStep } from "@/lib/ui";
-import { writeBriefs } from "@/services/brief-writer.service";
+import { writeBriefs, writeLocalBrief } from "@/services/brief-writer.service";
 import { resolveConnection } from "@/services/config.service";
 import { fetchBrief } from "@/services/runelay-api.service";
 import { materializeSkills } from "@/services/skill-materializer.service";
@@ -15,6 +16,7 @@ import type { SkillPullOutcome } from "@/types/skill-pull.types";
 export interface PullOptions {
   agents?: string[];
   customDir?: string;
+  folder?: string;
 }
 
 const VALID_SKILL_AGENTS = new Set<string>(SKILL_TARGETS.map((target) => target.id));
@@ -22,6 +24,7 @@ const VALID_SKILL_AGENTS = new Set<string>(SKILL_TARGETS.map((target) => target.
 export const parsePullOptions = (args: string[]): Result<PullOptions> => {
   const agents: string[] = [];
   let customDir: string | undefined;
+  let folder: string | undefined;
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index] ?? "";
     if (arg === "--agents" || arg === "-a") {
@@ -57,6 +60,17 @@ export const parsePullOptions = (args: string[]): Result<PullOptions> => {
       customDir = arg.slice("--skills-dir=".length);
       continue;
     }
+    if (arg === "--folder") {
+      const value = args[index + 1];
+      if (!value || value.startsWith("-")) return fail("INVALID_INPUT", "Provide a folder name after --folder.");
+      folder = value;
+      index += 1;
+      continue;
+    }
+    if (arg.startsWith("--folder=")) {
+      folder = arg.slice("--folder=".length);
+      continue;
+    }
     return fail("INVALID_INPUT", `Unknown option: ${arg}`);
   }
   if (agents.length > 0) {
@@ -65,7 +79,7 @@ export const parsePullOptions = (args: string[]): Result<PullOptions> => {
       return fail("INVALID_INPUT", `Unknown agent: ${unknown.join(", ")}. Use: ${[...VALID_SKILL_AGENTS].join(", ")}`);
     }
   }
-  return ok({ agents: agents.length ? [...new Set(agents)] : undefined, customDir });
+  return ok({ agents: agents.length ? [...new Set(agents)] : undefined, customDir, folder });
 };
 
 export const writeInstructionBriefs = async (connection: Connection, selectedAgents?: readonly string[]) => {
@@ -103,6 +117,7 @@ const OUTCOME_LABELS: Record<SkillPullOutcome, string> = {
   updated: "updated",
   unchanged: "unchanged",
   local: "already local",
+  removed: "removed",
   failed: "failed",
 };
 
@@ -126,7 +141,8 @@ const pullSkills = async (connection: Connection, options: PullOptions = {}) => 
     const line = [...targetCounts].map(([outcome, total]) => `${total} ${OUTCOME_LABELS[outcome]}`).join(" · ");
     const targetFailures = target.results.filter((result) => result.outcome === "failed");
     totalFailures += targetFailures.length;
-    const changed = (targetCounts.get("created") ?? 0) + (targetCounts.get("updated") ?? 0) > 0;
+    const changed =
+      (targetCounts.get("created") ?? 0) + (targetCounts.get("updated") ?? 0) + (targetCounts.get("removed") ?? 0) > 0;
     step.row(
       formatRow({
         tone: targetFailures.length ? "warn" : changed ? "ok" : "skip",
@@ -163,11 +179,25 @@ export const runPull = async (connection: Connection, options: PullOptions = {})
   return { files: briefs.current, counts: skills.counts, warnings: briefs.failed + skills.failed };
 };
 
+const pullFolderIndex = async (connection: Connection, folder: string) => {
+  const step = startStep(`Writing the ${terminalText(folder, 64)} memory index`);
+  const written = await writeLocalBrief(
+    () => fetchBrief(connection, "claude", folder),
+    join(process.cwd(), LOCAL_BRIEF_FILE),
+  );
+  if (written.error) {
+    process.exitCode = 1;
+    step.fail(written.error.message);
+  } else step.done(`${LOCAL_BRIEF_FILE} ${written.data ? "updated" : "already up to date"}`);
+  return ok(null);
+};
+
 export const pullCommand = async (args: string[] = []): Promise<Result<null>> => {
   const parsed = parsePullOptions(args);
   if (parsed.error) return parsed;
   const connection = resolveConnection();
   if (connection.error) return connection;
+  if (parsed.data.folder) return pullFolderIndex(connection.data, parsed.data.folder);
   const pulled = await runPull(connection.data, parsed.data);
   printCard({
     title: "Pulled",

@@ -90,8 +90,12 @@ export const pushMemories = (connection: Connection, memories: ImportedMemoryInp
 export const pushSkills = (connection: Connection, skills: ImportedSkillInput[]) =>
   authed<Partial<ImportResultView>>(connection, "POST", "/skills/import", { skills });
 
-export const fetchBrief = (connection: Connection, client: ContextClient) =>
-  authed<ContextBriefView>(connection, "GET", `/context/brief?client=${client}`);
+export const fetchBrief = (connection: Connection, client: ContextClient, folder?: string) =>
+  authed<ContextBriefView>(
+    connection,
+    "GET",
+    `/context/brief?${new URLSearchParams(folder ? { client, folder, scope: "index" } : { client })}`,
+  );
 
 export const listEnabledSkills = async (connection: Connection): Promise<Result<SkillListItemView[]>> => {
   const skills: SkillListItemView[] = [];
