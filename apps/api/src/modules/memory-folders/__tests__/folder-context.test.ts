@@ -176,7 +176,13 @@ describe("brief and instructions grouped by folder", () => {
 describe("brief filtered by folder", () => {
   test("a folder filter keeps only unfiled memories and that folder with its subfolders", async () => {
     const other = await post<MemoryFolderView>("/v1/memory-folders", { name: "Other", color: "blue" });
-    await post("/v1/memories", { slug: "other-note", name: "Other note", folderId: other.id, type: "project", body: "x" });
+    await post("/v1/memories", {
+      slug: "other-note",
+      name: "Other note",
+      folderId: other.id,
+      type: "project",
+      body: "x",
+    });
     const scoped = async (query: string) =>
       (await body<ContextBriefView>(await call(`/v1/context/brief${query}`, { cookie: owner.cookie }))).data.markdown;
     const full = await scoped("?folder=ops");

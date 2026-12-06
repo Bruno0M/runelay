@@ -141,7 +141,8 @@ const pullSkills = async (connection: Connection, options: PullOptions = {}) => 
     const line = [...targetCounts].map(([outcome, total]) => `${total} ${OUTCOME_LABELS[outcome]}`).join(" · ");
     const targetFailures = target.results.filter((result) => result.outcome === "failed");
     totalFailures += targetFailures.length;
-    const changed = (targetCounts.get("created") ?? 0) + (targetCounts.get("updated") ?? 0) + (targetCounts.get("removed") ?? 0) > 0;
+    const changed =
+      (targetCounts.get("created") ?? 0) + (targetCounts.get("updated") ?? 0) + (targetCounts.get("removed") ?? 0) > 0;
     step.row(
       formatRow({
         tone: targetFailures.length ? "warn" : changed ? "ok" : "skip",
