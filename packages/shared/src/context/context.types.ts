@@ -11,6 +11,10 @@ export interface ContextHitView {
   name: string;
   description: string;
   snippet: string;
+  type: string | null;
+  folderId: string | null;
+  folder: string | null;
+  updatedAt: string;
 }
 
 export interface ContextBriefView {

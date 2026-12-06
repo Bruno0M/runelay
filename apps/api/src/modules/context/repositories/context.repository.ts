@@ -20,13 +20,24 @@ import { resolveMemoryFolder } from "@/modules/memory-folders/services/memory-fo
 import { toFtsQuery } from "@/shared/utils/fts-query";
 import { visibleTo } from "@/shared/utils/visibility";
 
+const MEMORY_DETAILS = `m.type, m.folder_id AS folderId,
+    CASE WHEN p.id IS NULL THEN f.name ELSE p.name || ' / ' || f.name END AS folder, m.updated_at AS updatedAt`;
+
+const MEMORY_FOLDER_JOIN = `LEFT JOIN memory_folders f ON f.organization_id = m.organization_id AND f.id = m.folder_id
+  LEFT JOIN memory_folders p ON p.organization_id = f.organization_id AND p.id = f.parent_id`;
+
+const HIT_COLUMNS = "kind, slug, name, description, snippet, type, folderId, folder, updatedAt";
+
 const MEMORY_HITS = `SELECT 'memory' AS kind, memories_fts.slug, memories_fts.name, memories_fts.description,
-    snippet(memories_fts, -1, '**', '**', '...', ${SNIPPET_TOKENS}) AS snippet, bm25(memories_fts, 4, 6, 3, 1) AS rank
+    snippet(memories_fts, -1, '**', '**', '...', ${SNIPPET_TOKENS}) AS snippet, ${MEMORY_DETAILS},
+    bm25(memories_fts, 4, 6, 3, 1) AS rank
   FROM memories_fts JOIN memories m ON m.organization_id = memories_fts.organization_id AND m.slug = memories_fts.slug
+  ${MEMORY_FOLDER_JOIN}
   WHERE memories_fts MATCH ? AND memories_fts.organization_id = ? AND ${visibleTo("m")}`;
 
 const SKILL_HITS = `SELECT 'skill' AS kind, skills_fts.slug, skills_fts.name, skills_fts.description,
-    snippet(skills_fts, -1, '**', '**', '...', ${SNIPPET_TOKENS}) AS snippet, bm25(skills_fts, 4, 6, 3, 1) AS rank
+    snippet(skills_fts, -1, '**', '**', '...', ${SNIPPET_TOKENS}) AS snippet,
+    NULL AS type, NULL AS folderId, NULL AS folder, s.updated_at AS updatedAt, bm25(skills_fts, 4, 6, 3, 1) AS rank
   FROM skills_fts JOIN skills s ON s.organization_id = skills_fts.organization_id AND s.slug = skills_fts.slug
   WHERE skills_fts MATCH ? AND skills_fts.organization_id = ? AND s.enabled = 1 AND ${visibleTo("s")}`;
 
@@ -40,7 +51,8 @@ const listFolderMemories = (
     () =>
       db
         .query<ContextHitView, SQLQueryBindings[]>(
-          `SELECT 'memory' AS kind, m.slug, m.name, m.description, '' AS snippet FROM memories m
+          `SELECT 'memory' AS kind, m.slug, m.name, m.description, '' AS snippet, ${MEMORY_DETAILS}
+           FROM memories m ${MEMORY_FOLDER_JOIN}
            WHERE m.organization_id = ? AND ${visibleTo("m")} AND ${folderScope("m")}
            ORDER BY m.pinned DESC, m.updated_at DESC LIMIT ?`,
         )
@@ -73,7 +85,7 @@ export const searchContext = (
     () =>
       db
         .query<ContextHitView, SQLQueryBindings[]>(
-          `SELECT kind, slug, name, description, snippet FROM (
+          `SELECT ${HIT_COLUMNS} FROM (
              SELECT *, ROW_NUMBER() OVER (PARTITION BY kind ORDER BY rank) AS position
              FROM (${parts.join(" UNION ALL ")})
            ) ORDER BY position, kind LIMIT ?`,

@@ -10,6 +10,7 @@ import {
 } from "@runelay/shared";
 import { Hono } from "hono";
 import { requireOrganization } from "@/modules/auth/middlewares/authenticate";
+import { MEMORY_PIN_API_KEY_MESSAGE } from "@/modules/memories/constants/memory.constants";
 import {
   createMemory,
   deleteMemories,
@@ -25,7 +26,7 @@ import {
   updateMemory,
 } from "@/modules/memories/services/memory.service";
 import { requirePermission } from "@/modules/organizations/middlewares/require-permission";
-import { respond } from "@/shared/http";
+import { respond, respondError } from "@/shared/http";
 import type { AppEnv } from "@/shared/types/app.types";
 import { allowVisibility } from "@/shared/utils/visibility";
 import { validate } from "@/shared/validator";
@@ -37,6 +38,7 @@ export const memoriesRoutes = new Hono<AppEnv>()
   )
   .post("/", requirePermission("memories.write"), validate("json", createMemorySchema), async (c) => {
     const input = c.req.valid("json");
+    if (input.pinned && c.var.authMethod !== "session") return respondError(c, "FORBIDDEN", MEMORY_PIN_API_KEY_MESSAGE);
     const allowed = await allowVisibility(input.visibility, c.var.viewerId);
     if (allowed.error) return respond(c, allowed);
     return respond(c, createMemory(c.var.organizationId, input, null, c.var.viewerId), 201);
@@ -63,11 +65,14 @@ export const memoriesRoutes = new Hono<AppEnv>()
     respond(c, deleteMemories(c.var.organizationId, c.req.valid("json"), c.var.viewerId)),
   )
   .post("/import", requirePermission("memories.write"), validate("json", importMemoriesSchema), (c) =>
-    respond(c, importMemories(c.var.organizationId, c.req.valid("json"), c.var.viewerId)),
+    respond(c, importMemories(c.var.organizationId, c.req.valid("json"), c.var.viewerId, c.var.authMethod)),
   )
   .get("/:slug", (c) => respond(c, findMemory(c.var.organizationId, c.req.param("slug"), c.var.viewerId)))
   .patch("/:slug", requirePermission("memories.write"), validate("json", updateMemorySchema), async (c) => {
     const input = c.req.valid("json");
+    if (input.pinned !== undefined && c.var.authMethod !== "session") {
+      return respondError(c, "FORBIDDEN", MEMORY_PIN_API_KEY_MESSAGE);
+    }
     const allowed = await allowVisibility(input.visibility, c.var.viewerId);
     if (allowed.error) return respond(c, allowed);
     return respond(c, updateMemory(c.var.organizationId, c.req.param("slug"), input, c.var.viewerId));

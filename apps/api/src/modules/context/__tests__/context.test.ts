@@ -67,6 +67,23 @@ describe("context search", () => {
     expect(data.find((hit) => hit.slug === "zorbix-skill")?.snippet).toContain("**");
   });
 
+  test("hits carry type, folder and updatedAt, with nulls for skills and unfiled memories", async () => {
+    const { data } = await body<ContextHitView[]>(await search(owner, "query=zorbix&limit=30"));
+    expect(data.find((hit) => hit.slug === "how-to-work")).toMatchObject({
+      type: "feedback",
+      folderId: null,
+      folder: null,
+      updatedAt: expect.any(String),
+    });
+    expect(data.find((hit) => hit.slug === "about-me")?.type).toBe("user");
+    expect(data.find((hit) => hit.slug === "zorbix-skill")).toMatchObject({
+      type: null,
+      folderId: null,
+      folder: null,
+      updatedAt: expect.any(String),
+    });
+  });
+
   test("filters by kind and limit", async () => {
     const memories = (await body<ContextHitView[]>(await search(owner, "query=zorbix&kind=memory"))).data;
     expect(memories.every((hit) => hit.kind === "memory")).toBe(true);

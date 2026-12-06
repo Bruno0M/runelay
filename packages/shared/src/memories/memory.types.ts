@@ -9,7 +9,9 @@ import type {
   importMemoriesSchema,
   listMemoriesSchema,
   memoryImportItemSchema,
+  memoryListToolSchema,
   memoryTypeSchema,
+  memoryUpdateToolSchema,
   memoryWriteSchema,
   updateMemorySchema,
 } from "./memory.schema";
@@ -25,6 +27,8 @@ export type MemoryWriteInput = z.infer<typeof memoryWriteSchema>;
 export type MemoryImportItemInput = z.infer<typeof memoryImportItemSchema>;
 export type BulkMemoryFolderInput = z.infer<typeof bulkMemoryFolderSchema>;
 export type BulkMemoryVisibilityInput = z.infer<typeof bulkMemoryVisibilitySchema>;
+export type MemoryListToolInput = z.infer<typeof memoryListToolSchema>;
+export type MemoryUpdateToolInput = z.infer<typeof memoryUpdateToolSchema>;
 export type BulkMemoryDeleteInput = z.infer<typeof bulkMemoryDeleteSchema>;
 
 export interface BulkDeleteView {

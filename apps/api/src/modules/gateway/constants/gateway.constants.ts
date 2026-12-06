@@ -52,4 +52,13 @@ export const TOOL_DESCRIPTIONS = {
   writeSkill:
     "Create or update a skill by slug. Call it when the user asks to save a reusable procedure or workflow. body is the full SKILL.md instructions; extra files go through write_skill_file.",
   writeSkillFile: "Create or replace one extra file of an existing skill by its relative path.",
+  listMemories:
+    'List memories page by page, pinned first then newest; pass nextCursor back as cursor until it is null. folder takes a folder name or id ("none" lists unfiled memories, subfolders are included); query is full-text.',
+  updateMemory:
+    "Change a memory's name, description, type, folder or visibility without resending the body. With slugs (up to 200) it changes only folder and visibility of many memories at once. folderId: null unfiles.",
+  deleteMemory: "Delete a memory for good, with its versions and links. Only when the user asked for it.",
+  listMemoryVersions: "List the earlier contents of a memory, newest first. Restore one by passing it to write_memory.",
+  listFolders: "List every memory folder with its id, parentId (subfolders) and memory count.",
+  createFolder: "Create a memory folder. parentId (a root folder id) makes it a subfolder; color defaults to blue.",
+  deleteSkill: "Delete a skill for good, with its extra files. Only when the user asked for it.",
 };

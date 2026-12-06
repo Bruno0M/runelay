@@ -88,6 +88,9 @@ export const memoryImportToolSchema = z.object({
         description: z.string().optional(),
         type: z.string().optional(),
         createdAt: z.string().optional(),
+        visibility: visibilitySchema.optional(),
+        folderId: memoryFields.folderId.optional(),
+        folder: memoryFolderNameSchema.optional(),
       }),
     )
     .min(1)
@@ -95,3 +98,27 @@ export const memoryImportToolSchema = z.object({
 });
 
 export const memoryImportItemSchema = memoryWriteSchema.extend({ createdAt: pushedAtSchema.optional() });
+
+export const memoryListToolSchema = listMemoriesSchema.extend({ pinned: z.boolean().optional() });
+
+export const memoryUpdateToolSchema = z
+  .object({
+    slug: memorySlugSchema.optional(),
+    slugs: z.array(memorySlugSchema).min(1).max(MEMORY_BULK_LIMIT).optional(),
+    name: memoryFields.name.optional(),
+    description: memoryFields.description.optional(),
+    type: memoryTypeSchema.optional(),
+    visibility: visibilitySchema.optional(),
+    folderId: memoryFields.folderId.optional(),
+    folder: memoryFolderNameSchema.optional(),
+  })
+  .refine(({ slug, slugs }) => (slug === undefined) !== (slugs === undefined), "Envie slug ou slugs, não os dois")
+  .refine(
+    ({ slug: _slug, slugs: _slugs, ...fields }) => Object.values(fields).some((value) => value !== undefined),
+    "Envie ao menos um campo",
+  )
+  .refine(
+    ({ slugs, name, description, type }) =>
+      slugs === undefined || (name === undefined && description === undefined && type === undefined),
+    "Com slugs, só dá para mudar folder, folderId e visibility",
+  );
