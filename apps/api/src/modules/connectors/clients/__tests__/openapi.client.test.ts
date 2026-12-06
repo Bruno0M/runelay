@@ -132,4 +132,22 @@ describe("connectOpenApi", () => {
     const result = await connectOpenApi(key, config({ spec: "{ not json" }));
     expect(result.error?.code).toBe("CONNECTION_FAILED");
   });
+
+  test("a large spec connects when each operation stays within the $ref budget", async () => {
+    const properties = Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`f${i}`, { type: "string" }]));
+    const paths = Object.fromEntries(
+      Array.from({ length: 300 }, (_, i) => [
+        `/things${i}`,
+        {
+          post: {
+            operationId: `createThing${i}`,
+            requestBody: { content: { "application/json": { schema: { $ref: "#/components/schemas/Thing" } } } },
+          },
+        },
+      ]),
+    );
+    const spec = { openapi: "3.0.0", paths, components: { schemas: { Thing: { type: "object", properties } } } };
+    const connection = await connect({ spec: JSON.stringify(spec) });
+    expect(connection.tools).toHaveLength(300);
+  });
 });

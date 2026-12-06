@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### API
+
+- Large OpenAPI specs connect again: the `$ref` limit now applies to each operation (10,000 nodes) with a ceiling for the whole spec (250,000), instead of 10,000 for the whole spec. The Dokploy spec, with 604 operations, failed with "A spec expande $ref demais."
+
 ## v1.1.3
 
 ### Desktop
