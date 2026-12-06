@@ -82,6 +82,23 @@ describe("gateway route", () => {
     expect(response.status).toBe(401);
   });
 
+  test("returns 405 Method Not Allowed for GET and DELETE on the stateless endpoint", async () => {
+    for (const method of ["GET", "DELETE"] as const) {
+      const response = await call("/v1/mcp", {
+        method,
+        bearer: apiKey.key,
+        headers: { accept: "text/event-stream" },
+      });
+      expect(response.status).toBe(405);
+      expect(response.headers.get("allow")).toBe("POST");
+      expect(await response.json()).toEqual({
+        jsonrpc: "2.0",
+        error: { code: -32000, message: "Method not allowed." },
+        id: null,
+      });
+    }
+  });
+
   test("exposes execute and execute_write in code mode with namespaces in their description", async () => {
     const { tools } = await gateway.listTools();
     expect(tools.map((tool) => tool.name)).toEqual(["execute", "execute_write"]);

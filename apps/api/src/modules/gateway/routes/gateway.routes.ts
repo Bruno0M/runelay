@@ -9,27 +9,32 @@ import { requireLicenseForToolCalls } from "@/modules/license/middlewares/requir
 import { respondError } from "@/shared/http";
 import type { AppEnv } from "@/shared/types/app.types";
 
-export const gatewayRoutes = new Hono<AppEnv>().all("/", requireOrganization, requireLicenseForToolCalls, async (c) => {
-  const messages = await countMessages(c.req.raw);
-  if (messages > MCP_BATCH_LIMIT)
-    return respondError(c, "INVALID_INPUT", SANDBOX_MESSAGES.batchTooLarge(MCP_BATCH_LIMIT));
-  const limit = consumeMessages(
-    c.var.apiKeyId ?? c.var.viewerId ?? c.var.organizationId,
-    messages,
-    env.RUNELAY_RATE_LIMIT_PER_MINUTE,
-  );
-  if (!limit.allowed) {
-    c.header("retry-after", String(limit.retryAfter));
-    return respondError(c, "RATE_LIMITED");
-  }
-  const transport = new WebStandardStreamableHTTPServerTransport({
-    sessionIdGenerator: undefined,
-    enableJsonResponse: true,
+export const gatewayRoutes = new Hono<AppEnv>()
+  .post("/", requireOrganization, requireLicenseForToolCalls, async (c) => {
+    const messages = await countMessages(c.req.raw);
+    if (messages > MCP_BATCH_LIMIT)
+      return respondError(c, "INVALID_INPUT", SANDBOX_MESSAGES.batchTooLarge(MCP_BATCH_LIMIT));
+    const limit = consumeMessages(
+      c.var.apiKeyId ?? c.var.viewerId ?? c.var.organizationId,
+      messages,
+      env.RUNELAY_RATE_LIMIT_PER_MINUTE,
+    );
+    if (!limit.allowed) {
+      c.header("retry-after", String(limit.retryAfter));
+      return respondError(c, "RATE_LIMITED");
+    }
+    const transport = new WebStandardStreamableHTTPServerTransport({
+      sessionIdGenerator: undefined,
+      enableJsonResponse: true,
+    });
+    await createGatewayServer({
+      organizationId: c.var.organizationId,
+      apiKeyId: c.var.apiKeyId,
+      viewerId: c.var.viewerId,
+    }).connect(transport);
+    return transport.handleRequest(c.req.raw);
+  })
+  .all("/", requireOrganization, (c) => {
+    c.header("Allow", "POST");
+    return c.json({ jsonrpc: "2.0", error: { code: -32000, message: "Method not allowed." }, id: null }, 405);
   });
-  await createGatewayServer({
-    organizationId: c.var.organizationId,
-    apiKeyId: c.var.apiKeyId,
-    viewerId: c.var.viewerId,
-  }).connect(transport);
-  return transport.handleRequest(c.req.raw);
-});
