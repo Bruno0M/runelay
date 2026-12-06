@@ -31,9 +31,10 @@ const agentKeyRoutes = new Hono<AppEnv>()
 
 const sessionKeyRoutes = new Hono<SessionEnv>()
   .use(requireSession)
-  .get("/", validate("query", listApiKeysSchema), (c) =>
-    respond(c, listApiKeys(c.var.organizationId, c.req.valid("query").owner === "me" ? c.var.userId : null)),
-  )
+  .get("/", validate("query", listApiKeysSchema), (c) => {
+    const { owner, query } = c.req.valid("query");
+    return respond(c, listApiKeys(c.var.organizationId, owner === "me" ? c.var.userId : null, query || null));
+  })
   .post("/", validate("json", createApiKeySchema), async (c) =>
     respond(c, await createApiKey(c.var.organizationId, c.var.userId, c.req.valid("json").name), 201),
   )

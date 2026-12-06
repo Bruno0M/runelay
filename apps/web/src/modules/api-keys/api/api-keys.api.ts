@@ -7,10 +7,12 @@ export const apiKeysQuery = queryOptions({
   queryFn: () => api.get<ApiKeyView[]>("/api-keys"),
 });
 
-export const ownApiKeysQuery = queryOptions({
-  queryKey: ["api-keys", "own"],
-  queryFn: () => api.get<ApiKeyView[]>("/api-keys?owner=me"),
-});
+export const ownApiKeysQuery = (query = "") =>
+  queryOptions({
+    queryKey: ["api-keys", "own", { query }],
+    queryFn: () =>
+      api.get<ApiKeyView[]>(`/api-keys?${new URLSearchParams({ owner: "me", ...(query ? { query } : {}) })}`),
+  });
 
 const ACTIVITY_PAGE_SIZE = 30;
 

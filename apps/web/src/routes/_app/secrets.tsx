@@ -16,7 +16,7 @@ export const Route = createFileRoute("/_app/secrets")({
   loader: ({ context }) =>
     Promise.all([
       context.queryClient.ensureQueryData(secretsQuery),
-      context.queryClient.ensureQueryData(ownApiKeysQuery),
+      context.queryClient.ensureQueryData(ownApiKeysQuery()),
     ]),
   pendingComponent: ListSkeleton,
   errorComponent: RouteError,
@@ -26,7 +26,7 @@ export const Route = createFileRoute("/_app/secrets")({
 function SecretsPage() {
   const t = useT();
   const { data: secrets } = useSuspenseQuery(secretsQuery);
-  const { data: apiKeys } = useSuspenseQuery(ownApiKeysQuery);
+  const { data: apiKeys } = useSuspenseQuery(ownApiKeysQuery());
   const [creating, setCreating] = useState(false);
 
   return (

@@ -10,4 +10,5 @@ export const checkAgentKeySchema = createApiKeySchema.extend({
 
 export const listApiKeysSchema = z.object({
   owner: z.literal("me").optional(),
+  query: z.string().trim().max(64).optional(),
 });

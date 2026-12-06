@@ -2,12 +2,12 @@ import { type ApiKeyView, createSecretSchema, type SecretView, updateSecretSchem
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { Button } from "@/components/ui/action/button";
-import { Checkbox } from "@/components/ui/form/checkbox";
 import { Field } from "@/components/ui/form/field";
 import { Input } from "@/components/ui/form/input";
 import { translate, translateError, useT } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import { createSecret, secretsQuery, updateSecret } from "@/modules/secrets/api/secrets.api";
+import { ApiKeyPicker, type PickedApiKey } from "./api-key-picker";
 
 interface SecretFormProps {
   secret?: SecretView;
@@ -20,7 +20,10 @@ export function SecretForm({ secret, apiKeys, onDone }: SecretFormProps) {
   const queryClient = useQueryClient();
   const [name, setName] = useState(secret?.name ?? "");
   const [value, setValue] = useState("");
-  const [apiKeyIds, setApiKeyIds] = useState<string[]>(secret?.apiKeyIds ?? []);
+  const [pickedKeys, setPickedKeys] = useState<PickedApiKey[]>(() =>
+    (secret?.apiKeyIds ?? []).map((id) => ({ id, name: apiKeys.find((apiKey) => apiKey.id === id)?.name ?? null })),
+  );
+  const apiKeyIds = pickedKeys.map(({ id }) => id);
   const renamed = secret && name.trim() !== secret.name ? { name: name.trim() } : {};
   const changes = { apiKeyIds, ...renamed, ...(value ? { value } : {}) };
   const valid = secret
@@ -40,8 +43,8 @@ export function SecretForm({ secret, apiKeys, onDone }: SecretFormProps) {
     onError: (error) => toast(translateError(error), "error"),
   });
 
-  const toggleKey = (id: string, checked: boolean) =>
-    setApiKeyIds((current) => (checked ? [...current, id] : current.filter((each) => each !== id)));
+  const toggleKey = (apiKey: PickedApiKey, checked: boolean) =>
+    setPickedKeys((current) => [...current.filter(({ id }) => id !== apiKey.id), ...(checked ? [apiKey] : [])]);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -72,32 +75,9 @@ export function SecretForm({ secret, apiKeys, onDone }: SecretFormProps) {
           autoFocus={Boolean(secret)}
         />
       </Field>
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-1.5">
         <span className="text-[13px] font-medium">{t("secrets.form.keys")}</span>
-        {apiKeys.length === 0 ? (
-          <span className="text-xs text-muted-foreground">{t("secrets.form.noKeys")}</span>
-        ) : (
-          <ul className="flex max-h-56 flex-col gap-1 overflow-y-auto rounded-lg bg-muted/40 p-2">
-            {apiKeys.map((apiKey) => {
-              const label = apiKey.name ?? t("secrets.form.unnamedKey");
-              const checkboxId = `secret-key-${apiKey.id}`;
-              return (
-                <li key={apiKey.id} className="flex items-center gap-2.5 rounded-md px-2 py-1.5">
-                  <Checkbox
-                    id={checkboxId}
-                    checked={apiKeyIds.includes(apiKey.id)}
-                    onCheckedChange={(checked) => toggleKey(apiKey.id, checked)}
-                    label={label}
-                  />
-                  <label htmlFor={checkboxId} className="flex min-w-0 flex-1 cursor-pointer items-baseline gap-2">
-                    <span className="truncate text-sm">{label}</span>
-                    <code className="font-mono text-xs text-muted-foreground">{apiKey.start}…</code>
-                  </label>
-                </li>
-              );
-            })}
-          </ul>
-        )}
+        <ApiKeyPicker value={pickedKeys} onToggle={toggleKey} />
         <span className="text-xs text-muted-foreground">{t("secrets.form.keysHint")}</span>
       </div>
       <div className="flex justify-end">

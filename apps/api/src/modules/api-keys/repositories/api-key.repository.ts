@@ -1,17 +1,23 @@
 import { type ApiKeyView, attemptSync, fail, ok, type Result } from "@runelay/shared";
 import { db } from "@/db/connection";
+import { likePattern } from "@/shared/utils/like-pattern";
 
 const VIEW_SELECT = `SELECT k.id, k.name, k.start, k.createdAt, k.lastRequest, k.expiresAt, o.user_id AS ownerId
   FROM apikey k LEFT JOIN api_key_owners o ON o.key_id = k.id`;
 
-export const listApiKeyViews = (organizationId: string, ownerId: string | null = null): Result<ApiKeyView[]> =>
+export const listApiKeyViews = (
+  organizationId: string,
+  ownerId: string | null = null,
+  query: string | null = null,
+): Result<ApiKeyView[]> =>
   attemptSync(
     () =>
       db
-        .query<ApiKeyView, [string, string | null]>(
-          `${VIEW_SELECT} WHERE k.referenceId = ?1 AND (?2 IS NULL OR o.user_id = ?2) ORDER BY k.createdAt DESC`,
+        .query<ApiKeyView, [string, string | null, string | null]>(
+          `${VIEW_SELECT} WHERE k.referenceId = ?1 AND (?2 IS NULL OR o.user_id = ?2)
+             AND (?3 IS NULL OR k.name LIKE ?3 ESCAPE '\\') ORDER BY k.createdAt DESC`,
         )
-        .all(organizationId, ownerId),
+        .all(organizationId, ownerId, query ? likePattern(query) : null),
     "STORAGE_FAILED",
   );
 

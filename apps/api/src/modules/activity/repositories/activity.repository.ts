@@ -13,6 +13,7 @@ import {
 import { db } from "@/db/connection";
 import { EMPTY_TOTALS, RANKING_LIMIT, RESERVED_SOURCES } from "@/modules/activity/constants/activity.constants";
 import type { ActivityTotalsRow, OnboardingRow, ToolCallRecord } from "@/modules/activity/types/activity.types";
+import { likePattern } from "@/shared/utils/like-pattern";
 
 export const recordToolCall = ({ organizationId, apiKeyId, source, tool, ok, durationMs }: ToolCallRecord) =>
   attemptSync(
@@ -146,8 +147,6 @@ const CALLS_FILTER = `FROM tool_calls t LEFT JOIN apikey k ON k.id = t.api_key_i
     AND ($status IS NULL OR t.ok = $status)
     AND ($query IS NULL OR t.tool LIKE $query ESCAPE '\\' OR t.source LIKE $query ESCAPE '\\')
     AND NOT ${hiddenCall("t", "$viewerId")}`;
-
-const likePattern = (query: string) => `%${query.replace(/[\\%_]/g, (match) => `\\${match}`)}%`;
 
 export const listActivityCalls = (
   organizationId: string,
