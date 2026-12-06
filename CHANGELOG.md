@@ -5,6 +5,19 @@
 ### API
 
 - Large OpenAPI specs connect again: the `$ref` limit now applies to each operation (10,000 nodes) with a ceiling for the whole spec (250,000), instead of 10,000 for the whole spec. The Dokploy spec, with 604 operations, failed with "A spec expande $ref demais."
+- Agent keys created before v1.1 can write again: on startup, keys with no owner are given to the organization owner, so `write_memory` and other writes no longer fail with "Seu cargo não tem permissão para isso." after upgrading.
+
+## v1.1.4
+
+### Web
+
+- Click an installed connector in the catalog to open it, no need to go through the ⋯ menu.
+- The connector page is cleaner: only the login button stays up top, and Test, Rename, Add another account and Remove live in the ⋯ menu.
+- The "needs login" warning no longer repeats what the status already says.
+
+### Connections
+
+- When a server refuses automatic app registration, like Meta's MCP, the error explains how to log in with your own OAuth client.
 
 ## v1.1.3
 
