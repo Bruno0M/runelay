@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 
 process.env.RUNELAY_HOME = mkdtempSync(join(tmpdir(), "runelay-secrets-"));
-process.env.RUNELAY_URL = "http://runelay.test";
+process.env.RUNELAY_URL = "https://runelay.test";
 process.env.RUNELAY_API_KEY = "rl_test_key_abcdefghijklmnop";
 
 const { secretsCommand, SECRETS_EMPTY_MESSAGE } = await import("../secrets.command");
@@ -51,7 +51,7 @@ test("lists granted secret names from the key-only route", async () => {
   expect(result.error).toBeNull();
   expect(requests).toEqual([
     {
-      url: "http://runelay.test/v1/secrets/granted",
+      url: "https://runelay.test/v1/secrets/granted",
       method: "GET",
       authorization: "Bearer rl_test_key_abcdefghijklmnop",
     },
