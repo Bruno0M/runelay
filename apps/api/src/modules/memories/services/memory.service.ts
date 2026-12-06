@@ -16,6 +16,7 @@ import { searchContext } from "@/modules/context/services/context.service";
 import {
   FOLDER_AMBIGUOUS_MESSAGE,
   MEMORY_PIN_FORBIDDEN_MESSAGE,
+  SIMILAR_BODY_TERMS,
   SIMILAR_HINT,
   SIMILAR_LIMIT,
   SIMILAR_TOKEN,
@@ -125,10 +126,12 @@ const folderIdOf = (
 
 export const findSimilarMemories = (
   organizationId: string,
-  { slug, name, description }: MemoryWriteInput,
+  { slug, name, description, body }: Pick<MemoryWriteInput, "slug" | "name" | "description" | "body">,
   viewerId: string | null = null,
 ): SimilarMemoryView[] => {
-  const query = `${name ?? slug.replaceAll("-", " ")} ${description ?? ""}`.match(SIMILAR_TOKEN)?.join(" ");
+  const head = `${name ?? slug.replaceAll("-", " ")} ${description ?? ""}`.match(SIMILAR_TOKEN) ?? [];
+  const bodyTerms = [...new Set(body.match(SIMILAR_TOKEN))].slice(0, SIMILAR_BODY_TERMS);
+  const query = [...head, ...bodyTerms].join(" ");
   if (!query) return [];
   const hits = searchContext(organizationId, { query, kind: "memory", limit: SIMILAR_LIMIT + 1 }, viewerId);
   return (hits.data ?? [])
@@ -149,7 +152,12 @@ export const writeMemory = (
   const fields = { ...rest, folderId: folderId.data };
   const exists = memoryExists(organizationId, slug, viewerId);
   if (exists.error) return exists;
-  if (exists.data) return updateMemory(organizationId, slug, fields, viewerId);
+  if (exists.data) {
+    const updated = updateMemory(organizationId, slug, fields, viewerId);
+    if (updated.error) return updated;
+    const similar = findSimilarMemories(organizationId, updated.data, viewerId);
+    return similar.length === 0 ? updated : ok({ ...updated.data, similar, hint: SIMILAR_HINT });
+  }
   const similar = findSimilarMemories(organizationId, input, viewerId);
   const created = createMemory(
     organizationId,
