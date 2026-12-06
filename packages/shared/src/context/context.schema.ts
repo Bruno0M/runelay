@@ -9,6 +9,10 @@ export const contextSearchSchema = z.object({
   limit: z.coerce.number().int().min(1).max(30).default(8),
 });
 
+export const contextBriefScopeSchema = z.enum(["full", "index"]);
+
 export const contextBriefSchema = z.object({
   client: contextClientSchema.default("claude"),
+  folder: z.string().trim().min(1).max(64).optional(),
+  scope: contextBriefScopeSchema.default("full"),
 });

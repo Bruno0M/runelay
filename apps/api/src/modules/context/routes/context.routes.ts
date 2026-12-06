@@ -12,5 +12,5 @@ export const contextRoutes = new Hono<AppEnv>()
     respond(c, searchContext(c.var.organizationId, c.req.valid("query"), c.var.viewerId)),
   )
   .get("/brief", validate("query", contextBriefSchema), (c) =>
-    respond(c, buildBrief(c.var.organizationId, c.req.valid("query").client, c.var.viewerId)),
+    respond(c, buildBrief(c.var.organizationId, c.req.valid("query"), c.var.viewerId)),
   );

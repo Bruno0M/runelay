@@ -1,7 +1,14 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import type { ContextBriefView, ContextHitView, MemoryFolderView, MemoryView } from "@runelay/shared";
-import { BRIEF_FOLDER_HINT, BRIEF_UNFILED_TITLE } from "@/modules/context/constants/context.constants";
+import {
+  BRIEF_FOLDER_HINT,
+  BRIEF_MAX_CHARS,
+  BRIEF_PINNED_TITLE,
+  BRIEF_TRUNCATED,
+  BRIEF_UNFILED_TITLE,
+  FOLDER_INSTRUCTIONS,
+} from "@/modules/context/constants/context.constants";
 import { pinnedInstructions, searchContext } from "@/modules/context/services/context.service";
 import { moveMemories, writeMemory } from "@/modules/memories/services/memory.service";
 import { withQueryFault } from "../../../../test/db-fault-helpers";
@@ -100,6 +107,34 @@ describe("brief and instructions grouped by folder", () => {
     expect(markdown).toContain(BRIEF_FOLDER_HINT);
   });
 
+  test("each folder gets a share of the budget so the first one cannot hide the others", async () => {
+    const crowded = await signUp("Crowded Folders");
+    const create = async (name: string) =>
+      (
+        await body<MemoryFolderView>(
+          await call("/v1/memory-folders", { method: "POST", cookie: crowded.cookie, json: { name, color: "blue" } }),
+        )
+      ).data;
+    const big = await create("Big");
+    const small = await create("Small");
+    const memories = [
+      ...Array.from({ length: 60 }, (_, index) => ({ slug: `big-${index}`, name: `Big ${index}` })),
+      { slug: "small-one", name: "Small one" },
+      { slug: "small-two", name: "Small two" },
+    ].map((memory) => ({ ...memory, description: "d".repeat(300), type: "project", body: "" }));
+    await call("/v1/memories/import", { method: "POST", cookie: crowded.cookie, json: { memories } });
+    moveMemories(crowded.organizationId, { slugs: memories.slice(0, 60).map(({ slug }) => slug), folderId: big.id });
+    moveMemories(crowded.organizationId, { slugs: ["small-one", "small-two"], folderId: small.id });
+    const { markdown } = (await body<ContextBriefView>(await call("/v1/context/brief", { cookie: crowded.cookie })))
+      .data;
+    expect(markdown).toContain("### Big (60)");
+    expect(markdown).toContain(BRIEF_TRUNCATED);
+    expect(markdown).toContain("### Small (2)\n- Small one (`small-one`)");
+    expect(markdown).toContain("- Small two (`small-two`)");
+    expect(markdown).toContain(`${FOLDER_INSTRUCTIONS}: Big (60), Small (2).`);
+    expect(markdown.length).toBeLessThanOrEqual(BRIEF_MAX_CHARS);
+  });
+
   test("the MCP instructions name the folders after the golden rules", () => {
     const rendered = pinnedInstructions(owner.organizationId, 2_000).data ?? "";
     expect(rendered).toStartWith("## Regras de ouro\n- Golden (golden-ops)\n\nMemory folders");
@@ -135,5 +170,29 @@ describe("brief and instructions grouped by folder", () => {
       () => moveMemories(org, { slugs: ["ops-runbook"], folderId: ops.id }),
     );
     expect(filed.error?.code).toBe("STORAGE_FAILED");
+  });
+});
+
+describe("brief filtered by folder", () => {
+  test("a folder filter keeps only unfiled memories and that folder with its subfolders", async () => {
+    const other = await post<MemoryFolderView>("/v1/memory-folders", { name: "Other", color: "blue" });
+    await post("/v1/memories", { slug: "other-note", name: "Other note", folderId: other.id, type: "project", body: "x" });
+    const scoped = async (query: string) =>
+      (await body<ContextBriefView>(await call(`/v1/context/brief${query}`, { cookie: owner.cookie }))).data.markdown;
+    const full = await scoped("?folder=ops");
+    expect(full).toContain("### Ops (1)\n- Runbook (`ops-runbook`)");
+    expect(full).toContain("### Ops / Deploys (1)");
+    expect(full).toContain(`### ${BRIEF_UNFILED_TITLE} (2)`);
+    expect(full).not.toContain("other-note");
+    expect(full).toContain(BRIEF_PINNED_TITLE);
+    expect(await scoped(`?folder=${deploys.id}`)).not.toContain("ops-runbook");
+    const index = await scoped("?folder=Ops&scope=index");
+    expect(index).toStartWith("## Índice de memórias\n### Ops (1)");
+    expect(index).not.toContain(BRIEF_PINNED_TITLE);
+    expect(index).not.toContain(BRIEF_FOLDER_HINT);
+    expect(index).not.toContain("other-note");
+    const unknown = await call("/v1/context/brief?folder=Nowhere", { cookie: owner.cookie });
+    expect(unknown.status).toBe(404);
+    expect((await body(unknown)).error?.code).toBe("MEMORY_FOLDER_NOT_FOUND");
   });
 });

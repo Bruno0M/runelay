@@ -30,6 +30,25 @@ export const withBlock = (current: string, markdown: string) => {
   return `${current}${current && !current.endsWith("\n") ? "\n" : ""}${current ? "\n" : ""}${block}\n`;
 };
 
+const writeBlock = (file: string, markdown: string) =>
+  attemptSync(() => {
+    const current = existsSync(file) ? readFileSync(file, "utf8") : "";
+    const next = withBlock(current, markdown);
+    if (next === current) return false;
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, next);
+    return true;
+  }, "STORAGE_FAILED");
+
+export const writeLocalBrief = async (
+  fetchIndex: () => Promise<Result<ContextBriefView>>,
+  file: string,
+): Promise<Result<boolean>> => {
+  const brief = await fetchIndex();
+  if (brief.error) return brief;
+  return writeBlock(file, briefText(brief.data.markdown));
+};
+
 export const writeBriefs = async (
   fetchBrief: BriefFetcher,
   targets: InstructionTarget[] = INSTRUCTION_TARGETS,
@@ -52,14 +71,7 @@ export const writeBriefs = async (
       continue;
     }
     const lead = `${briefLeadFor(target.client)}\n\n${briefText(data.markdown)}`;
-    const written = attemptSync(() => {
-      const current = existsSync(target.file) ? readFileSync(target.file, "utf8") : "";
-      const next = withBlock(current, lead);
-      if (next === current) return false;
-      mkdirSync(dirname(target.file), { recursive: true });
-      writeFileSync(target.file, next);
-      return true;
-    }, "STORAGE_FAILED");
+    const written = writeBlock(target.file, lead);
     outcomes.push(
       written.error
         ? { target, status: "failed", message: written.error.message, pinnedCount: 0 }

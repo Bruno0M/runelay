@@ -98,6 +98,8 @@ export const LIMITS = {
 
 export const CONTEXT_START_MARKER = "<!-- runelay:start -->";
 
+export const LOCAL_BRIEF_FILE = "CLAUDE.local.md";
+
 export const CONTEXT_END_MARKER = "<!-- runelay:end -->";
 
 export const RUNELAY_TOOLS = [

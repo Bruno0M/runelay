@@ -15,7 +15,8 @@ const home = mkdtempSync(join(tmpdir(), "runelay-onboarding-"));
 process.env.RUNELAY_HOME = home;
 
 const { readSkills, listLocalSkillSlugs } = await import("../context-reader.service");
-const { writeBriefs, withBlock } = await import("../brief-writer.service");
+const { writeBriefs, writeLocalBrief, withBlock } = await import("../brief-writer.service");
+const { parsePullOptions } = await import("../../commands/pull.command");
 const { briefLeadFor, instructionTargetsFor, RUNELAY_TOOLS, CONTEXT_START_MARKER, CONTEXT_END_MARKER } = await import(
   "../../constants/context.constants"
 );
@@ -130,6 +131,20 @@ test("withBlock replaces an existing block and appends to empty files", () => {
   const replaced = withBlock(`top\n${CONTEXT_START_MARKER}\nold\n${CONTEXT_END_MARKER}\nbottom`, "new");
   expect(replaced).toBe(`top\n${CONTEXT_START_MARKER}\nnew\n${CONTEXT_END_MARKER}\nbottom`);
   expect(withBlock("no newline", "b").startsWith("no newline\n\n")).toBe(true);
+});
+
+test("pull --folder writes only the folder index into the local block and keeps the rest of the file", async () => {
+  expect(parsePullOptions(["--folder", "Ops"]).data?.folder).toBe("Ops");
+  expect(parsePullOptions(["--folder=Ops / Deploys"]).data?.folder).toBe("Ops / Deploys");
+  expect(parsePullOptions(["--folder"]).error?.code).toBe("INVALID_INPUT");
+  const file = join(caseDir("local-brief"), "CLAUDE.local.md");
+  write(file, "# my notes\n");
+  const index = "## Índice de memórias\n### Ops (1)\n- Runbook (`ops-runbook`)";
+  expect((await writeLocalBrief(async () => brief(index), file)).data).toBe(true);
+  expect(readFileSync(file, "utf8")).toBe(`# my notes\n\n${CONTEXT_START_MARKER}\n${index}\n${CONTEXT_END_MARKER}\n`);
+  expect((await writeLocalBrief(async () => brief(index), file)).data).toBe(false);
+  const failed = await writeLocalBrief(async () => fail("MEMORY_FOLDER_NOT_FOUND", "missing"), file);
+  expect(failed.error?.code).toBe("MEMORY_FOLDER_NOT_FOUND");
 });
 
 const issued = (key: string, name: string): Result<AgentApiKeyView> => ok({ key, name } as AgentApiKeyView);

@@ -189,7 +189,7 @@ describe("storage failures", () => {
     });
     const org = owner.organizationId;
     expect(searchContext(org, { query: "zorbix", limit: 5 }).error?.code).toBe("STORAGE_FAILED");
-    expect(buildBrief(org, "claude").error?.code).toBe("STORAGE_FAILED");
+    expect(buildBrief(org, { client: "claude", scope: "full" }).error?.code).toBe("STORAGE_FAILED");
     expect(pinnedInstructions(org, 2_000).error?.code).toBe("STORAGE_FAILED");
   });
 });
