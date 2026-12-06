@@ -1,4 +1,6 @@
 import {
+  type BulkDeleteView,
+  type BulkMemoryDeleteInput,
   type BulkMemoryFolderInput,
   type BulkMemoryVisibilityInput,
   type BulkUpdateView,
@@ -22,6 +24,7 @@ import {
   SIMILAR_TOKEN,
 } from "@/modules/memories/constants/memory.constants";
 import {
+  deleteMemoryRows,
   findMemory,
   insertMemory,
   memoryExists,
@@ -112,6 +115,15 @@ export const setMemoriesVisibility = (
   const owner = ownerFor(visibility, viewerId) ?? null;
   const updated = updateMemoriesOwner(organizationId, slugs, owner, viewerId, !privileged.data);
   return updated.error ? updated : ok({ updated: updated.data });
+};
+
+export const deleteMemories = (
+  organizationId: string,
+  { slugs }: BulkMemoryDeleteInput,
+  viewerId: string | null = null,
+): Result<BulkDeleteView> => {
+  const deleted = deleteMemoryRows(organizationId, slugs, viewerId);
+  return deleted.error ? deleted : ok({ deleted: deleted.data });
 };
 
 const folderIdOf = (

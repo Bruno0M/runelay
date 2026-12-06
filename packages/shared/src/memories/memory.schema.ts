@@ -53,6 +53,10 @@ export const bulkMemoryVisibilitySchema = z.object({
   visibility: visibilitySchema,
 });
 
+export const bulkMemoryDeleteSchema = z.object({
+  slugs: z.array(memorySlugSchema).min(1).max(MEMORY_BULK_LIMIT),
+});
+
 export const pushedAtSchema = z.iso.datetime({ offset: true });
 
 export const importedMemorySchema = createMemorySchema.extend({ updatedAt: pushedAtSchema.optional() });

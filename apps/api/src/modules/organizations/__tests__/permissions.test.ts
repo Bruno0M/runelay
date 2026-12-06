@@ -42,6 +42,7 @@ const WRITE_ROUTES: [string, string][] = [
   ["POST", "/v1/memories/import"],
   ["POST", "/v1/memories/bulk/folder"],
   ["PATCH", "/v1/memories/bulk/visibility"],
+  ["POST", "/v1/memories/bulk/delete"],
   ["POST", "/v1/skills"],
   ["POST", "/v1/skills/import"],
   ["POST", "/v1/skills/upload"],
