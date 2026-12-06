@@ -1,5 +1,30 @@
 # Changelog
 
+## v1.1.6
+
+### Secrets
+
+- New personal secrets, under Connections → Secrets, for values an agent has to use itself, like the login of a test environment. The value is encrypted on the server, never shown back, and stays out of search, the brief and snippets.
+- Each secret belongs to whoever created it and is granted to that person's own API keys. Pick the keys from a searchable list.
+- Agents read one with `runelay.read_secret({ name })`, only inside `execute_write` and only with a granted key. `runelay.list_secrets()` shows the names granted to the calling key. Every read attempt shows up in that key's activity, never with the value.
+- `runelay secrets` in the CLI lists the names granted to its key. Creating, rotating, renaming and deleting stay in the panel; API keys get `403` on `/v1/secrets`.
+
+### Brief
+
+- The memory index in the brief splits its space across folders, so the first folder no longer hides the others, and lists every folder with its count.
+- `GET /v1/context/brief` takes `folder` (name or id) to index only that folder plus unfiled memories, and `scope=index` to return just the index.
+- `runelay pull --folder <name>` writes that folder's index to `./CLAUDE.local.md`.
+
+### Skills
+
+- `push`, `migrate` and the desktop sync no longer pick up Cursor's built-in skills from `~/.cursor/skills-cursor`.
+- `pull` removes the copies it made of skills that were disabled or deleted on the server. Your own skill folders are never touched.
+
+### Memories
+
+- Delete memories in bulk: select them in the panel and choose Remove, or call `POST /v1/memories/bulk/delete`.
+- Similar-memory hints also compare the body and show up when you update a memory, not only when you create one.
+
 ## v1.1.5
 
 ### API
